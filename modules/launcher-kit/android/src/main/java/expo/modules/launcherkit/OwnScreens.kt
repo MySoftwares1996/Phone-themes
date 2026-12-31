@@ -95,7 +95,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
 
   override fun onActivityStarted(activity: Activity) {
     if (!ours(activity)) return
-    if (isCall(activity)) CallFlight.comes(behind?.javaClass?.simpleName == "MainActivity")
+    if (isCall(activity)) behind.let { CallFlight.comes(it?.javaClass?.simpleName == "MainActivity", if (it == null) Copies.inFront(strip?.inFront) else OwnApps.of(it)) }
     seen(activity, true)
     if (isCall(activity)) callAsleep = false
     follow(activity)

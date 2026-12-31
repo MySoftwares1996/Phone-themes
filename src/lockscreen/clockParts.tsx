@@ -200,14 +200,15 @@ export function ColourPicks({ lock, set }: Setting) {
   );
 }
 
-/** From little to much, on a slim line. `value` is 0 to 1. */
-export function Line({ name, value, onChange }: { name: string; value: number; onChange: (v: number) => void }) {
+/** From little to much, on a slim line; `end`: what much is called. `value` is 0 to 1. */
+export function Line({ name, end, value, onChange }: { name: string; end?: string; value: number; onChange: (v: number) => void }) {
   return (
     <View style={styles.line}>
       <Text style={styles.lineName}>{name}</Text>
       <View style={{ flex: 1 }}>
         <Slider slim accessibilityLabel={name} value={value} onChange={onChange} trackColor="rgba(255,255,255,0.2)" fillColor="#FFFFFF" />
       </View>
+      {!!end && <Text style={styles.lineEnd}>{end}</Text>}
     </View>
   );
 }
@@ -215,7 +216,7 @@ export function Line({ name, value, onChange }: { name: string; value: number; o
 /** How see-through the figures are, when they are made of glass. */
 export function GlassLine({ lock, set }: Setting) {
   if (lock.finish !== 'glass') return null;
-  return <Line name="Solid" value={lock.clarity} onChange={(v) => set({ clarity: Math.round(v * 20) / 20 })} />;
+  return <Line name="Clear" end="Tinted" value={lock.clarity} onChange={(v) => set({ clarity: Math.round(v * 20) / 20 })} />;
 }
 
 /** How thick the figures are: three steps, for the faces that have more than one. */
@@ -248,5 +249,6 @@ const styles = StyleSheet.create({
   colours: { gap: 8 },
   say: { color: 'rgba(255,255,255,0.7)', fontSize: 13, textAlign: 'center', paddingVertical: 4 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52 },
+  lineEnd: { color: '#FFFFFF', fontSize: 16, fontWeight: '500' },
   lineName: { color: '#FFFFFF', fontSize: 16, fontWeight: '500', width: 82 },
 });

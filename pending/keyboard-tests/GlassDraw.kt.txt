@@ -1,0 +1,66 @@
+package expo.modules.launcherkit
+
+import android.graphics.*
+import android.view.View
+import java.io.File
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w360dp-h791dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class GlassDraw {
+  private val dir = File(File(System.getProperty("out")!!).parentFile, "gt")
+  private class Sh(val parts: List<String>, val wide: Float, val high: Float, val pen: Float, val ends: FloatArray)
+  private val shapes by lazy { File(dir, "parts.txt").readLines().associate { l -> val p = l.split('\t'); p[0] to Sh(p.drop(5), p[1].toFloat(), p[2].toFloat(), p[3].toFloat(), p[4].split(' ').mapNotNull { it.toFloatOrNull() }.toFloatArray()) } }
+  private val pics = HashMap<String, Bitmap>()
+  private fun pic(n: String) = pics.getOrPut(n) { BitmapFactory.decodeFile(File(dir, "$n.png").path) }
+  private fun <T> bare(c: Class<T>): T { val f = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").apply { isAccessible = true }; val u = f.get(null); @Suppress("UNCHECKED_CAST") return u.javaClass.getMethod("allocateInstance", Class::class.java).invoke(u, c) as T }
+  private val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+  private fun rest(n: Int = 8) = repeat(n) { Thread.sleep(25); main.idleFor(java.time.Duration.ofMillis(100)) }
+  private fun shot(a: android.app.Activity): Bitmap {
+    val out = Bitmap.createBitmap(1080, 2373, Bitmap.Config.ARGB_8888); var got = -1
+    android.view.PixelCopy.request(a.window, out, { got = it }, android.os.Handler(android.os.Looper.getMainLooper()))
+    repeat(40) { if (got < 0) { Thread.sleep(20); main.idle() } }
+    assertEquals(0, got); return out
+  }
+  private fun page(wall: String, key: String, milk: Float, cols: IntArray = IntArray(0), each: Boolean = false, press: Boolean = false, to: String? = null, scaled: Boolean = false, hidden: Boolean = false, half: Boolean = false): Bitmap {
+    System.setProperty("robolectric.pixelCopyRenderMode", "hardware")
+    val a = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+    val root = android.widget.FrameLayout(a).apply { clipChildren = false }
+    val back = android.widget.FrameLayout(a).apply { setTag(com.facebook.react.R.id.view_tag_native_id, "g"); addView(android.widget.ImageView(a).apply { setImageBitmap(pic(wall)); scaleType = android.widget.ImageView.ScaleType.FIT_XY }) }
+    root.addView(back, 1080, 2373)
+    val over = android.widget.FrameLayout(a).apply { clipChildren = false }; root.addView(over, 1080, 2373)
+    fun glass(x: Float, y: Float, w: Float, h: Float, on: LiquidGlassView.() -> Unit) = LiquidGlassView(a, bare(expo.modules.kotlin.AppContext::class.java)).apply { behind = "g"; still = to == null; on(); over.addView(this, android.widget.FrameLayout.LayoutParams((w * 3).toInt(), (h * 3).toInt()).apply { leftMargin = (x * 3).toInt(); topMargin = (y * 3).toInt() }) }
+    val s = shapes[key]!!; val d = shapes["date"]!!
+    glass(180 - d.wide / 2 - 14, 48f, d.wide + 28, d.high + 32) { parts = d.parts; words = "date"; plain = true }
+    val c = glass(180 - s.wide / 2 - 14, 78f, s.wide + 28, s.high + 28) { parts = s.parts; words = key; pen = s.pen; top = 14f; tall = s.high; clarity = milk; colours = cols; if (each) ends = s.ends }
+    for (x in listOf(40f, 264f)) glass(x, 700f, 56f, 56f) { round = 28f }
+    glass(14f, 560f, 332f, 64f) { round = 32f }
+    glass(14f, 635f, 332f, 50f) { round = 25f; shade = .5f }
+    if (scaled) { over.scaleX = .8f; over.scaleY = .8f; over.translationY = -200f }
+    if (hidden) back.alpha = 0f
+    a.setContentView(root); rest()
+    if (press) { val t = android.os.SystemClock.uptimeMillis(); c.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, 0, 300f, 300f, 0)); rest() }
+    if (to != null) { val n = shapes[to]!!; c.parts = n.parts; c.words = to; c.pen = n.pen; c.layoutParams = c.layoutParams.apply { width = ((n.wide + 28) * 3).toInt(); (this as android.widget.FrameLayout.LayoutParams).leftMargin = ((180 - n.wide / 2 - 14) * 3).toInt() }; c.ready(); repeat(14) { Thread.sleep(25); main.idleFor(java.time.Duration.ofMillis(26)) } }
+    if (half) { val set = { m: String, v: Any? -> LiquidGlassView::class.java.getDeclaredField(m).apply { isAccessible = true }.set(c, v) }; val n = shapes["a"]!!; set("was", GlassField.make(n.parts, n.wide + 28, n.high + 28, 2, n.pen)); set("turn", .5f); c.shade = .01f; rest(2) }
+    println("bars $wall $key turn=" + LiquidGlassView::class.java.getDeclaredField("turn").apply { isAccessible = true }.get(c) + " broken=" + LiquidGlassView::class.java.getDeclaredField("broken").apply { isAccessible = true }.get(c))
+    return shot(a)
+  }
+  @Test fun more() {
+    for ((n, p) in listOf("half" to page("burgundy", "b", .5f, half = true), "hidden" to page("ocean", "b", .5f, hidden = true))) File(dir, "$n.png").outputStream().use { p.compress(Bitmap.CompressFormat.PNG, 100, it) }
+  }
+  @Test fun sheet() {
+    val pages = listOf(page("burgundy", "a", .5f), page("ocean", "b", .5f), page("light", "c", .5f), page("black", "d", .5f), page("moonlight", "e", 0f), page("ocean", "f", 1f),
+      page("burgundy", "b", .5f, intArrayOf(0xFFFFB36B.toInt(), 0xFFFF6F91.toInt(), 0xFFC86BFF.toInt())), page("ocean", "a", .5f, intArrayOf(0xFFFF6B6B.toInt(), 0xFFFFD36B.toInt(), 0xFFFFD36B.toInt(), 0xFF7BFF8E.toInt()), true), page("moonlight", "b", .5f, press = true), page("burgundy", "a", .5f, to = "b"), page("ocean", "b", .5f, scaled = true), page("black", "b", 0f))
+    val out = Bitmap.createBitmap(6 * 480, 2 * 1055, Bitmap.Config.ARGB_8888); val c = Canvas(out)
+    pages.forEachIndexed { i, p -> c.drawBitmap(p, null, Rect(i % 6 * 480, i / 6 * 1055, i % 6 * 480 + 480, i / 6 * 1055 + 1055), Paint(Paint.FILTER_BITMAP_FLAG)) }
+    File(dir, "sheet.png").outputStream().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    File(dir, "one.png").outputStream().use { pages[0].compress(Bitmap.CompressFormat.PNG, 100, it) }
+    File(dir, "two.png").outputStream().use { pages[2].compress(Bitmap.CompressFormat.PNG, 100, it) }
+  }
+}

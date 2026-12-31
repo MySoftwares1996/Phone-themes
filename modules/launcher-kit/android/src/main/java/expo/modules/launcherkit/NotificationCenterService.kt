@@ -156,7 +156,9 @@ class NotificationCenterService : NotificationListenerService() {
         .toSet()
       val rings = active.filter { Ringing.isIt(it) }.map { it.key }.toSet()
       val unseen = if (rings.isEmpty() && Ringing.on && Ringing.alone) listOf(unseen(context)) else emptyList()
-      return unseen + active
+      // A stopwatch or timer that its clock tells nobody of.
+      val counts = ClockWatch.card(context) { appLabel(context, it) }?.takeIf { Running.current?.tells(it["packageName"] as String) != true }
+      return unseen + listOfNotNull(counts) + active
         .filter { sbn ->
           val n = sbn.notification
           val summaryShown = n.flags and Notification.FLAG_GROUP_SUMMARY != 0 &&
@@ -182,6 +184,9 @@ class NotificationCenterService : NotificationListenerService() {
           if (blank && sbn.notification.contentIntent == null && sbn.notification.contentView == null &&
             sbn.notification.bigContentView == null
           ) return@mapNotNull null
+          // "“Screen recording” is running in the background": what it is, in place of a sentence that is cut in its middle.
+          val runs = if (sbn.isOngoing) Running.RUNS.find(title.orEmpty().trim())?.groupValues?.get(1)?.trim() else null
+          val more = if (runs == null) text else if (PhoneRecorder.isIt(context, sbn.packageName)) (if (PhoneRecorder.stopping) "Saving…" else "Recording the screen") else "Running now"
           // Messages is part of this package, and an app of its own.
           val own = if (sbn.packageName == service.packageName && android.os.Build.VERSION.SDK_INT >= 26) OwnApps.ofChannel(sbn.notification.channelId) else null
           mapOf<String, Any?>(
@@ -191,8 +196,8 @@ class NotificationCenterService : NotificationListenerService() {
             // For apps with no home screen icon (Android's own), which the launcher's app list does not name.
             "appName" to if (own != null) "Messages" else appLabel(context, sbn.packageName).takeIf { it != sbn.packageName },
             "icon" to signOf(context, sbn),
-            "title" to (if (blank) appLabel(context, sbn.packageName) else (title ?: "")),
-            "text" to (if (blank) "Tap to open" else (text ?: "")),
+            "title" to (if (blank) appLabel(context, sbn.packageName) else (runs ?: title ?: "")),
+            "text" to (if (blank) "Tap to open" else (more ?: "")),
             "postTime" to sbn.postTime.toDouble(),
             "secret" to isSecret(service, sbn),
             "clearable" to sbn.isClearable,
@@ -242,6 +247,7 @@ class NotificationCenterService : NotificationListenerService() {
     /** Presses one of the notification's own buttons; [reply] is the typed answer for one that takes text. */
     fun act(context: Context, key: String, index: Int, reply: String): Boolean {
       if (key == Ringing.KEY) return true.also { Ringing.stop(context) }
+      if (key == ClockWatch.KEY) return true.also { ClockWatch.hide() }
       val service = instance ?: return false
       val sbn = runCatching { service.activeNotifications.firstOrNull { it.key == key } }.getOrNull() ?: return false
       if (index >= DrawnButtons.FROM) return DrawnButtons.press(context, sbn, index)
@@ -275,6 +281,7 @@ class NotificationCenterService : NotificationListenerService() {
     /** What tapping it would do, or its app when it has no tap of its own; null when there is neither. */
     fun opener(context: Context, key: String): ((Context) -> Unit)? {
       if (key == Ringing.KEY) return { from -> Ringing.open(from) }
+      if (key == ClockWatch.KEY) return { from -> ClockWatch.open(from) }
       val service = instance ?: return null
       val sbn = runCatching { service.activeNotifications.firstOrNull { it.key == key } }.getOrNull() ?: return null
       val tap = sbn.notification.contentIntent

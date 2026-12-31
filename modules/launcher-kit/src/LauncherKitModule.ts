@@ -26,6 +26,9 @@ declare class LauncherKitModule extends NativeModule<{
   /** How far a swipe back over a centre has come, from 0 to 1; -1 when it was taken back. */
   onPanelBack(event: { part: number }): void;
 }> {
+  /** Whether this phone can draw real Liquid Glass (Android 13 on). Missing in older builds. */
+  liquidGlass?(): boolean;
+
   // The home app
   isDefaultLauncher(): boolean;
   requestDefaultLauncherAsync(): Promise<boolean>;

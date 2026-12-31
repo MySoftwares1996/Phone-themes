@@ -1,13 +1,13 @@
 <resources>
-    <!-- White like the call screen, so an incoming call never flashes another colour while it loads. -->
     <style name="DialerTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/dialer_window_bg</item>
     </style>
+    <!-- The night ground of the call screen (InCall.tsx), so that a call never flashes white while its page is drawn. -->
     <style name="DialerInCallTheme" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">@android:color/white</item>
-        <item name="android:statusBarColor">@android:color/white</item>
-        <item name="android:navigationBarColor">@android:color/white</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">@color/dialer_call_bg</item>
+        <item name="android:statusBarColor">@color/dialer_call_bg</item>
+        <item name="android:navigationBarColor">@color/dialer_call_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 </resources>

@@ -23,7 +23,7 @@ export const THEMES: Record<ThemeId, Pack> = {
     name: 'Original',
     wallpaper: 'glass-burgundy',
     iconShape: 'system',
-    clock: { style: 'big', font: 'soft', finish: 'glass', weight: 'regular', clockSize: 120 },
+    clock: { style: 'big', font: 'sleek', finish: 'glass', weight: 'regular', clockSize: 184 },
     color: 'wallpaper',
   },
   aurora: {

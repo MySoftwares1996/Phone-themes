@@ -52,7 +52,7 @@ test('with a colour for each figure, every figure is filled with its own, and ":
 
 test('two lines say the time once, hours over minutes with both figures', async () => {
   const tree = await draw(<LockClock now={at} format={() => '9:05'} look={look({ style: 'lines', finish: 'solid' })} maxWidth={320} />);
-  expect(tree.root.findAllByType(Path).map((p) => p.props.d)).toEqual([outline('soft', '09')!.d.join(''), outline('soft', '05')!.d.join('')]);
+  expect(tree.root.findAllByType(Path).map((p) => p.props.d)).toEqual([outline('sleek', '09')!.d.join(''), outline('sleek', '05')!.d.join('')]);
   expect(tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === '9:05')).toHaveLength(1);
 });
 

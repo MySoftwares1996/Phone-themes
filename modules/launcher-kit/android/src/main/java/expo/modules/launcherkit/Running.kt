@@ -1,6 +1,7 @@
 package expo.modules.launcherkit
 
 import android.accessibilityservice.AccessibilityService
+import android.app.ActivityOptions
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -156,7 +157,7 @@ internal class Running(private val context: Context, private val told: Told) {
   }
 
   fun removed(sbn: StatusBarNotification) = later {
-    notes.remove(sbn.key)
+    notes.remove(sbn.key)?.let { if (it.act?.timed == true) ClockWatch.dropped(it.app) }
     if (recorder(sbn.packageName)) PhoneRecorder.ended()
     written.remove(sbn.key)
     soon()
@@ -177,6 +178,8 @@ internal class Running(private val context: Context, private val told: Told) {
     val act = if ((seen || alarm || (clock && weight == NotificationManager.IMPORTANCE_MIN)) && !media) runCatching { actOf(sbn, app, weight) }
       .onFailure { Log.w(TAG, "Pill: ${sbn.packageName} not read (${it.javaClass.simpleName})") }.getOrNull()?.takeIf { seen || it.timed || it.alarm } else null
     if (clock) tellOfClock(sbn, act)
+    if (clock && act?.timed == true && !act.alarm) ClockWatch.adopts(act)
+    else if (before?.act?.timed == true) ClockWatch.dropped(app)
     // The same thing goes on: it does not begin anew with every word its app changes.
     val since = before?.takeIf { it.act?.id == act?.id }?.since ?: SystemClock.elapsedRealtime()
     notes[sbn.key] = Note(
@@ -249,9 +252,9 @@ internal class Running(private val context: Context, private val told: Told) {
     val callType = x.getInt("android.callType", 0)
     val call = callType == CALL_GOES_ON || (callType == 0 && n.category == Notification.CATEGORY_CALL && ongoing)
     // It rings, and is not answered yet: the phone app's own once its screen was left, another app's after its banner had time.
-    val rings = if (own) x.getBoolean("pt.ringing") && x.getBoolean("pt.left") else callType == CALL_RINGS
+    val rings = if (own) x.getBoolean("pt.ringing") && (x.getBoolean("pt.left") || CallFlight.lands) else callType == CALL_RINGS
     if (callType != 0 && !call && !rings) return null
-    if (call && !rings && (x.getBoolean("pt.ringing") || x.getBoolean("pt.screenShowing") || (callType == 0 && n.fullScreenIntent != null))) return null
+    if (call && !rings && (x.getBoolean("pt.ringing") || x.getBoolean("pt.screenShowing") && !CallFlight.lands || (callType == 0 && n.fullScreenIntent != null))) return null
     val recording = own && channel in RECORDINGS
     val talk = call || rings
     val alarm = !talk && Ringing.isIt(sbn)
@@ -347,6 +350,7 @@ internal class Running(private val context: Context, private val told: Told) {
     else if (rings) ringKeys(n) else if (alarm) alarmKeys(n) else keysOf(n, call).ifEmpty { if (ongoing && recorder(sbn.packageName)) recorderKeys(sbn, a) else emptyList() }
     // A tap on the launcher's own recording stops it: only its button may.
     a.open = if (recording) null else ({ open(n, Copies.idOf(context, sbn.packageName, sbn.user)) })
+    a.leads = n.contentIntent == null || Build.VERSION.SDK_INT < 31 || n.contentIntent.isActivity
     return a
   }
 
@@ -559,7 +563,10 @@ internal class Running(private val context: Context, private val told: Told) {
       a.value = "Saving…"
       a.clock = 0L
       a.held = -1L
-    } else if (PhoneRecorder.paused) a.text = "Paused"
+      // Nothing is to be pressed while it saves: the two buttons stood there and did nothing (the owner's film of 31 Dec).
+      return emptyList()
+    }
+    if (PhoneRecorder.paused) a.text = "Paused"
     // Where the recorder writes its time itself, it stands still by itself.
     if (a.clock != 0L && a.written == 0L) { if (PhoneRecorder.paused) a.held = PhoneRecorder.stands(a.clock) else a.clock += PhoneRecorder.behind }
     val runs = { PhoneRecorder.runs(sbn) }
@@ -569,18 +576,19 @@ internal class Running(private val context: Context, private val told: Told) {
     )
   }
 
-  private fun send(what: PendingIntent?) {
+  /** [still]: without a movement of the phone's own, as the pill does the moving. */
+  private fun send(what: PendingIntent?, still: Boolean = false) {
     // It opens a screen of its own: the card is not to lie over it.
     if (what != null && Build.VERSION.SDK_INT >= 31 && what.isActivity) OwnScreens.strip?.fold()
     runCatching {
-      if (Build.VERSION.SDK_INT >= 34) what?.send(context, 0, null, null, null, null, mayOpenScreen()) else what?.send()
+      if (Build.VERSION.SDK_INT >= 34) what?.send(context, 0, null, null, null, null, mayOpenScreen(if (still) ActivityOptions.makeCustomAnimation(context, 0, 0) else null)) else what?.send()
     }.onFailure { Log.w(TAG, "Pill: the press failed (${it.javaClass.simpleName})") }
   }
 
   private fun open(n: Notification, app: String) {
     OwnScreens.strip?.opens(Copies.packageOf(app))
     Copies.opens(app)
-    if (n.contentIntent != null) send(n.contentIntent) else launch(app)
+    if (n.contentIntent != null) send(n.contentIntent, still = OwnScreens.strip?.grown == true) else launch(app)
   }
 
   private fun launch(app: String) {
@@ -801,6 +809,19 @@ internal class Running(private val context: Context, private val told: Told) {
       if (wait > 0) again(wait) else byId[a.id] = a.also { byId[a.id]?.let { before -> it.since = before.since } }
     }
     if (Ringing.on && Ringing.alone && notes.values.none { it.act?.alarm == true }) unseenAlarm().let { if (it.app !in hidden) byId[it.id] = it }
+    val counting = notes.values.filter { it.act?.timed == true }.map { Copies.packageOf(it.app) }.toSet()
+    tells = counting
+    if (look.shows("timers")) ClockWatch.current()?.let { r ->
+      if (r.app in counting || r.app in hidden || Ringing.on && r.down) return@let
+      val tile = AppIcons.of(context, r.app, bigSize)
+      val a = ClockWatch.act(r, tile?.let(::pic), colours.getOrPut(r.app) { AppIcons.onBlack(tile?.let(AppIcons::vivid) ?: Color.WHITE) }) {
+        OwnScreens.strip?.opens(r.app)
+        Copies.opens(r.app)
+        launch(r.app)
+      }
+      byId[a.id] = a
+      ClockWatch.ends(r)?.let { again(it + 50) }
+    }
     val song = if (look.shows("music")) music()?.takeIf { it.app !in hidden } else null
     val apps = byId.values + listOfNotNull(song)
     remember(apps)
@@ -830,6 +851,10 @@ internal class Running(private val context: Context, private val told: Told) {
 
   /** Whether the calls of this app are to be seen in the pill. */
   fun sees(app: String) = NotificationCenterService.instance != null && look.shows("calls") && app !in hidden()
+
+  /** The clocks with a notification of their own for what they count. */
+  @Volatile private var tells: Set<String> = emptySet()
+  fun tells(app: String) = app in tells
 
   private fun hidden() = prefs.getString("setting:pillHidden", null)?.split(',')?.map { it.trim(' ', '"', '[', ']') }?.toSet().orEmpty()
 
@@ -872,7 +897,7 @@ internal class Running(private val context: Context, private val told: Told) {
     private val ENDS = Regex("\\b(hang ?up|end|end call|leave|disconnect)\\b", RegexOption.IGNORE_CASE)
     private val DECLINES = Regex("\\b(decline|reject|dismiss|ignore|hang ?up)\\b", RegexOption.IGNORE_CASE)
     private val ANSWERS = Regex("\\b(answer|accept|pick ?up)\\b", RegexOption.IGNORE_CASE)
-    private val RUNS = Regex("^[\"“”'‘’«](.{2,40}?)[\"“”'‘’»] is (?:still )?(?:running|active|recording|in use)\\b.*", RegexOption.IGNORE_CASE)
+    val RUNS = Regex("^[\"“”'‘’«](.{2,40}?)[\"“”'‘’»] is (?:still )?(?:running|active|recording|in use)\\b.*", RegexOption.IGNORE_CASE)
     private val STEPS_WALKED = Regex("\\bsteps?\\b|\\bkcal\\b|\\bcalories\\b", RegexOption.IGNORE_CASE)
     private val WAY = Regex("(?<![\\d.,])(\\d{1,4}(?:[.,]\\d{1,2})?)\\s?(m|km|mi|ft|yd)\\b(?!\\s?(?:in|/))", RegexOption.IGNORE_CASE)
     private val HOURS = Regex("(?<![\\d.,])(\\d{1,2})\\s?(?:h|hr|hrs|hour|hours)\\b(?:\\s?(\\d{1,2})\\s?(?:m|min|mins|minutes)\\b)?", RegexOption.IGNORE_CASE)

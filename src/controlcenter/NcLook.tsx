@@ -1,6 +1,6 @@
 import { LauncherKit } from '../../modules/launcher-kit';
 import { CLEAR_STYLES, type ClearStyle } from './ClearButton';
-import { DEFAULT_LOCK, normalizeLock, type LockConfig } from '../lockscreen/config';
+import { DEFAULT_LOCK, inLiquidGlass, normalizeLock, type LockConfig } from '../lockscreen/config';
 import { noted } from '../support/errorLog';
 
 /** How the owner has set up the Notification Center. */
@@ -17,17 +17,19 @@ export type NcLook = {
   clear: ClearStyle;
 };
 
-/** Version 2 had the lock screen's clocks of then. Saves from before that take the rounded glass clock once. */
-const FACE_VERSION = 3;
+/** Version 2 had the lock screen's clocks of then. Saves from before that take the glass clock once; 4 since glass is Liquid Glass. */
+const FACE_VERSION = 4;
 
 export type NcFace = Pick<LockConfig, 'style' | 'font' | 'color' | 'spread' | 'finish' | 'clarity' | 'weight'>;
 
-/** A saved face made whole, by the lock screen's own rules; nothing saved is the iPhone's rounded lilac figures. */
+/** A saved face made whole, by the lock screen's own rules; nothing saved is the iPhone's Liquid Glass. */
 function faceOf(saved: unknown, version = FACE_VERSION): NcFace {
   const s = (saved && typeof saved === 'object' ? saved : {}) as Partial<NcFace>;
   const { style, font, color, spread, finish, clarity, weight } = normalizeLock({ ...DEFAULT_LOCK, version: version === 2 ? 5 : DEFAULT_LOCK.version, ...s });
-  // This clock keeps its lilac: the lock screen's move to the wallpaper's colour is not its own.
-  return { style, font, color: !s.color || s.color === 'lilac' ? 'lilac' : color, spread, finish, clarity, weight };
+  const face = { style, font, color, spread, finish, clarity, weight };
+  if (version >= 4) return face;
+  // Lilac was what this clock began with. Glass has the colour of what lies behind it.
+  return inLiquidGlass({ ...face, color: s.color && s.color !== 'lilac' ? color : finish === 'glass' ? 'wallpaper' : 'lilac' });
 }
 
 export const CLOCK = { min: 36, max: 110, usual: 64 };

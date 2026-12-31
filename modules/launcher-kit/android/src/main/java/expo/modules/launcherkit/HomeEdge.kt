@@ -553,7 +553,7 @@ internal object HomeEdge {
     if (tall <= 0) return off()
     if (strip == null || laid?.height != tall) {
       off()
-      lay(own, tall, ::foot)
+      lay(own, tall, RecentApps::foot)
       Log.i(TAG, "recents: the strip lies over ${OwnScreens.strip?.inFront ?: "an app"}")
     }
     // The buttons beside the line that put the keyboard away stay free.
@@ -608,13 +608,6 @@ internal object HomeEdge {
   }
 
   // ---- Buttons at the foot in place of swipes ----
-
-  /** Whose the finger is that came down last: the call screen goes into its pill, any other app to recent apps. */
-  private var goes: (MotionEvent) -> Unit = RecentApps::foot
-  private fun foot(e: MotionEvent) {
-    if (e.actionMasked == MotionEvent.ACTION_DOWN) goes = if (CallFlight.over(OwnScreens.front)) CallFlight::foot else RecentApps::foot
-    goes(e)
-  }
 
   private val eyes by lazy { Executors.newSingleThreadExecutor() }
   private var key: View? = null

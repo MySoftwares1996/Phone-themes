@@ -5,9 +5,17 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 The owner, 31 Dec: "If any apk is required include next build itself." The APK is still started only when the owner says so.
 
-Parked now: `pill-flights-stopwatch-film.patch`, for the next APK; it is not built before the owner's yes. Tried on the computer only
-(Kotlin compiles, Robolectric draws every movement frame by frame: `keyboard-tests/FlightDraw.kt.txt`, `scripts/check.sh`), nothing of it on a phone.
+Parked now: nothing.
 
+**The newest APK** (the owner, 1 Jan 2027, ~00:40 am: "Add the glass clock and build APK"): run @RUN@, artifact @ART@, fingerprint ee9c973b1031d96d118558aff797a0e21e89baa8. Air updates from here reach only this one.
+Tried on the computer only (Kotlin compiles, Robolectric, `scripts/check.sh`), nothing of it on a phone.
+
+- **Liquid Glass clock** (`LiquidGlass.kt`: the view, its shader and the light; `GlassField.kt`: the shape as distances; `src/lockscreen/LiquidGlass.tsx`, `figures.ts`). The approved look of `preview/liquid-clock/ios.html`, written over as AGSL.
+  The view draws what lies behind it once more (a view named by its `nativeID`), blurs it and looks at it through the shader. From Android 13 on; below that, in samples and where nothing is named (`GlassOver`) the drawn glass of before stays.
+  Lock screen: clock, date, torch and camera, the notification and music cards. Notification Center: its large clock; the phone does not say what it blurs behind that window, so the glass takes the wallpaper's colours from a picture that is not shown.
+  Saves from before version 8 take the new figures ("Sleek"), the middle of Clear to Tinted and at least 184 dp once, where the clock was of glass. At night the smaller clock is 150 dp with glass (110 before).
+  `keyboard-tests/GlassDraw.kt.txt` (belongs to `modules/launcher-kit`) draws the real view with Android's own graphics into a picture; its shapes come from `keyboard-tests/glass-parts.cjs`, its wallpapers are named there. `preview/liquid-clock/face.cjs` and `face.py` made `faces/sleek.json`.
+  Not known before the phone: how smoothly it runs (each glass is blurred anew while the wallpaper drifts), and how the light feels as the phone is tilted.
 - **Other apps go into the pill and come out of its bar** (`AppFlight.kt`; the owner, 31 Dec: "Same like you should implement other apps", "Preview is fine go ahead").
 - **The Clock's stopwatch in the pill and the Notification Center** (`ClockWatch.kt`; the owner's picture of 11:12 pm).
 - **The owner's film of 31 Dec, 11:15 pm**: Stop said "Saving…" and ran on. Why is not proven. New: `PhoneRecorder.kt` tries more ways one after the other
@@ -17,22 +25,9 @@ Parked now: `pill-flights-stopwatch-film.patch`, for the next APK; it is not bui
   a wrong colour of the bar, the Phone app's card standing still at half size, the recorder's cut text in the Notification Center.
 - Not changed: the battery's per cent leaves when a second circle stands beside the pill (no room); Back out of Messages has black edges (the phone's own movement).
 
-Preview waiting for the owner's choice: `preview/liquid-clock` (the owner, 31 Dec, 11:28 pm: "I need liquid glass front I need"). The first four looks (`page.html`) were too
-little for the owner ("Liquid glass is not full, improve more"), so now `full.html`, looks 5 to 8: Full glass, Water drop, Soft frost, Prism. A shader draws the figures from a field of distances:
-it bends the wallpaper, parts its colours at the edge, mirrors what stands round it, has a light that moves and lets one minute flow into the next; "Fullness" makes the figures thicker.
-On the phone this is the same shader as AGSL (`RuntimeShader`) in a view of our own, with the wallpaper's picture and the figures' field handed in: native, so it needs an APK. The light would follow the
-phone's tilt while the screen is on. The Notification Center lies over whatever app is open: there it can bend the blurred picture it already has, else the home picture. To build: `python3 build.py OUT.html full.html`.
-Then the owner: "Liquid glass original iOS 27 should be same as ios". So the page now is `ios.html`: one look, after the iPhone's clock. `figures.js` draws the figures with one pen, so that a stroke is as wide
-at any height (Apple's own font may not be used here; no font file is needed, the same lines can be drawn by an Android `Path`). Clear glass, flat in the middle, bent at the rim, light along the edge. Glass or Solid, opacity, weight, size by the
-corner (small to full), colours; the picture's front stands before the foot of the figures and moves down for a tall clock. What Apple's looks like was taken from articles found by a search and Apple's talk on the material
-(WWDC25, 219), not from a picture beside it. To build: `python3 build.py OUT.html ios.html`.
-Then the owner (1 Jan, just after midnight): "This liquid glass is not meted as per iOS 27 version. I need fully liquid glass." `ios.html` is rebuilt after Apple's own press pictures and film of this clock (www.apple.com, newsroom
-June 2025; no Apple picture is in this repository or on the page). Measured there: the body is flat and glows in the picture's own colour, about `.39 + .62 x + .32 (x - brightness)`; one line of light, 2 points wide, on every
-edge, about `.74 + .25 x + 1.1 (x - brightness)`; next to no shadow; figures 0.20 of the screen's width, pen 0.27 of a figure, up to 0.82 of the width tall, flat ends, sharp corners; the date in the same light. Added: Clear to
-Tinted, the round buttons and the card in the same glass, gel under the finger, a light sample picture, the visitor's own photo. No yes to the code or to an APK yet.
+The way to the glass clock: four looks (`page.html`, "Liquid glass is not full, improve more"), then `full.html`, then `ios.html` after Apple's own press pictures (no Apple picture is in this repository). To build: `python3 build.py OUT.html ios.html`.
 
-**The APK the owner has**: run 53008907835, artifact 18348486460, fingerprint cf710d0a (valid to 30 Jan 2027): the call screen goes into the pill and comes out of its bar. Air updates
-from here reach only this one.
+**The APK before it**: run 53008907835, artifact 18348486460, fingerprint cf710d0a (valid to 30 Jan 2027): the call screen goes into the pill and comes out of its bar.
 
 What follows went into the APK before it, approved by the owner on 31 Dec, ~9:15 pm (the owner, 31 Dec: "Implement expect 1", all of the
 eight ideas but App lock; and "In the night time it is very light"). Nothing of it was tried on a phone.

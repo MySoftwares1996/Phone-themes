@@ -2,11 +2,9 @@ package expo.modules.launcherkit
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.ActivityOptions
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
@@ -29,7 +27,6 @@ import android.view.View
 import android.view.ViewGroup
 import com.facebook.react.uimanager.util.ReactFindViewUtil
 import java.util.concurrent.Executors
-import kotlin.math.abs
 import kotlin.math.max
 
 /**
@@ -38,15 +35,23 @@ import kotlin.math.max
  * screen in it, the real one goes from under it, and it draws itself together round the camera. The way back is the same, with
  * the real one coming under it once it fills the screen.
  *
+ * A finger at the foot of the screen is followed by [RecentApps], as over any other app: a phone may keep that finger to itself, and
+ * all that is known of that is there. In the owner's film of 31 Dec the phone made the page small first, and then this did it again.
+ *
  * Where the pill is not there (the bar switched off, the phone locked, on its side, or without animations) nothing of this
  * happens, and the call screen comes and goes as Android has it. `callFlight` in the tuning switches it off.
  */
 internal object CallFlight {
   private const val TAG = "PhoneThemes"
+  /** The call screen by the name of an app, for recent apps: it is on no list. */
+  const val NAME = "launcherkit.call"
+  /** The ground of the page (InCall.tsx). */
+  const val NIGHT = 0xFF061A33.toInt()
+  /** So long after a page has come, or gone, the phone's own movement of it is over, whatever it was asked for. */
+  private const val SETTLED = 460L
   /** The caller's picture on the page, by the name it has in JavaScript. */
   private const val FACE = "call-face"
-  /** In dp: so far up a finger must go for the page to follow it, and so far for it to go. */
-  private const val START = 7f
+  /** In dp: so far up a finger must go for the page to go with it. */
   private const val ENOUGH = 90f
   /** Upwards, in dp a second: a flick. */
   private const val FLICK = -350f
@@ -63,8 +68,15 @@ internal object CallFlight {
   /** Where the caller's picture stands while it rings, and once it was answered. Only a place on the screen. */
   private val spots = HashMap<Boolean, RectF>()
 
-  /** The home screen lay behind the call screen as that came. */
+  /** The home screen lay behind the call screen as that came; or else this app. */
   private var overHome = false
+  private var overApp: String? = null
+  /** It goes into the pill: from now on the call is told of there, though its screen is still the one in front. */
+  @Volatile var lands = false
+    private set
+  private val landed = Runnable { lands = false; OwnScreens.strip?.reread() }
+  /** The call was on the screen before, and comes back to it. */
+  val comesBack get() = page != null
   /** It goes by our own hand. */
   private var going = false
   private var goingAt = 0L
@@ -87,7 +99,7 @@ internal object CallFlight {
 
   /** The page as it is, and the caller's picture out of it. [then] on the main thread, with nothing where there is none. */
   @SuppressLint("NewApi")
-  private fun picture(screen: Activity, then: (Island.Page?) -> Unit) {
+  private fun picture(screen: Activity, plain: ((Bitmap) -> Unit)? = null, then: (Island.Page?) -> Unit) {
     val whole = screen.window?.peekDecorView()
     if (whole == null || whole.width <= 0 || whole.height < whole.width || !whole.isAttachedToWindow) return then(null)
     val at = placeOf(whole)
@@ -96,6 +108,8 @@ internal object CallFlight {
       PixelCopy.request(screen.window, copy, { result ->
         if (result != PixelCopy.SUCCESS) return@request then(null)
         painter.execute {
+          // As it is, before the caller's picture is taken out of it.
+          if (plain != null) runCatching { copy.copy(Bitmap.Config.HARDWARE, false) }.getOrNull()?.let { main.post { plain(it) } }
           val face = at?.let { runCatching { round(copy, it) }.getOrNull() }
           val fast = runCatching { copy.copy(Bitmap.Config.HARDWARE, false) }.getOrNull() ?: copy
           val made = Island.Page(fast, face, at?.takeIf { face != null }?.let { parts(it, copy.width) })
@@ -109,6 +123,15 @@ internal object CallFlight {
       }, main)
     }.onFailure { Log.w(TAG, "Call: no picture (${it.javaClass.simpleName})"); then(null) }
   }
+
+  /** For recent apps, which lays it over the page under the finger: the page as it is, and [card] a moment later. */
+  fun pictured(screen: Activity, then: (Bitmap?) -> Unit) {
+    var told = false
+    picture(screen, { told = true; then(it) }) { if (!told) then(it?.picture) }
+  }
+
+  /** That page, for the pill. */
+  fun card(): Island.Page? = page?.takeIf { SystemClock.uptimeMillis() - takenAt < 20_000 }
 
   private fun parts(at: Rect, wide: Int) = RectF(at.left / wide.toFloat(), at.top / wide.toFloat(), at.right / wide.toFloat(), at.bottom / wide.toFloat())
 
@@ -166,35 +189,47 @@ internal object CallFlight {
     main.post {
       if (!over(screen)) return@post
       goes()
-      behind(overHome) { back ->
+      behind { back ->
         picture(screen) { shot ->
           val strip = OwnScreens.strip
-          if (shot == null || strip?.holds(shot, back, back != null, 1f) { away(screen, home = false) } != true) away(screen, home = false)
+          if (shot == null || strip?.holds(shot, back, true, 1f) { away(screen) } != true) away(screen)
         }
       }
     }
     return true
   }
 
-  private fun goes() {
+  /** It is on its way into the pill: the call is to stand there as it lands, with its own time. */
+  fun goes() {
     going = true
     goingAt = SystemClock.uptimeMillis()
+    main.removeCallbacks(landed)
+    main.postDelayed(landed, 1600)
+    if (!lands) {
+      lands = true
+      OwnScreens.strip?.reread()
+    }
   }
 
-  /** The home screen as it looked last, where that is what will be seen. */
-  private fun behind(home: Boolean, then: (Bitmap?) -> Unit) = if (home) RecentApps.homePicture(then) else then(null)
+  /**
+   * What will be seen behind it, as it looked last: the home screen, or the app the call came over. The phone moves the real page
+   * aside in its own way, whatever it is asked for (ColorOS), and that is not to be seen beside the one that goes into the pill.
+   */
+  private fun behind(then: (Bitmap?) -> Unit) {
+    if (overHome) return RecentApps.homePicture(then)
+    val own = LockScreenService.instance
+    then(overApp?.let { name -> own?.let { runCatching { RecentList.one(it, name)?.face }.getOrNull() } })
+  }
 
-  /** The real page goes, unseen, and the pill draws itself together. [home]: to the home screen, else to what was there before the call. */
-  private fun away(screen: Activity, home: Boolean) {
+  /** The real page goes, unseen, and the pill draws itself together: to what was there before the call. */
+  private fun away(screen: Activity) {
     goes()
     val from = SystemClock.uptimeMillis()
     val gone = runCatching {
-      if (home) toHome() else {
-        val went = screen.moveTaskToBack(true)
-        @Suppress("DEPRECATION")
-        screen.overridePendingTransition(0, 0)
-        went
-      }
+      val went = screen.moveTaskToBack(true)
+      @Suppress("DEPRECATION")
+      screen.overridePendingTransition(0, 0)
+      went
     }.onFailure { Log.w(TAG, "Call: stays (${it.javaClass.simpleName})") }.getOrDefault(false)
     val strip = OwnScreens.strip ?: return
     if (!gone) {
@@ -214,7 +249,7 @@ internal object CallFlight {
   private fun seen(screen: Activity, from: Long) {
     val now = SystemClock.uptimeMillis() - from
     val front = OwnScreens.front
-    val there = front !== screen && if (front != null) front.hasWindowFocus() else now > 260
+    val there = front !== screen && now >= SETTLED && (front == null || front.hasWindowFocus())
     if (!there && now < 1000) {
       main.postDelayed({ seen(screen, from) }, 32)
       return
@@ -225,25 +260,13 @@ internal object CallFlight {
     }, 70)
   }
 
-  private fun toHome(): Boolean {
-    val own = LockScreenService.instance ?: return false
-    own.startActivity(
-      Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(own.packageName)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION).putExtra(RecentApps.QUIET, false),
-      ActivityOptions.makeCustomAnimation(own, 0, 0).toBundle(),
-    )
-    return true
-  }
-
   // ---- With the finger ----
 
-  private class Pull(val x: Float, var y: Float, val home: Boolean) {
+  private class Pull(var y: Float) {
     var ours = false
     /** Its picture is there and lies over the page. */
     var held = false
     var asked = false
-    /** It goes somewhere else. */
-    var not = false
     var up = 0f
     var at = SystemClock.uptimeMillis()
     /** Lifted before the picture was there: whether it goes. */
@@ -255,68 +278,39 @@ internal object CallFlight {
   /** From JavaScript: a finger on the page goes up, and nothing on the page wants it. From here on it is followed on this side. */
   fun pulled() {
     val screen = OwnScreens.front
-    if (over(screen) && !busy) pull?.let { if (!it.home) it.asked = true }
+    if (over(screen) && !busy) pull?.asked = true
   }
 
   /** Every touch on the call screen's page. [stop]: it is the page's no more. */
   fun finger(screen: Activity, e: MotionEvent, stop: () -> Unit) {
     val d = screen.resources.displayMetrics.density
     when (e.actionMasked) {
-      MotionEvent.ACTION_DOWN -> if (!busy) pull = Pull(e.rawX, e.rawY, home = false).also { it.tracker.addMovement(e) }
+      MotionEvent.ACTION_DOWN -> if (!busy) pull = Pull(e.rawY).also { it.tracker.addMovement(e) }
       MotionEvent.ACTION_MOVE -> {
-        val p = pull?.takeIf { !it.home } ?: return
+        val p = pull ?: return
         p.tracker.addMovement(e)
         if (!p.ours) {
-          if (!p.asked || p.not) return
+          if (!p.asked) return
           p.asked = false
           // It begins where the finger is now: no jump.
           p.y = e.rawY
-          begins(p, screen, overHome)
+          begins(p, screen)
           stop()
         }
         follows(p, d, e)
       }
-      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> pull?.takeIf { !it.home }?.let { ends(it, d, e, screen) }
+      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> pull?.let { ends(it, d, e, screen) }
     }
   }
 
-  /** Every touch on the strip at the foot of the screen, while the call screen is in front ([HomeEdge]): the way home. */
-  fun foot(e: MotionEvent) {
-    val own = LockScreenService.instance ?: return
-    val d = own.resources.displayMetrics.density
-    if (e.actionMasked == MotionEvent.ACTION_DOWN) {
-      if (!busy) pull = Pull(e.rawX, e.rawY, home = true).also { it.tracker.addMovement(e) }
-      return
-    }
-    val p = pull?.takeIf { it.home } ?: return
-    when (e.actionMasked) {
-      MotionEvent.ACTION_MOVE -> {
-        p.tracker.addMovement(e)
-        if (!p.ours) {
-          val up = (p.y - e.rawY) / d
-          val aside = abs(e.rawX - p.x) / d
-          if (aside > up && aside > START) p.not = true
-          val screen = OwnScreens.front
-          if (p.not || up < START || screen == null || !over(screen)) return
-          begins(p, screen, home = true)
-        }
-        follows(p, d, e)
-      }
-      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-        if (!p.ours && !p.not && e.actionMasked == MotionEvent.ACTION_UP && HomeEdge.isTap(e, p.x, p.y, d)) HomeEdge.pass(p.x, p.y)
-        ends(p, d, e, OwnScreens.front?.takeIf(::isCall))
-      }
-    }
-  }
-
-  private fun begins(p: Pull, screen: Activity, home: Boolean) {
+  private fun begins(p: Pull, screen: Activity) {
     p.ours = true
-    behind(home) { back ->
+    behind { back ->
       picture(screen) { shot ->
         // Something else has come in the meantime.
         if (shot == null || OwnScreens.front !== screen || OwnScreens.strip?.holds(shot, back, true, 1f) {} != true) {
           if (pull === p) pull = null
-          if (p.ended == true) away(screen, p.home)
+          if (p.ended == true) away(screen)
           return@picture
         }
         p.held = true
@@ -356,7 +350,7 @@ internal object CallFlight {
 
   private fun done(p: Pull, screen: Activity, goes: Boolean) {
     pull = null
-    if (goes) away(screen, p.home) else OwnScreens.strip?.stays()
+    if (goes) away(screen) else OwnScreens.strip?.stays()
   }
 
   // ---- Android itself takes it away: the phone's own swipe or button for home ----
@@ -366,9 +360,10 @@ internal object CallFlight {
   private var homeAt = 0L
   private var shot: Island.Page? = null
 
-  /** The call screen comes. [home]: over the home screen. */
-  fun comes(home: Boolean) {
+  /** The call screen comes. [home]: over the home screen; else over [app], where that is known. */
+  fun comes(home: Boolean, app: String?) {
     overHome = home
+    overApp = app
   }
 
   /** The call screen has paused. */
@@ -399,9 +394,13 @@ internal object CallFlight {
     if (leftOne == null || now - leftAt > 700 || now - homeAt > 700 || busy || !may()) return
     leftOne = null
     shot = null
-    // The phone has made it smaller already on its way.
-    val strip = OwnScreens.strip ?: return
-    strip.holds(picture, null, false, 0.62f) { strip.lands() }
+    goes()
+    // The phone has made it smaller already on its way. The home screen's picture hides what the phone still does with it.
+    RecentApps.homePicture { back ->
+      val strip = OwnScreens.strip
+      if (strip?.holds(picture, back, back != null, 0.62f) { strip.lands() } != true) { going = false; return@homePicture }
+      main.postDelayed({ going = false; strip.bares() }, SETTLED)
+    }
   }
 
   /** A call is on, by the notification of the launcher's own phone app. */
@@ -424,13 +423,25 @@ internal object CallFlight {
     return Island.Page(null, known?.face?.takeIf { at != null }, at)
   }
 
-  /** The call screen was asked for: the pill fills the screen until that is drawn. */
+  /**
+   * The call screen was asked for: the pill fills the screen until that is drawn, and until the phone has done moving it. As soon as
+   * the real page can be pictured, it looks like that one: its time, and what has changed since.
+   */
   fun awaited(rings: Boolean) {
     val from = SystemClock.uptimeMillis()
+    val slow = LockScreenService.instance?.let { RecentList.tune(it).optDouble("patience", 1.0) } ?: 1.0
+    main.removeCallbacks(landed)
+    lands = false
+    var worn = false
     fun look() {
       val now = SystemClock.uptimeMillis() - from
       val screen = OwnScreens.front?.takeIf(::isCall)
-      if (screen != null && drawn(screen) || now > 1800) {
+      val there = screen != null && drawn(screen)
+      if (there && !worn) {
+        worn = true
+        picture(screen!!) { it?.let { page -> OwnScreens.strip?.wears(page) } }
+      }
+      if (there && SystemClock.uptimeMillis() - OwnScreens.since >= SETTLED * slow || now > 1800) {
         screen?.window?.peekDecorView()?.let { whole -> placeOf(whole)?.let { spots[rings] = parts(it, whole.width) } }
         if (screen == null) Log.w(TAG, "Call: its screen did not come in time")
         main.postDelayed({ OwnScreens.strip?.clears() }, if (screen == null) 0 else 60)

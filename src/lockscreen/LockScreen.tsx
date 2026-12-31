@@ -10,7 +10,7 @@ import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { Press } from '../components/Press';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   Animated,
   AppState,
@@ -75,6 +75,7 @@ import { tellLockPicture } from '../wallpaper/phone';
 import { countUnlock, useUnlocks } from '../wallpaper/turns';
 import { WallpaperInk } from './ink';
 import { LockBackdrop, LockFront, useHang, wallpaperOf } from './LockWallpaper';
+import { GlassOver, GlassPlate, useLiquid } from './LiquidGlass';
 import { clockSizeWith, clockWidthWith, LockClock, LockDate, Together, type ClockLook } from './LockClock';
 import { front } from '../dialer/native';
 import { focusPicture, useFocus } from '../focus';
@@ -219,6 +220,17 @@ function ago(at: number, now: number): string {
 
 function Card({ children, style, dark }: { children: ReactNode; style?: StyleProp<ViewStyle>; dark?: boolean }) {
   return <View style={[styles.card, style, dark && styles.cardDark]}>{children}</View>;
+}
+
+/** A card of the same glass as the clock, where the phone can draw it. `radius`: its corners, as in the style. */
+function GlassCard({ children, style, dark, radius }: { children: ReactNode; style?: StyleProp<ViewStyle>; dark?: boolean; radius: number }) {
+  if (!useLiquid()) return <Card style={style} dark={dark}>{children}</Card>;
+  return (
+    <View style={[styles.card, style, styles.liquid]}>
+      <GlassPlate radius={radius} dark={dark} />
+      {children}
+    </View>
+  );
 }
 
 /** In the editor: a dashed outline around a part, tap to edit it. */
@@ -563,7 +575,7 @@ function NowPlayingCard({ music, dark, big }: { music: ReturnType<typeof useNowP
         </Pressable>
   ));
   return (
-    <Card dark={dark} style={big ? styles.mediaBig : styles.media}>
+    <GlassCard dark={dark} radius={big ? 36 : 26} style={big ? styles.mediaBig : styles.media}>
       {big ? (
         <>
           <View style={styles.mediaAbout}>{about}</View>
@@ -575,7 +587,7 @@ function NowPlayingCard({ music, dark, big }: { music: ReturnType<typeof useNowP
           {controls}
         </>
       )}
-    </Card>
+    </GlassCard>
   );
 }
 
@@ -1014,7 +1026,7 @@ function Notes({
 /** A notification's card: the app, what it says, and how long ago on the first line's right. */
 function NoteCard({ packageName, sign, title, line, lines, when, dark }: { packageName: string; sign?: string | null; title: string; line: string; lines: number; when: string; dark: boolean }) {
   return (
-    <Card dark={dark} style={styles.note}>
+    <GlassCard dark={dark} radius={32} style={styles.note}>
       <AppBadge packageName={packageName} sign={sign} size={36} corner={0.24} />
       <View style={{ flex: 1 }}>
         <View style={styles.noteTop}>
@@ -1027,7 +1039,7 @@ function NoteCard({ packageName, sign, title, line, lines, when, dark }: { packa
           {line}
         </Text>
       </View>
-    </Card>
+    </GlassCard>
   );
 }
 
@@ -1042,6 +1054,7 @@ function CornerButton({
   onPress: () => void;
   preview: boolean;
 }) {
+  const liquid = useLiquid() && !on;
   if (kind === 'none') return <View style={{ width: 56 }} />;
   const def = BUTTONS.find((b) => b.id === kind)!;
   return (
@@ -1055,9 +1068,11 @@ function CornerButton({
       style={({ pressed }) => [
         styles.corner,
         on && styles.cornerOn,
+        liquid && styles.liquid,
         pressed && { transform: [{ scale: 0.9 }] },
       ]}
     >
+      {liquid && <GlassPlate radius={28} />}
       <Ionicons name={def.icon as keyof typeof Ionicons.glyphMap} size={22} color={on ? '#000000' : '#FFFFFF'} />
     </Pressable>
   );
@@ -1138,6 +1153,7 @@ function LockPage({
 }: Props) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  const ground = `lock-ground${useId()}`;
   const minute = useMinute();
   const now = minute;
   const steps = useSteps(config.widgets.includes('steps'));
@@ -1274,7 +1290,7 @@ function LockPage({
     finish: config.finish,
     clarity: config.clarity,
     weight: config.weight,
-    size: glance ? Math.min(config.clockSize, config.style === 'lines' ? 190 : 110) : config.clockSize,
+    size: glance ? Math.min(config.clockSize, config.style === 'lines' ? 190 : config.finish === 'glass' ? 150 : 110) : config.clockSize,
   };
   // A photo hangs where it hangs: a clock further down would be behind what is on it.
   const low = config.position === 'middle' || config.position === 'lower';
@@ -1459,13 +1475,17 @@ function LockPage({
   return (
     <Arrival value={preview ? null : arrival}>
     <WallpaperInk {...background} reads={fromWallpaper(config.color)}>
+    <GlassOver id={ground}>
     <View style={StyleSheet.absoluteFill} {...(preview ? {} : pan.panHandlers)} {...(preview ? {} : footTouches)}>
-      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: zoom }] }]}>
-        <LockBackdrop {...background} hang={hang} soft={!preview} />
-      </Animated.View>
-      <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)']} style={styles.shadeTop} pointerEvents="none" />
-      {!depth && <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.35)']} style={styles.shadeFoot} pointerEvents="none" />}
-      {dim > 0 && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${Math.min(0.7, dim)})` }]} />}
+      {/* All that lies behind the glass, by this name; held together, or the phone would not find it. */}
+      <View nativeID={ground} collapsable={false} pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: zoom }] }]}>
+          <LockBackdrop {...background} hang={hang} soft={!preview} />
+        </Animated.View>
+        <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)']} style={styles.shadeTop} pointerEvents="none" />
+        {!depth && <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.35)']} style={styles.shadeFoot} pointerEvents="none" />}
+        {dim > 0 && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0,0,0,${Math.min(0.7, dim)})` }]} />}
+      </View>
 
       <Animated.View
         style={[
@@ -1591,6 +1611,7 @@ function LockPage({
       {!preview && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dark, { opacity: shade }]} />}
       {!preview && <EmergencyCard top={insets.top + 2} onDialPad={unlock} />}
     </View>
+    </GlassOver>
     </WallpaperInk>
     </Arrival>
   );
@@ -1686,6 +1707,8 @@ const styles = StyleSheet.create({
   moveText: { color: '#fff', fontSize: 13 },
   wallpaper: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
   card: { borderRadius: 32, ...CRYSTAL },
+  // Its glass is drawn by the phone (LiquidGlass.kt).
+  liquid: { backgroundColor: 'transparent', experimental_backgroundImage: undefined, boxShadow: undefined },
   // The "Darker cards" switch: smoked glass, the same edge.
   cardDark: { backgroundColor: 'rgba(12,12,20,0.45)' },
   region: { borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.55)', borderRadius: 18 },

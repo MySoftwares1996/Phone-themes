@@ -6,7 +6,11 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
+import android.content.pm.ComponentInfo
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.graphics.Path
 import android.graphics.Rect
 import android.os.Build
@@ -29,6 +33,9 @@ import java.util.concurrent.Executors
  * ColorOS shows no toolbar while it records, only a small time beside the camera, under the launcher's own pill (the owner's
  * films of 30 Dec). Its recorder stops at a message of its own, and its card, called up, has the buttons. It is started by its
  * switch in the quick settings, as Wi-Fi is; never by the side bar at the edge of the screen (the owner, 31 Dec).
+ *
+ * In the owner's film of 31 Dec, 11:15 pm, the message was not minded and the switch only called its card up. That is there for
+ * half a second in the film and then no more, as it keeps itself out of films: it is pressed by its place where it can't be read.
  */
 internal object PhoneRecorder {
   private const val TAG = "PhoneThemes"
@@ -189,19 +196,22 @@ internal object PhoneRecorder {
 
   /**
    * The card is there but tells the service nothing of what is in it: the finger's way, on the places it has in the owner's film.
-   * Only where a window of the phone that is no app and no taller than such a card lies there.
+   * Only where a window of the phone that is no app and no taller than such a card lies there, or a small one of the recorder's own.
    */
   private fun onItsPlace(service: AccessibilityService, app: String, wanted: Regex): Boolean {
     if (!oplus(app)) return false
     val dp = service.resources.displayMetrics.density
     val screen = wholeScreen(service)
-    // Where the owner's finger pressed Stop, at the end of three films: 41 to 53 dp from the right edge, 115 to 121 from the top.
-    val x = (screen.width() - (if (wanted === STOPS) 48 else 105) * dp).toInt()
-    val y = (118 * dp).toInt()
+    // Where the owner's finger pressed Stop, at the end of four films: 41 to 53 dp from the right edge, 115 to 123 from the top.
+    val x = (screen.width() - (if (wanted === STOPS) 49 else 105) * dp).toInt()
+    val y = (119 * dp).toInt()
     val at = Rect()
     val there = service.windows.any { w ->
       w.getBoundsInScreen(at)
-      w.type == AccessibilityWindowInfo.TYPE_SYSTEM && at.contains(x, y) && at.height() in (90 * dp).toInt()..(screen.height() * 2 / 5)
+      if (w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY || !at.contains(x, y) || at.height() !in (56 * dp).toInt()..(screen.height() * 2 / 5)) return@any false
+      val from = runCatching { w.root?.packageName?.toString() }.getOrNull()
+      if (from != null && (from == app || ITS_OWN.containsMatchIn(from))) true
+      else w.type == AccessibilityWindowInfo.TYPE_SYSTEM && from != service.packageName && at.height() >= 90 * dp
     }
     if (!there) return false
     Log.w(TAG, "recorder: its card is pressed by place")
@@ -235,7 +245,7 @@ internal object PhoneRecorder {
   // ---- Its switch ----
 
   /** Its switch in the quick settings. True as soon as [met]; [meanwhile] is done until then. */
-  private fun byTile(service: AccessibilityService, screen: Window?, meanwhile: () -> Unit = {}, met: () -> Boolean): Boolean {
+  private fun byTile(service: AccessibilityService, screen: Window?, meanwhile: () -> Unit = {}, most: Long = PRESSED_MS, met: () -> Boolean): Boolean {
     val pressed = java.util.concurrent.atomic.AtomicReference<Boolean?>(null)
     main.post { QuickTap.press(service, "record", screen) { pressed.set(it) } }
     var since = 0L
@@ -245,7 +255,7 @@ internal object PhoneRecorder {
       val now = SystemClock.uptimeMillis()
       when (pressed.get()) {
         false -> return false
-        true -> if (since == 0L) since = now else if (now - since > PRESSED_MS) return false
+        true -> if (since == 0L) since = now else if (now - since > most) return false
         null -> {}
       }
       runCatching(meanwhile)
@@ -256,6 +266,8 @@ internal object PhoneRecorder {
 
   /** So long after the press it may count down, and put up its notification. */
   private const val PRESSED_MS = 8000L
+  /** So long after it the card that it has called up may take, and the film may be saved. */
+  private const val STOPPED_MS = 5500L
 
   private fun oplus(app: String) = app.startsWith("com.oplus.") || app.startsWith("com.coloros.")
 
@@ -263,6 +275,46 @@ internal object PhoneRecorder {
   private fun byMessage(service: AccessibilityService, app: String): Boolean = oplus(app) && runCatching {
     service.sendBroadcast(Intent("$app.ACTION_STOP_SCREEN_RECORDING").setPackage(app).addFlags(Intent.FLAG_RECEIVER_FOREGROUND))
   }.isSuccess
+
+  /**
+   * The recorder opened as from the home screen: while it records that calls its card up. Only its own front doors, which it is
+   * used to being opened by: anything else of it might end the recorder, and the film with it.
+   */
+  private fun byItsDoor(service: AccessibilityService, app: String, press: () -> Boolean): Boolean {
+    if (!oplus(app)) return false
+    val pm = service.packageManager
+    val main = Intent(Intent.ACTION_MAIN).setPackage(app)
+    val doors = (listOfNotNull(pm.getLaunchIntentForPackage(app)) + pm.queryIntentActivities(main, 0)
+      .filter { it.activityInfo.exported && it.activityInfo.permission == null && !NO_DOOR.containsMatchIn(it.activityInfo.name) }
+      .map { Intent(main).setClassName(app, it.activityInfo.name) }).distinctBy { it.component?.className }.take(2)
+    for (door in doors) {
+      Log.w(TAG, "recorder: opened by ${door.component?.shortClassName}")
+      runCatching { service.startActivity(door.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)) }.getOrNull() ?: continue
+      if (until(1500, press)) return true
+      // A whole page of it is of no use, and is not to be left standing there.
+      val tall = wholeScreen(service).height()
+      val page = service.windows.any { w -> w.type == AccessibilityWindowInfo.TYPE_APPLICATION && w.isActive && Rect().also(w::getBoundsInScreen).height() > tall / 2 && w.root?.packageName == app }
+      if (page) service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+    }
+    return false
+  }
+  private val NO_DOOR = Regex("setting|permission|privacy|about|guide|help|statement", RegexOption.IGNORE_CASE)
+
+  /** What the recorder can be asked by, for the problem report: names of its parts, nothing of the person's. */
+  private fun parts(service: AccessibilityService, app: String) = runCatching {
+    val all = service.packageManager.getPackageInfo(app, PackageManager.GET_ACTIVITIES or PackageManager.GET_SERVICES or PackageManager.GET_RECEIVERS)
+    fun said(what: String, of: Array<out ComponentInfo>?) {
+      val open = of.orEmpty().filter { it.exported }
+      Log.w(TAG, "recorder: $what " + open.joinToString(" ") { c ->
+        val lock = (c as? ActivityInfo)?.permission ?: (c as? ServiceInfo)?.permission
+        c.name.removePrefix(app) + if (lock == null) "" else "(${lock.substringAfterLast('.')})"
+      })
+    }
+    Log.w(TAG, "recorder: version ${all.versionName}")
+    said("pages", all.activities)
+    said("services", all.services)
+    said("receivers", all.receivers)
+  }
 
   private fun byNotification(n: Notification, wanted: Regex): Boolean {
     val intent: PendingIntent = n.actions.orEmpty().firstOrNull { it.title != null && wanted.containsMatchIn(it.title) }?.actionIntent ?: return false
@@ -335,7 +387,7 @@ internal object PhoneRecorder {
           .firstNotNullOfOrNull { root -> listOf("start", "begin", "record").firstNotNullOfOrNull { word -> root.findAccessibilityNodeInfosByText(word)?.firstOrNull { it.isVisibleToUser && STARTS.containsMatchIn(words(it)) } } } ?: return
         asked = press(service, button)
       }
-      val runs = runCatching { byTile(service, screen, ::begin, ::runs) }.getOrDefault(false)
+      val runs = runCatching { byTile(service, screen, ::begin, met = ::runs) }.getOrDefault(false)
       Log.w(TAG, "recorder: ${if (runs) "started by its switch" else "did not start"}")
       if (!runs) {
         report(service, "")
@@ -361,18 +413,36 @@ internal object PhoneRecorder {
       val way = runCatching {
         when {
           byNotification(n, STOPS) && gone() -> "its notification"
-          byMessage(service, app) && over(1500) -> "its message"
+          byMessage(service, app) && over(1000) -> "its message"
           onToolbar(service, app, STOPS) && gone() -> "its toolbar"
           onCard(service, app, began, STOPS) && over() -> "its card"
           !runs() -> "itself"
           calledUp(service, app, n, began, STOPS) && over() -> "its card, called up"
           // Its switch in the phone's quick settings: never while the film may be on its way already, it would start a new one.
-          over(5000 - (SystemClock.uptimeMillis() - pressed)) -> "itself, late"
+          over(2500 - (SystemClock.uptimeMillis() - pressed)) -> "itself, late"
           else -> {
             report(service, app)
-            // There it may only call up its card.
-            var card = false
-            if (byTile(service, null, { if (!card) card = onCard(service, app, began, STOPS) }) { !runs() }) "the quick settings" else null
+            // The switch, or the recorder's own door, may only call its card up: read there, or pressed by its place, twice at most.
+            var read = false
+            var blind = 0
+            var at = 0L
+            val card = {
+              val now = SystemClock.uptimeMillis()
+              if (!read && onCard(service, app, began, STOPS)) { read = true; at = now }
+              // Never while Android's own panel is still there: the finger would come down on that.
+              else if (blind < 2 && now - at > 1300 && !QuickTap.busy && onItsPlace(service, app, STOPS)) { blind++; at = now }
+              at != 0L
+            }
+            if (byTile(service, null, { card() }, STOPPED_MS) { !runs() }) "the quick settings"
+            // Pressed only just now: the film is on its way.
+            else if (at != 0L && over(3000)) "its card, called up by the quick settings"
+            else {
+              report(service, app)
+              read = false
+              blind = 0
+              at = 0L
+              if (byItsDoor(service, app) { !runs() || card() } && over(4000)) "its own door" else null
+            }
           }
         }
       }.getOrNull()
@@ -381,6 +451,7 @@ internal object PhoneRecorder {
       stopping = false
       if (way == null) {
         report(service, app)
+        parts(service, app)
         AppWindows.tell(service, "Your phone’s recorder didn’t stop. Please use its own button")
       }
       main.post(changed)

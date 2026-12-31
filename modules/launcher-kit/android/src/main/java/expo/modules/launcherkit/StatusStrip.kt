@@ -309,15 +309,54 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
       service.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() != false
 
   override fun running(acts: List<Act>, quiet: Boolean) {
+    val before = all
     all = acts
     if (acts.none { it.call }) CallFlight.none()
     show(quiet)
+    if (!quiet) begun(before)
   }
 
   /** A call or an alarm whose own app is in front fills the screen there already. */
   private fun show(quiet: Boolean) {
-    island.set(all.filter { !((it.call || it.alarm) && it.app == Copies.inFront(app)) }, quiet)
+    island.set(all.filter { !((it.call || it.alarm) && it.app == Copies.inFront(app) && it.id != goesIn) }, quiet)
     touchable()
+  }
+
+  // ---- Any app into the pill, and out of it (AppFlight) ----
+
+  /** What the app in front goes into just now, though it is still in front. */
+  private var goesIn: String? = null
+  private val gone = Runnable { goesIn = null; show(true) }
+
+  /** What runs in this app and would stand in the pill as it is left; null: it goes as every other one. */
+  fun carries(name: String): Act? {
+    if (!moves || island.shy) return null
+    val a = all.filter { AppFlight.belongs(it, name) }.maxWithOrNull(compareBy<Act> { it.call }.thenBy { it.since }) ?: return null
+    // A call, or what rings, keeps its place in the pill.
+    return a.takeIf { all.none { o -> o.id != a.id && (o.call && !a.call || o.alarm) } }
+  }
+
+  /**
+   * The app's card, held by recent apps, is the pill's from now on. [a]: what it goes into; nothing for the call screen, whose call
+   * comes by itself. [place]: where it is. [drawn], once the pill shows it there. False: it can't be.
+   */
+  fun takes(a: Act?, page: Island.Page, place: RectF, behind: Bitmap, drawn: () -> Unit): Boolean {
+    if (!moves || island.shy) return false
+    if (a != null) {
+      goesIn = a.id
+      main.removeCallbacks(gone)
+      main.postDelayed(gone, 1600)
+      show(true)
+    }
+    return lays({ island.holds(page, behind, true, 1f, place, a?.id) }, drawn)
+  }
+
+  /** A timer that a tap in its own app has just begun: the app goes into the pill by itself (the owner, 31 Dec: "on click that timer should show on the pill"). */
+  private fun begun(before: List<Act>) {
+    val name = Copies.inFront(app) ?: return
+    if (OwnScreens.front != null || !ClockWatch.tapped(name)) return
+    val a = all.firstOrNull { it.kind == "timers" && it.down && it.clock != 0L && AppFlight.belongs(it, name) } ?: return
+    if (before.none { it.id == a.id }) RecentApps.tucks(name)
   }
 
   override fun waiting(icons: List<Pic>, many: Int) {
@@ -348,16 +387,23 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   // ---- The call screen in the pill (CallFlight) ----
 
   /** The pill is there to be seen, and may move. */
-  val flies: Boolean
-    get() = view != null && mode != Mode.AWAY && !curtain && !StandBy.on && upright() && lit() && !locked() &&
+  val flies: Boolean get() = moves && !curtain
+  private val moves: Boolean
+    get() = view != null && mode != Mode.AWAY && !StandBy.on && upright() && lit() && !locked() &&
       SystemClock.uptimeMillis() >= frozenUntil && Build.VERSION.SDK_INT >= 26 && ValueAnimator.areAnimatorsEnabled()
   val backed: Boolean get() = island.backed
+  /** What was tapped comes out of the pill just now: no movement of the phone's own is wanted. */
+  val grown: Boolean get() = island.growing
 
   /** Laid over the screen; [drawn] once it is seen there. */
   fun holds(page: Island.Page, behind: Bitmap?, dark: Boolean, part: Float, drawn: () -> Unit): Boolean {
-    val v = view
-    if (v == null || !flies || island.shy) return false
-    island.holds(page, behind, dark, part)
+    if (!flies || island.shy) return false
+    return lays({ island.holds(page, behind, dark, part) }, drawn)
+  }
+
+  private fun lays(what: () -> Unit, drawn: () -> Unit): Boolean {
+    val v = view ?: return false
+    what()
     var done = false
     val once = {
       if (!done) {
@@ -382,9 +428,21 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   fun lands() = island.lands()
   fun bares() = island.bares()
   fun clears() = island.clears()
+  /** The page in it as it is now. */
+  fun wears(page: Island.Page) = island.wears(page)
+  /** The pill has the call screen only as far as this may go on: animations are on, nothing is locked. */
+  val may: Boolean get() = moves && !island.shy
 
   override fun grows(a: Act, same: Boolean, then: () -> Unit): Boolean {
-    if (!flies || island.shy || !CallFlight.opens(a)) return false
+    if (!flies || island.shy) return false
+    if (!CallFlight.opens(a)) {
+      if (!same || !AppFlight.opens(a, if (OwnScreens.front == null) Copies.inFront(app) else null)) return false
+      island.grows(a, AppFlight.pageOf(a)) {
+        then()
+        AppFlight.awaited(a.app)
+      }
+      return true
+    }
     island.grows(a, CallFlight.pageOf(a, same)) {
       then()
       CallFlight.awaited(same && a.rings)
@@ -636,6 +694,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
 
   /** One of the launcher's own screens came to the front. */
   fun ownCame(activity: Activity) {
+    if (activity.javaClass.simpleName == "MainActivity") ClockWatch.came(null)
     // Turned to the other centre: what it lies over is the same.
     val turned = staying != null && under != null
     landsUntil = 0L
@@ -663,7 +722,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
       behind = null
       // As its top looked last, until there is a picture: never the colour of the app before it. That goes for a bar that
       // was away over a film, or clear over another own screen, too.
-      tops[activity.javaClass.simpleName].let { if (mode != Mode.SOLID) latest = it else if (it != null) dress(it, true) }
+      val top = if (activity.javaClass.simpleName == "InCallActivity" && !CallFlight.comesBack) CALL else tops[activity.javaClass.simpleName]
+      top.let { if (mode != Mode.SOLID) latest = it else if (it != null) dress(it, true) }
     }
     if (!working) return
     OwnApps.of(activity)?.let(room::front)
@@ -1247,7 +1307,9 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
       trustUntil = if ("$from/$name" in full) 0L else activeAt + TRUST_MS
       main.removeCallbacks(taking)
       island.close()
+      goesIn = null
       show(true)
+      ClockWatch.came(from)
     }
     refresh()
     if (another) {
@@ -1716,6 +1778,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     private const val LARGE_DP = 256f
     /** Where there is no picture yet of what lies behind. */
     private val BLACK = Look(null, Color.BLACK, false, 1)
+    /** The top of a call screen that has only just come: the last call may have ended in red there. */
+    private val CALL = Look(null, CallFlight.NIGHT, false, 1)
     /** Of what is below the bar, as much as a centre's blur reaches. */
     private const val BELOW_DP = 60f
     private const val TRUST_MS = 1600L

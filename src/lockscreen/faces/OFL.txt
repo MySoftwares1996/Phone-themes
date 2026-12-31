@@ -1,4 +1,4 @@
-The outlines in this folder are made from the figures and letters of these fonts (by pending/preview/clock-styles/faces.py).
+sleek.json is our own drawing (pending/preview/liquid-clock). The other outlines in this folder are made from the figures and letters of these fonts (by pending/preview/clock-styles/faces.py).
 They are changed, carry names of their own, and stay under the fonts' licence, which follows.
 
 classic.json: Figtree Light. Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)

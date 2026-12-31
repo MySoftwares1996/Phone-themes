@@ -77,7 +77,7 @@ test('the clock’s colours for every wallpaper are light enough to be read', ()
   }
   expect(normalizeLock({ version: 6, color: 'wallpaper' }).color).toBe('wallpaper');
   // Lilac was what the clock began with: kept since before, it goes by the wallpaper once. Chosen afterwards, it stays.
-  expect(normalizeLock({ version: 6, color: 'lilac' })).toMatchObject({ color: 'wallpaper', spread: 'blend', version: 7 });
+  expect(normalizeLock({ version: 6, color: 'lilac' })).toMatchObject({ color: 'wallpaper', spread: 'blend', version: 8 });
   expect(normalizeLock({ version: 6, color: 'gold' }).color).toBe('gold');
   expect(normalizeLock({ version: 7, color: 'lilac' }).color).toBe('lilac');
 });

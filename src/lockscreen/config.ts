@@ -7,7 +7,7 @@ import { readChoice } from '../wallpaper/wallpapers';
 /** Everything about the theme's lock screen the user can change (Settings › Lock screen › Customize). */
 
 /** Whose figures and letters, for the clock and the date (`Face.tsx`). */
-export type ClockFont = 'classic' | 'soft' | 'tall' | 'wide' | 'serif' | 'slab' | 'stencil' | 'bubble' | 'deco' | 'lines' | 'tube' | 'dots' | 'swing' | 'brush' | 'hindi' | 'telugu';
+export type ClockFont = 'sleek' | 'classic' | 'soft' | 'tall' | 'wide' | 'serif' | 'slab' | 'stencil' | 'bubble' | 'deco' | 'lines' | 'tube' | 'dots' | 'swing' | 'brush' | 'hindi' | 'telugu';
 /** 'wallpaper' and 'wallpaperMany' are one and several colours found in the wallpaper; the others are chosen. */
 export type ClockColor =
   | 'wallpaper' | 'white' | 'peach' | 'sky' | 'mint' | 'rose' | 'gold' | 'lilac' | 'red' | 'orange' | 'green' | 'teal' | 'blue' | 'purple' | 'pink'
@@ -86,7 +86,7 @@ export type LockConfig = {
   live: boolean;
   /** Whether the summary card names the next event and the note's words; anyone holding the phone can read them. */
   names: boolean;
-  /** 4 since the card at the foot is off unless added; 5 since the rounded glass clock is the one to begin with; 6 since the clock has faces of its own; 7 since it goes by the wallpaper to begin with. */
+  /** 4 since the card at the foot is off unless added; 5 since the rounded glass clock is the one to begin with; 6 since the clock has faces of its own; 7 since it goes by the wallpaper to begin with; 8 since glass is Liquid Glass. */
   version: number;
 };
 
@@ -96,13 +96,13 @@ export const CLOCK_MAX = 320;
 
 export const DEFAULT_LOCK: LockConfig = {
   style: 'big',
-  font: 'soft',
+  font: 'sleek',
   color: 'wallpaper',
   spread: 'blend',
   finish: 'glass',
-  clarity: 0.3,
+  clarity: 0.5,
   bigMedia: true,
-  clockSize: 120,
+  clockSize: 184,
   weight: 'regular',
   position: 'top',
   date: 'above',
@@ -129,7 +129,7 @@ export const DEFAULT_LOCK: LockConfig = {
   depth: true,
   live: true,
   names: false,
-  version: 7,
+  version: 8,
 };
 
 /** The clocks from before version 6, each as the new one nearest to it. */
@@ -164,6 +164,13 @@ function fromOld(s: Record<string, unknown>, size: number): Partial<LockConfig> 
     // Those were drawn out to more than twice their size.
     clockSize: Math.min(CLOCK_MAX, Math.round(tall || id === 'side' ? size * 2.2 : size)),
   };
+}
+
+/** Glass clocks from before Liquid Glass take its figures, its clearness and its size once (the owner, 1 Jan: "Add the glass clock"). */
+export function inLiquidGlass<T extends Pick<LockConfig, 'style' | 'font' | 'finish' | 'clarity'> & { clockSize?: number }>(look: T): T {
+  if (look.finish !== 'glass' || look.style === 'small') return look;
+  const tall = look.style === 'big' && look.clockSize !== undefined ? { clockSize: Math.max(DEFAULT_LOCK.clockSize, look.clockSize) } : {};
+  return { ...look, font: DEFAULT_LOCK.font, clarity: DEFAULT_LOCK.clarity, ...tall };
 }
 
 /** Saved settings from any version, made whole (new fields get their defaults, unknown values are dropped). */
@@ -217,26 +224,27 @@ export function normalizeLock(saved: unknown): LockConfig {
     depth: bool(s.depth, DEFAULT_LOCK.depth),
     live: bool(s.live, DEFAULT_LOCK.live),
     names: bool(s.names, DEFAULT_LOCK.names),
-    version: 7,
+    version: 8,
   };
   const from = typeof s.version === 'number' ? s.version : 0;
-  // The rounded glass clock was asked for as the one to begin with: saves from before take it once.
-  if (saved && from < 5) return { ...made, ...fromOld({ style: 'rounded' }, DEFAULT_LOCK.clockSize), color: DEFAULT_LOCK.color, clarity: DEFAULT_LOCK.clarity };
+  // The glass clock was asked for as the one to begin with: saves from before take it once.
+  if (saved && from < 5) return { ...made, ...{ style: DEFAULT_LOCK.style, font: DEFAULT_LOCK.font, finish: DEFAULT_LOCK.finish, weight: DEFAULT_LOCK.weight, clockSize: DEFAULT_LOCK.clockSize }, color: DEFAULT_LOCK.color, clarity: DEFAULT_LOCK.clarity };
   // Lilac was what the clock began with: those who kept it take the wallpaper's colour once. Another choice stays.
   if (saved && from < 7 && made.color === 'lilac') made.color = DEFAULT_LOCK.color;
-  return saved && from < 6 && s.style ? { ...made, ...fromOld(s, size) } : made;
+  const now = saved && from < 6 && s.style ? { ...made, ...fromOld(s, size) } : made;
+  return saved && from < 8 ? inLiquidGlass(now) : now;
 }
 
 /** How the clock stands, each with the size it looks best at. */
 export const STYLES: { id: ClockStyle; label: string; preset: Partial<LockConfig> }[] = [
-  { id: 'big', label: 'Large', preset: { clockSize: 120 } },
+  { id: 'big', label: 'Large', preset: { clockSize: 184 } },
   { id: 'lines', label: 'Two lines', preset: { clockSize: 250 } },
   { id: 'small', label: 'Small', preset: {} },
 ];
 const STYLE_IDS = STYLES.map((s) => s.id);
 
 export const FINISHES: { id: ClockFinish; label: string }[] = [
-  { id: 'glass', label: 'Glass' },
+  { id: 'glass', label: 'Liquid Glass' },
   { id: 'solid', label: 'Colour' },
   { id: 'fade', label: 'Fade' },
   { id: 'outline', label: 'Outline' },
@@ -268,6 +276,7 @@ export function clockText(now: Date, config: Pick<LockConfig, 'hour24' | 'leadin
 }
 
 export const FONTS: { id: ClockFont; label: string }[] = [
+  { id: 'sleek', label: 'Sleek' },
   { id: 'classic', label: 'Classic' },
   { id: 'soft', label: 'Soft' },
   { id: 'tall', label: 'Tall' },
@@ -286,7 +295,7 @@ export const FONTS: { id: ClockFont; label: string }[] = [
   { id: 'telugu', label: 'Telugu' },
 ];
 /** Those that come in three thicknesses. */
-export const THICKNESS: ReadonlySet<ClockFont> = new Set(['classic', 'soft', 'tall', 'wide', 'serif', 'stencil', 'hindi', 'telugu']);
+export const THICKNESS: ReadonlySet<ClockFont> = new Set(['sleek', 'classic', 'soft', 'tall', 'wide', 'serif', 'stencil', 'hindi', 'telugu']);
 const FONT_IDS = FONTS.map((f) => f.id);
 
 /** A plain colour, or several. Those of the wallpaper are found by `useInk`. */

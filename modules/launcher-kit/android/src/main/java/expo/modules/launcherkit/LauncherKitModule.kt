@@ -501,6 +501,29 @@ class LauncherKitModule : Module() {
       }
     }
 
+    // ---- Liquid Glass ----
+
+    /** Whether this phone can draw it: from Android 13 on. */
+    Function("liquidGlass") { Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU }
+
+    View(LiquidGlassView::class) {
+      Name("LiquidGlassView")
+      Prop("behind") { view: LiquidGlassView, id: String -> view.behind = id }
+      Prop("parts") { view: LiquidGlassView, parts: List<String> -> view.parts = parts }
+      Prop("words") { view: LiquidGlassView, words: String -> view.words = words }
+      Prop("pen") { view: LiquidGlassView, pen: Float -> view.pen = pen }
+      Prop("clarity") { view: LiquidGlassView, clarity: Float -> view.clarity = clarity }
+      Prop("colours") { view: LiquidGlassView, colours: List<String> -> view.colours = colours.map { android.graphics.Color.parseColor(it) }.toIntArray() }
+      Prop("ends") { view: LiquidGlassView, ends: List<Float> -> view.ends = ends.toFloatArray() }
+      Prop("plain") { view: LiquidGlassView, plain: Boolean -> view.plain = plain }
+      Prop("round") { view: LiquidGlassView, round: Float -> view.round = round }
+      Prop("shade") { view: LiquidGlassView, shade: Float -> view.shade = shade }
+      Prop("top") { view: LiquidGlassView, top: Float -> view.top = top }
+      Prop("tall") { view: LiquidGlassView, tall: Float -> view.tall = tall }
+      Prop("still") { view: LiquidGlassView, still: Boolean -> view.still = still }
+      OnViewDidUpdateProps { view: LiquidGlassView -> view.ready() }
+    }
+
     OnActivityEntersForeground {
       appContext.reactContext?.let { WidgetHost.startListening(it) }
       // Tell the phone this window may reach under the camera cut-out. Without it some phones (ColorOS) keep their

@@ -15,7 +15,7 @@ test('the Notification Center set-up is kept, and nonsense is put right', () => 
   expect(loadNc()).toEqual(DEFAULT_NC);
   saveNc({ clock: 500, stack: false, hidden: ['p'], face: { ...DEFAULT_NC.face, font: 'tube', finish: 'neon', color: 'rose' }, clear: 'bin' });
   expect(loadNc()).toEqual({ clock: 110, stack: false, hidden: ['p'], face: { ...DEFAULT_NC.face, font: 'tube', finish: 'neon', color: 'rose' }, clear: 'bin' });
-  expect(DEFAULT_NC).toMatchObject({ face: { font: 'soft', finish: 'glass' }, clear: 'foot' });
+  expect(DEFAULT_NC).toMatchObject({ face: { font: 'sleek', finish: 'glass' }, clear: 'foot' });
   // A clock chosen before there were faces becomes the nearest one; from before the rounded glass clock, that one.
   const old = (faceVersion: number) => {
     mockFake.store.set('ncLook', JSON.stringify({ clock: 64, face: { style: 'digital', color: 'mint' }, faceVersion, clear: 'nonsense' }));

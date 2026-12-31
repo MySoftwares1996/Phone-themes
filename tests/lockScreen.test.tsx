@@ -228,16 +228,16 @@ test('an older save gets the picture nearest to its scene; “Same as home” an
 
 test('a clock from before becomes the new one nearest to it, keeping colour, date and all else', () => {
   const old = (style: string, more = {}) => normalizeLock({ version: 5, style, color: 'rose', date: 'below', font: 'stretch', weight: 'light', clockSize: 120, ...more });
-  expect(old('rounded')).toMatchObject({ style: 'big', font: 'soft', finish: 'glass', weight: 'regular', clockSize: 120, color: 'rose', date: 'below', version: 7 });
-  expect(old('tallGlass')).toMatchObject({ style: 'big', font: 'tall', finish: 'glass', weight: 'regular', clockSize: 264 });
+  expect(old('rounded')).toMatchObject({ style: 'big', font: 'sleek', finish: 'glass', clarity: 0.5, weight: 'regular', clockSize: 184, color: 'rose', date: 'below', version: 8 });
+  expect(old('tallGlass')).toMatchObject({ style: 'big', font: 'sleek', finish: 'glass', weight: 'regular', clockSize: 264 });
   expect(old('tall', { font: 'serif', weight: 'bold', finish: 'texture' })).toMatchObject({ font: 'serif', finish: 'fade', weight: 'heavy' });
   expect(old('compact')).toMatchObject({ style: 'small', font: 'classic' });
   expect(old('side')).toMatchObject({ style: 'lines', clockSize: 264 });
   expect(['serif', 'outline', 'neon', 'duo', 'digital'].map((s) => [old(s).font, old(s).finish].join(' '))).toEqual(['serif solid', 'classic outline', 'tube neon', 'classic duo', 'dots solid']);
   // One that was gone already, and what is no style at all: the usual one.
-  for (const gone of ['stacked', 'toString']) expect(old(gone, { clockSize: 56 })).toMatchObject({ style: 'big', font: 'soft', finish: 'glass', color: 'rose', clockSize: 120 });
+  for (const gone of ['stacked', 'toString']) expect(old(gone, { clockSize: 56 })).toMatchObject({ style: 'big', font: 'sleek', finish: 'glass', color: 'rose', clockSize: 184 });
   // A save from before the rounded glass clock takes that once; what is chosen afterwards stays.
-  expect(normalizeLock({ version: 4, style: 'tall', color: 'rose' })).toMatchObject({ font: 'soft', finish: 'glass', color: 'wallpaper' });
+  expect(normalizeLock({ version: 4, style: 'tall', color: 'rose' })).toMatchObject({ font: 'sleek', finish: 'glass', color: 'wallpaper' });
   const now = normalizeLock({ ...DEFAULT_LOCK, style: 'lines', font: 'telugu', finish: 'duo', date: 'leaf' });
   expect(normalizeLock(now)).toEqual(now);
 });

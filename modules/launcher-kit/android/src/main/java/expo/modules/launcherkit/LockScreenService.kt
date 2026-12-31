@@ -232,7 +232,10 @@ class LockScreenService : AccessibilityService() {
     if (event == null) return
     runCatching { strip?.onEvent(event) }
     // Taps and scrolling only tell the status bar that the page behind it may have changed.
-    if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) RecentApps.clicked()
+    if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+      RecentApps.clicked()
+      runCatching { ClockWatch.clicked(event.packageName?.toString()) }
+    }
     if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED || event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
       knock?.touched()
       return

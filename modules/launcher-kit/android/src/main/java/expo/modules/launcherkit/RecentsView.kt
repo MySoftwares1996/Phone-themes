@@ -205,6 +205,32 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
     wake()
   }
 
+  /** On its way into the pill: it goes on up until the pill has it. */
+  fun goesOn() {
+    leaving = true
+    shut()
+    grow.go(min(grow.x, 0.5f), 13f * pace * haste)
+    foot.go(0f)
+    wake()
+  }
+
+  /** Where the app's card is now, in dp; it stays there. */
+  fun stops(): RectF? {
+    if (!pushed || grown == null) return null
+    listOf(grow, scroll).forEach { it.put(it.x) }
+    val g = part(grow.x)
+    val x = wide / 2
+    val y = top + cardH / 2
+    return RectF(between(x - cardW / 2, 0f, g), between(y - cardH / 2, 0f, g), between(x + cardW / 2, wide, g), between(y + cardH / 2, tall, g))
+  }
+
+  /** The pill has it: only what lay behind it is still here. */
+  fun handsOver() {
+    grown?.come?.put(0f)
+    away.put(1f)
+    wake()
+  }
+
   /**
    * A flick: the app grows small and goes, and the home screen comes from behind it. [picture]: what that looked like last. It is
    * there at once, and the real one, which takes its time to wake, comes to lie under it unseen.

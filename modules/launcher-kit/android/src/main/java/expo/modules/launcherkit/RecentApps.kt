@@ -415,11 +415,11 @@ internal object RecentApps : RecentsView.Owner {
     whole = null
     shownAt = 0L
     val screen = OwnScreens.front
-    over = if (screen != null) OwnApps.of(screen) else Copies.inFront(OwnScreens.strip?.takeIf { it.working }?.inFront ?: last)
-    view?.page = over?.let { OwnScreens.strip?.colourOf(it) } ?: 0
+    val call = CallFlight.over(screen)
+    over = if (call) CallFlight.NAME else if (screen != null) OwnApps.of(screen) else Copies.inFront(OwnScreens.strip?.takeIf { it.working }?.inFront ?: last)
+    view?.page = if (call) CallFlight.NIGHT else over?.let { OwnScreens.strip?.colourOf(it) } ?: 0
     recalls(own, at)
-    // A centre is see-through: with what lies behind it.
-    OwnScreens.strip?.whole({ picture ->
+    val pictured = { picture: Bitmap? ->
       if (at == turn) {
         whole = picture
         if (state == State.PEEK && (picture != null || !signed || moved)) {
@@ -429,7 +429,9 @@ internal object RecentApps : RecentsView.Owner {
         }
         if (pressed && state == State.PEEK) rise()
       }
-    }, all = screen is PanelActivity)
+    }
+    // The call screen gives its own, with the caller's picture out of it. A centre is see-through: with what lies behind it.
+    if (call) CallFlight.pictured(screen!!, pictured) else OwnScreens.strip?.whole(pictured, all = screen is PanelActivity)
     read(own, at)
     main.postDelayed(unused, 1600)
   }
@@ -559,6 +561,13 @@ internal object RecentApps : RecentsView.Owner {
     val picture = homeWas?.takeIf { service?.let { own -> tune(own).optBoolean("homePicture", true) } == true }
     // The app may have gone already: nothing is to be seen through this.
     if (picture != null) view?.let { it.animate().cancel(); it.alpha = 1f }
+    if (picture != null && intoPill(picture)) return
+    closes(picture)
+  }
+
+  /** The app grows small and is gone, and the home screen is there. */
+  private fun closes(picture: Bitmap?) {
+    val at = turn
     view?.goesHome(picture)
     expected = HOME
     if (atHome()) return ownCame()
@@ -568,6 +577,93 @@ internal object RecentApps : RecentsView.Owner {
     val own = service ?: return
     main.postDelayed({ if (at == turn && state == State.LEAVES && !atHome()) runCatching { own.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME) } }, slowly(own, 900))
     main.postDelayed(late, slowly(own, 3000))
+  }
+
+  // ---- Into the black pill (AppFlight) ----
+
+  /** An app with something running in the pill goes into that, and the call screen always. The card is handed over where the finger has let go of it. */
+  private fun intoPill(picture: Bitmap): Boolean {
+    val own = service ?: return false
+    val v = view ?: return false
+    val name = over ?: return false
+    val strip = OwnScreens.strip ?: return false
+    val call = name == CallFlight.NAME
+    if (!fromApp || !call && (OwnScreens.front != null && !atHome() || !AppFlight.may(own)) || call && !strip.may) return false
+    val a = if (call) null else strip.carries(name) ?: return false
+    // The call is told of from now on, so that it stands in the pill as its page comes there.
+    if (call) CallFlight.goes()
+    val at = turn
+    val from = SystemClock.uptimeMillis()
+    expected = null
+    v.goesOn()
+    fun go() {
+      if (at != turn || state != State.LEAVES) return
+      // The bar is on its way to its place above this.
+      if (!strip.lifted && SystemClock.uptimeMillis() - from < 280) { main.postDelayed(::go, 8); return }
+      if (!strip.lifted) lifting?.run()
+      val place = v.stops()
+      val page = if (a == null) CallFlight.card() else AppFlight.page(a, name, if (RecentList.isHidden(own, name)) null else whole ?: RecentList.one(own, name)?.face)
+      if (place == null || page == null || !strip.takes(a, page, place, picture) { inPill(own, strip, v, at) }) closes(picture)
+    }
+    go()
+    Log.w(TAG, "recents: $name goes into the pill (${a?.kind ?: "the call"})")
+    return true
+  }
+
+  private fun inPill(own: LockScreenService, strip: StatusStrip, v: RecentsView, at: Int) {
+    strip.lands()
+    leftFor = HOME
+    leftAt = SystemClock.uptimeMillis()
+    if (at == turn) {
+      v.handsOver()
+      // What lay behind the card goes on being there until the home screen's picture has come in its place.
+      main.postDelayed({ if (at == turn) remove() }, 340)
+    }
+    if (!atHome()) main.postDelayed({ if (!atHome()) goHome(quiet = false) }, tune(own).optLong("asks", AHEAD_MS))
+    homeUnder(own, strip, SystemClock.uptimeMillis())
+  }
+
+  /** The home screen is there, and drawn: nothing has to lie in its place any more. */
+  private fun homeUnder(own: LockScreenService, strip: StatusStrip, from: Long) {
+    var asked = false
+    fun look() {
+      val now = SystemClock.uptimeMillis() - from
+      val screen = OwnScreens.front?.takeIf { atHome() && it.hasWindowFocus() }
+      if (screen != null && now > 340) return whenDrawn(screen) { whenDrawn(screen) { main.postDelayed({ strip.bares() }, slowly(own, 50)) } }
+      if (now > slowly(own, 2400)) return strip.bares()
+      if (!asked && now > slowly(own, 900) && !atHome()) {
+        asked = true
+        runCatching { own.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME) }
+      }
+      main.postDelayed(::look, 32)
+    }
+    look()
+  }
+
+  /** The app in front goes into the pill by itself, as if a finger had pushed it up. Only where all of that is ready. */
+  fun tucks(name: String) {
+    val own = LockScreenService.instance ?: return
+    if (state != State.AWAY || push != null || watch != null || OwnScreens.front != null || !works(own) || locked(own) || lies(own) || !AppFlight.may(own)) return
+    if (homeKept == null || OwnScreens.strip?.carries(name) == null || !AppFlight.free(own)) return
+    prepareApp(own)
+    if (state != State.READY) return
+    if (over != name) return remove()
+    val at = turn
+    val from = SystemClock.uptimeMillis()
+    fun go() {
+      if (at != turn || state != State.READY) return
+      val now = SystemClock.uptimeMillis() - from
+      if ((whole == null || homeWas == null) && now < 600) { main.postDelayed(::go, 16); return }
+      if (homeWas == null || OwnScreens.front != null) return remove()
+      main.removeCallbacks(unused)
+      state = State.PEEK
+      began = SystemClock.uptimeMillis()
+      guessed = false
+      view?.alpha = 1f
+      shows(own)
+      homeward()
+    }
+    go()
   }
 
   private var switched = 0L
@@ -929,7 +1025,7 @@ internal object RecentApps : RecentsView.Owner {
     // What was still on its way out of the phone's launcher as that finger was taken from it.
     if (state == State.LEAVES && now - HomeEdge.heardAt < 700) return
     val screen = OwnScreens.front
-    if (screen is LockScreenActivity || CallFlight.over(screen) || CallFlight.busy) return
+    if (screen is LockScreenActivity || CallFlight.busy) return
     if (state == State.LEAVES) remove()
     val follows = HomeEdge.deaf(own)
     Log.w(TAG, "recents: the phone's launcher follows a finger, heard here $follows")
@@ -1076,7 +1172,7 @@ internal object RecentApps : RecentsView.Owner {
         if (at != turn || state != State.PEEK || !signed) return@post
         val since = SystemClock.uptimeMillis() - began
         val again = { main.postDelayed({ looks(own, at, most) }, 40); Unit }
-        val here = if (fromHome || over == null || OwnApps.isOne(over)) own.packageName else over?.let(Copies::packageOf)
+        val here = if (fromHome || over == null || over == CallFlight.NAME || OwnApps.isOne(over)) own.packageName else over?.let(Copies::packageOf)
         when {
           seen.name != null && isPhones(seen.name, own) -> if (since > settles(own)) phoneOpened(own) else again()
           // Another app: the phone went along its line.
@@ -1554,9 +1650,12 @@ internal object RecentApps : RecentsView.Owner {
         }
       }
     }
-    picture(screen, at) { v.postOnAnimation { main.post(go) } }
-    main.postDelayed(go, t.optLong("cover", 140))
-    v.grow(app, RectF(icon.left / d, icon.top / d, icon.right / d, icon.bottom / d)) { if (at == turn) { filled = true; if (arrived) fade(GOES_MS) } }
+    // An app of the launcher's own is made on this very thread: begun at once, it let the card stand still half way for a third of a
+    // second (the owner's film of 31 Dec). So the card fills the screen first.
+    val first = own && t.optBoolean("ownAfter", true)
+    picture(screen, at) { if (!first) v.postOnAnimation { main.post(go) } }
+    main.postDelayed(go, if (first) slowly(service, 520) else t.optLong("cover", 140))
+    v.grow(app, RectF(icon.left / d, icon.top / d, icon.right / d, icon.bottom / d)) { if (at == turn) { filled = true; if (first) v.postOnAnimation { main.post(go) } else if (arrived) fade(GOES_MS) } }
     main.postDelayed({ if (at == turn) runCatching { OwnScreens.strip?.lands(name, null) } }, t.optLong("lands", 160))
     return true
   }

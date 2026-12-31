@@ -1,4 +1,5 @@
 <resources>
     <!-- What the window shows before the app draws its first frame: the app's own background, so nothing flashes. -->
     <color name="dialer_window_bg">#FFFFFF</color>
+    <color name="dialer_call_bg">#061A33</color>
 </resources>

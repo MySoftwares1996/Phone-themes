@@ -7,6 +7,8 @@ import type { ClockFinish, ClockFont } from './config';
 type Glyph = [number, string, number[]][];
 /** Each face is read when it is first drawn, and only then. Made by pending/preview/clock-styles/faces.py. */
 const FACES: Record<ClockFont, () => unknown> = {
+  // Our own lines, as in `figures.ts`; its letters are the soft face's.
+  sleek: () => require('./faces/sleek.json'),
   classic: () => require('./faces/classic.json'),
   soft: () => require('./faces/soft.json'),
   tall: () => require('./faces/tall.json'),

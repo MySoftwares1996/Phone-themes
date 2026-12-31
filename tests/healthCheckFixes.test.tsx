@@ -231,7 +231,7 @@ test('lock screen card: off unless added, and names stay hidden until chosen', a
   store.set('note:n1', JSON.stringify('Shopping\n[x] bread\n[ ] Buy milk\n[ ] Pay the bill'));
   // Saved by the version where the card was there to begin with.
   store.set('lockStyle', JSON.stringify({ version: 3, widgets: ['event', 'weather', 'note', 'buds'], widgetsLow: true, wallpaper: 'same' }));
-  expect(loadLock()).toMatchObject({ version: 7, widgets: [], names: false, wallpaper: 'same' });
+  expect(loadLock()).toMatchObject({ version: 8, widgets: [], names: false, wallpaper: 'same' });
   expect(loadLock()).not.toHaveProperty('widgetsLow');
   const bare = words(await show(<LockScreen config={loadLock()} />));
   expect(bare).not.toContain('Nothing in your note');
