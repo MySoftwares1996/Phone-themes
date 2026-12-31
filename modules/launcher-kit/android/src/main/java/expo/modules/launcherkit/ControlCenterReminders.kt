@@ -188,6 +188,7 @@ class ControlCenterReceiver : BroadcastReceiver() {
       try {
         ControlCenterReminders.received(app, intent)
         NightRoutine.look(app)
+        FocusModes.look(app)
       } catch (e: Exception) {
         android.util.Log.w("PhoneThemes", "Reminder failed: ${e.javaClass.simpleName}")
       } finally {

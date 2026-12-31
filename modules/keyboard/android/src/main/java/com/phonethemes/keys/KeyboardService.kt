@@ -74,6 +74,13 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
   private var justMade = false
   private val sent = HashSet<String>()
 
+  /** What was copied lately; when what was written last out of it had been copied. */
+  private lateinit var clips: Clips
+  private var clipsHere = false
+  /** What was copied last stands over the keys, until something is typed. */
+  private var clipWaits = false
+  private var pastedAt = 0L
+
   override val language: String get() = options.language
   override val used: List<String> get() = options.emoji
 
@@ -104,6 +111,7 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
     super.onCreate()
     options = Options(this)
     album = Album(this) { readShots() }
+    clips = Clips(this, { options.clips }) { main.post { copied() } }
     running = this
     worker = HandlerThread("keyboard", android.os.Process.THREAD_PRIORITY_DISPLAY).also { it.start(); back = Handler(it.looper) }
     back?.post { runCatching { guess(options.language) }.onFailure { Log.w(TAG, "words: $it") } }
@@ -113,6 +121,7 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
     if (running === this) running = null
     talk?.stop()
     album.close()
+    clips.close()
     save()
     worker?.quitSafely()
     super.onDestroy()
@@ -137,7 +146,12 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
     val keys = KeysView(this@KeyboardService, this@KeyboardService).apply { small = { album.small(it) { invalidate() } } }
     val emoji = EmojiView(this@KeyboardService, this@KeyboardService).apply { visibility = View.GONE }
     val wave = TalkView(this@KeyboardService) { endTalk() }.apply { visibility = View.GONE }
-    val tray = ShotsView(this@KeyboardService, album, ::send) { feel(1); showTray(false) }.apply { visibility = View.GONE }
+    val tray = ShotsView(this@KeyboardService, album, clips, object : ShotsView.Told {
+      override fun chosen(shot: Shot) = send(shot)
+      override fun pasted(clip: Clip) = paste(clip)
+      override fun turn(copied: Boolean) { feel(1); turnTray(copied) }
+      override fun closes() { feel(1); showTray(false) }
+    }).apply { visibility = View.GONE }
     val root = FrameLayout(this@KeyboardService)
     var looks = Looks(false)
     private var menu: View? = null
@@ -285,11 +299,14 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
       page = if (want == Want.NUMBER || want == Want.PHONE) "pad" else "abc"
       shift = 0
       searching = null
+      spared = null
       endTalk(false)
       showTray(false)
       showEmoji(false)
     }
     startShots(restarting)
+    clipsHere = options.clips && !secret && !typesKeys && want != Want.NUMBER && want != Want.PHONE && !Album.locked(this)
+    if (!restarting) clipWaits = true
     front = null
     expected = i.initialSelStart
     settled()
@@ -349,6 +366,7 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
   private fun put(text: String) {
     val c = conn ?: return
     strip = false
+    clipWaits = false
     typedAt = SystemClock.uptimeMillis()
     c.commitText(text, 1)
     front = front?.plus(text)?.takeLast(200)
@@ -365,6 +383,7 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
 
   private fun take(n: Int) {
     strip = false
+    clipWaits = false
     conn?.deleteSurroundingText(n, 0)
     front = front?.dropLast(n)
     if (expected >= 0) expected = (expected - n).coerceAtLeast(0)
@@ -417,7 +436,9 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
     k.offers = o.words
     k.fix = o.fix
     k.phrase = o.phrase
-    k.pictures = shotsHere
+    k.pictures = shotsHere || clipsHere
+    k.short = if (page == "abc" && searching == null) shortOf(word()) else null
+    k.clip = if (clipWaits && clipsHere && code() == null && !justMade && before().isEmpty()) clips.newest()?.takeIf { System.currentTimeMillis() - it.at < NEW_MS && it.at != pastedAt }?.text else null
     k.shots = if (strip && shotsHere && code() == null && (justMade || before().isEmpty())) shots.filter { System.currentTimeMillis() - it.at < FRESH_MS && it.key !in sent }.take(6) else emptyList()
     k.invalidate()
   }
@@ -473,7 +494,7 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
     val sign = text.length == 1 && text[0] in ".,?!:;)।"
     drew = null
     if (sign) {
-      if (offersHere) finish()
+      if (offersHere || shortOf(word()) != null) finish()
       // The full stop comes to the word, and the space after it.
       if (ownSpace && before().endsWith(' ')) { replace(1, "$text "); ownSpace = true; mended = null; after(text); return }
     }
@@ -496,6 +517,13 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
     val all = before()
     val typed = word(all)
     if (typed.isEmpty()) return false
+    // Taken back once with Back, it is left as it was typed.
+    if (typed == spared) return false
+    shortOf(typed)?.let {
+      replace(typed.length, it)
+      mended = typed to it
+      return true
+    }
     val last = previous(all)
     val fix = if (!mendsHere || typed.length > 20) null
     // What stands lit over the keys; the answer for the last letter may still be on its way, then it is asked for here.
@@ -539,10 +567,10 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
     val c = conn ?: return
     val all = before()
     val m = mended
-    if (round == 0 && m != null && (all.endsWith(m.second) || all.endsWith(m.second + " "))) {
+    if (round == 0 && m != null && (ends(all, m.second) || ends(all, m.second + " "))) {
       // What was mended against the person's will: back to what was typed, and it is not mended again.
       replace(m.second.length + (if (all.endsWith(' ')) 1 else 0), m.first)
-      learn("", m.first, 3)
+      if (shortOf(m.first) != null) spared = m.first else learn("", m.first, 3)
       settled()
       spaceAt = 0
       ask()
@@ -561,6 +589,14 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
     capital()
     ask()
   }
+
+  /** [all] is only the last part of what is written: something long may begin before it. */
+  private fun ends(all: String, text: String) = if (text.length <= all.length) all.endsWith(text) else all.length >= 60 && text.endsWith(all)
+
+  /** What a short word of the person's own stands for ("adr"). */
+  private fun shortOf(typed: String): String? = if (typed.isEmpty() || secret || typesKeys) null else options.shorts[typed.lowercase()]
+
+  private var spared: String? = null
 
   private fun wordBack(all: String): Int {
     var i = all.length
@@ -584,7 +620,7 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
 
   private fun go() {
     if (typesKeys) { sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER); return }
-    if (mendsHere) finish() else word().let { if (it.isNotEmpty()) learn(previous(), it) }
+    if (mendsHere || shortOf(word()) != null) finish() else word().let { if (it.isNotEmpty()) learn(previous(), it) }
     settled()
     val i = info
     val action = (i?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
@@ -722,19 +758,63 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
     val same = list.size == shots.size && list.all { it.key in old }
     shots = list
     show(offer)
-    board?.tray?.takeIf { it.visibility == View.VISIBLE && !same }?.show(list)
+    if (!same && board?.tray?.let { it.visibility == View.VISIBLE && !it.copied } == true) fillTray(false)
   }
 
   override fun pictures() {
     feel(1)
-    if (!Album.allowed(this)) return PicturesActivity.open(this)
-    showTray(true)
+    // The list looked at last; pictures that may not be seen are asked for only where nothing was copied.
+    val sees = shotsHere && Album.allowed(this)
+    if (!sees && (!clipsHere || clips.list().isEmpty()) && shotsHere) return PicturesActivity.open(this)
+    showTray(true, !sees || clipsHere && options.saved.getBoolean("trayCopied", false))
   }
 
-  private fun showTray(on: Boolean) {
+  private fun turnTray(copied: Boolean) {
+    if (!copied && !Album.allowed(this)) return PicturesActivity.open(this)
+    options.saved.edit().putBoolean("trayCopied", copied).apply()
+    fillTray(copied)
+  }
+
+  private fun fillTray(copied: Boolean) { board?.tray?.let { if (copied) it.showClips(shotsHere) else it.show(shots, clipsHere) } }
+
+  /** Something was copied, pinned or taken out. */
+  private fun copied() {
+    val b = board ?: return
+    if (b.tray.visibility == View.VISIBLE && b.tray.copied) fillTray(true)
+    if (before().isEmpty()) clipWaits = true
+    show(offer)
+  }
+
+  override fun clip() { clips.newest()?.let(::paste) }
+
+  private fun paste(clip: Clip) {
+    feel(1)
+    showTray(false)
+    settled()
+    pastedAt = clip.at
+    put(clip.text)
+    capital()
+    ask()
+  }
+
+  override fun short() {
+    val typed = word()
+    val whole = shortOf(typed) ?: return
+    feel(1)
+    settled()
+    // No space where a space has no place.
+    val apart = want == Want.TEXT
+    replace(typed.length, if (apart) "$whole " else whole)
+    ownSpace = apart
+    if (shift == 1) { shift = 0; draw() }
+    capital()
+    ask()
+  }
+
+  private fun showTray(on: Boolean, copied: Boolean = false) {
     val b = board ?: return
     if (!on && b.tray.visibility != View.VISIBLE) return
-    if (on) b.tray.show(shots)
+    if (on) fillTray(copied)
     b.tray.visibility = if (on) View.VISIBLE else View.GONE
     b.keys.visibility = if (on) View.INVISIBLE else View.VISIBLE
   }
@@ -861,6 +941,9 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
     private var running: KeyboardService? = null
     /** The words it has learnt are to be forgotten: also those in memory. */
     fun forget() { running?.let { s -> s.back?.post { s.learnt = Learnt("").also { l -> s.guesses.values.forEach { it.learnt = l } } } } }
+    fun forgetClips() { running?.let { s -> s.main.post { s.clips.forget() } } }
+    /** So long what was copied stands over the keys by itself. */
+    private const val NEW_MS = 5 * 60_000L
     /** So long a screenshot is new. */
     private const val FRESH_MS = 3600_000L
     private const val TAG = "PhoneThemes"

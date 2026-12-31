@@ -5,8 +5,8 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 The owner, 31 Dec: "If any apk is required include next build itself." The APK is still started only when the owner says so.
 
-Parked now: `six-features.patch` (the owner, 31 Dec: "Implement expect 1", all of the eight ideas but App lock). The app's side of it is in the code
-already and stays hidden until an APK has these functions. **The APK waits for the owner's yes.** Nothing of it was tried on a phone.
+Parked now: nothing. What follows goes into the APK that the owner approved on 31 Dec, ~9:15 pm (the owner, 31 Dec: "Implement expect 1", all of the
+eight ideas but App lock; and "In the night time it is very light"). Nothing of it was tried on a phone.
 
 - **Focus** (`FocusModes.kt`, `src/focus.ts`): Work, Driving, Sleep, Personal. Who may call and write goes through Android's own Do not disturb
   (starred, contacts, everyone; whoever calls twice); its settings of before are kept and come back. By hand from the Control Center or at set hours
@@ -17,11 +17,11 @@ already and stays hidden until an APK has these functions. **The APK waits for t
 - **Keyboard: copied words** (`Clips.kt`: a day, 15 at most, what an app marks as secret is left out, never leaves the phone) **and short words** ("adr" for the whole address).
 - **Brighter nights** (the owner, 31 Dec: "In the night time it is very light", asked: the screen is too dim). Two things dimmed at once: the auto brightness went
   to 1% in the dark and Extra dim took 40% of that by itself. By air (`src/easeNight.ts`, once): Extra dim no longer comes by itself, neither in the dark nor with the Night routine. In this
-  patch: the auto brightness gives 3.2% in the dark (was 1%), 6% at 2 lux (3%), 12% by a lamp (8%); from 400 lux up nothing changes; what one had added by hand is carried over
+  APK: the auto brightness gives 3.2% in the dark (was 1%), 6% at 2 lux (3%), 12% by a lamp (8%); from 400 lux up nothing changes; what one had added by hand is carried over
   (`autoLightOwn2`). The charging clock is lighter in the dark too. The numbers are the share of the phone's highest brightness and were worked out, not measured.
 - **Tried on the computer** (Robolectric): 10 tests with pictures for the new parts (`keyboard-tests/NewParts.kt.txt`, belongs to `modules/launcher-kit`, package `expo.modules.launcherkit`), 31 for the keyboard.
 
-Everything below went into the APK that the owner approved on 31 Dec, ~7:30 pm ("Build look 5 and APK"). Nothing of it was tried on a phone.
+What follows went into the APK before it, approved on 31 Dec, ~7:30 pm ("Build look 5 and APK"). Nothing of it was tried on a phone.
 
 APK: run 52982790027, artifact 18336988861, fingerprint c2efb045 (valid to 30 Jan 2027). Air updates from here reach only this one.
 

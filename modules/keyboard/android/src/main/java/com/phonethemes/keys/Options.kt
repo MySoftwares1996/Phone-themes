@@ -2,6 +2,7 @@ package com.phonethemes.keys
 
 import android.content.Context
 import android.content.SharedPreferences
+import org.json.JSONObject
 
 /** What the person chose on the keyboard's page in Settings, and what the keyboard remembers. */
 class Options(context: Context) {
@@ -25,6 +26,19 @@ class Options(context: Context) {
   val learns get() = on("learns")
   /** New screenshots and recordings over the keys. */
   val shots get() = on("shots")
+  /** What was copied lately, over the keys and in a list of its own. */
+  val clips get() = on("clips")
+  /** Short words and what they stand for: {"adr": "12 Station Road"}. The short ones in small letters. */
+  val shorts: Map<String, String> get() {
+    val now = saved.getString("shorts", null) ?: return emptyMap()
+    if (now != shortsOf) {
+      shortsOf = now
+      shortsAre = runCatching { JSONObject(now).let { o -> o.keys().asSequence().filter { it.isNotBlank() && o.optString(it).isNotEmpty() }.associate { it.lowercase() to o.getString(it) } } }.getOrDefault(emptyMap())
+    }
+    return shortsAre
+  }
+  private var shortsOf: String? = null
+  private var shortsAre: Map<String, String> = emptyMap()
   val sound get() = on("sound", false)
   /** "off", "soft" or "strong". */
   val feel get() = saved.getString("feel", null) ?: "soft"

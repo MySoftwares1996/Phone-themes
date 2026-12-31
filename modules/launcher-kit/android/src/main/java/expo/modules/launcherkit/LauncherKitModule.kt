@@ -288,6 +288,24 @@ class LauncherKitModule : Module() {
     Function("keyboardInUse") { Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD) ?: "" }
     // The Night routine was changed in Settings.
     Function("nightChanged") { NightRoutine.soon(context) }
+    // Another Focus, or what is chosen for one.
+    Function("focusChanged") { FocusModes.soon(context) }
+    // The charging clock, the taps on the back or a limit was changed in Settings.
+    Function("extrasChanged") {
+      changes.post { LockScreenService.instance?.extras() }
+      Unit
+    }
+    // The time in each app on the last days, today last. Empty without "Usage access".
+    AsyncFunction("getScreenTimeAsync") { days: Int -> ScreenTime.read(context, days.coerceIn(1, 7)) }
+    // A page of this app's own Settings, from a centre.
+    Function("openOwnPage") { page: String ->
+      runCatching {
+        (appContext.currentActivity ?: context).startActivity(
+          Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(RecentApps.QUIET, true).putExtra(RecentApps.PAGE, page),
+        )
+      }.isSuccess
+    }
     // How tall the status bar is, in dp. Pages keep this much room when the launcher draws it and Android's is away.
     Function("statusBarHeight") { StatusStrip.heightOf(context) / context.resources.displayMetrics.density.toDouble() }
     Function("isLockServiceOn") { LockScreenService.isOn(context) }

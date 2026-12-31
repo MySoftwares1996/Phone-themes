@@ -22,7 +22,7 @@ import android.view.WindowManager
 
 /**
  * Darker than the phone's lowest brightness: a black, see-through window over everything, which takes no touches. Switched on
- * and off in the Control Center. With the automatic brightness on it comes by itself in a dark room, and a little less dark. In
+ * and off in the Control Center. If the person wants it, with the automatic brightness on, it comes by itself in a dark room, and a little less dark. In
  * daylight nothing could be read under it: it goes by itself there, whoever switched it on.
  */
 class ExtraDim(private val service: LockScreenService) : SensorEventListener {
@@ -90,7 +90,7 @@ class ExtraDim(private val service: LockScreenService) : SensorEventListener {
     main.post { runCatching { show() } }
   }
 
-  private fun byItself() = service.light?.wanted == true && prefs.getString(BY_ITSELF, "on") != "off"
+  private fun byItself() = service.light?.wanted == true && prefs.getString(BY_ITSELF, null) == "on"
 
   private fun keep() = prefs.edit().putString(SETTING, if (rule.chosen) "on" else "off").apply()
 
@@ -288,7 +288,7 @@ internal class DimRule {
 
   private companion object {
     const val CHOSEN = 0.55f
-    const val CAME = 0.4f
+    const val CAME = 0.3f
     /** Light in lux: a dark room; more than a lamp far away; by the window, or outside. */
     const val DARK = 1.5f
     const val ROOM = 8f

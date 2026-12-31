@@ -11,6 +11,8 @@ import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.text.TextPaint
+import android.text.TextUtils
 import android.view.MotionEvent
 import android.view.View
 import kotlin.math.abs
@@ -41,6 +43,10 @@ class KeysView(context: Context, private val told: Told) : View(context) {
     /** All of the screenshots and recordings. */
     fun pictures()
     fun shot(shot: Shot)
+    /** What was copied last. */
+    fun clip()
+    /** What the short word stands for. */
+    fun short()
     fun bothHands()
     val language: String
   }
@@ -68,6 +74,10 @@ class KeysView(context: Context, private val told: Told) : View(context) {
   /** The newest screenshots and recordings, in place of the words; and how each of them looks. */
   var shots: List<Shot> = emptyList()
   var small: (Shot) -> Bitmap? = { null }
+  /** What was copied last, in place of the words. */
+  var clip: String? = null
+  /** What the short word at the cursor stands for: over the keys, alone. */
+  var short: String? = null
   /** Their sign beside the microphone. */
   var pictures = false
     set(value) { field = value; invalidate() }
@@ -182,7 +192,10 @@ class KeysView(context: Context, private val told: Told) : View(context) {
       }
       end(Looks.MIC, MIC, 24f)
       if (pictures) end(Looks.PICTURES, PICTURES, 23f)
-      if (shots.isNotEmpty()) return drawShots(canvas, x0, x1)
+      short?.let { return pill(canvas, Looks.WORDS, it, x0, x1, y, SHORT) }
+      clip?.let { pill(canvas, Looks.COPIED, it, x0, if (shots.isEmpty()) x1 else x0 + (x1 - x0) * 0.5f, y, CLIP) }
+      if (shots.isNotEmpty()) return drawShots(canvas, if (clip == null) x0 else x0 + (x1 - x0) * 0.5f + 8 * dp, x1)
+      if (clip != null) return
     }
     query?.let {
       signs.textAlign = Paint.Align.CENTER
@@ -233,6 +246,20 @@ class KeysView(context: Context, private val told: Told) : View(context) {
     fill.color = looks.line
     canvas.drawRect(x - dp / 2, 25 * ky() - 10 * dp, x + dp / 2, 25 * ky() + 10 * dp, fill)
   }
+
+  /** One long place with a sign before it: something that is written at a tap. */
+  private fun pill(canvas: Canvas, sign: Int, said: String, x0: Float, x1: Float, y: Float, code: Int) {
+    offerAt += RectF(x0 - 4 * dp, 0f, x1, 48 * ky()) to code
+    fill.color = if (offerAt.lastIndex == offerDown) looks.other else looks.key
+    box.set(x0, y - 18 * dp, x1, y + 18 * dp)
+    canvas.drawRoundRect(box, 13 * dp, 13 * dp, fill)
+    text(canvas, Looks.sign(sign), signs, x0 + 19 * dp, y, 18f, looks.blue)
+    line.color = looks.ink
+    line.textSize = 16f * dp
+    val shown = TextUtils.ellipsize(said.take(200).replace('\n', ' '), line, x1 - x0 - 46 * dp, TextUtils.TruncateAt.END).toString()
+    canvas.drawText(shown, x0 + 34 * dp, y - (line.ascent() + line.descent()) / 2, line)
+  }
+  private val line = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Looks.words() }
 
   /** As many as there is room for, each no higher than the words' row. */
   private fun drawShots(canvas: Canvas, x0: Float, x1: Float) {
@@ -520,6 +547,8 @@ class KeysView(context: Context, private val told: Told) : View(context) {
   private fun reach(code: Int) = when {
     code == MIC -> told.mic()
     code == PICTURES -> told.pictures()
+    code == CLIP -> told.clip()
+    code == SHORT -> told.short()
     code <= SHOT -> shots.getOrNull(SHOT - code)?.let(told::shot) ?: Unit
     else -> told.offer(code)
   }
@@ -575,6 +604,8 @@ class KeysView(context: Context, private val told: Told) : View(context) {
     /** What stands over the keys beside the words. */
     private const val MIC = -3
     private const val PICTURES = -4
+    private const val CLIP = -5
+    private const val SHORT = -6
     /** The first of the screenshots; the next one is one less. */
     private const val SHOT = -10
   }

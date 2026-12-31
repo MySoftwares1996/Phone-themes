@@ -350,6 +350,7 @@ class ControlCenterModule : Module() {
       }
       "dnd" -> {
         if (!allowedDnd) return "needs_dnd"
+        if (value <= 0) runCatching { FocusModes.off(context) }
         val done = attempt {
           notifications.setInterruptionFilter(
             if (value > 0) NotificationManager.INTERRUPTION_FILTER_PRIORITY else NotificationManager.INTERRUPTION_FILTER_ALL,

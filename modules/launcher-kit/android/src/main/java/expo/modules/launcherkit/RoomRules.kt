@@ -106,7 +106,7 @@ internal object RoomRules {
   fun wet(code: Int) = code >= 51
   private fun snows(code: Int) = code in 68..77 || code in 83..86
 
-  private fun sign(sky: Sky): Pair<String, Int> = when {
+  fun sign(sky: Sky): Pair<String, Int> = when {
     sky.code == 0 -> if (sky.day) "sunny" to YELLOW else "moon" to MOON
     sky.code <= 2 -> if (sky.day) "partly" to YELLOW else "night" to MOON
     sky.code <= 48 -> "cloud" to 0

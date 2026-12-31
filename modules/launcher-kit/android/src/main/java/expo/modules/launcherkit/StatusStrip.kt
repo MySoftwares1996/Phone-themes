@@ -283,6 +283,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
 
   /** Lies on top again: of windows like this one, the last to come is the highest. The two are up together for a moment. */
   private fun raise(drawn: (() -> Unit)? = null) {
+    // The charging clock fills the screen.
+    if (StandBy.on) return
     val old = view ?: return
     val made = add() ?: return
     made.like(old)

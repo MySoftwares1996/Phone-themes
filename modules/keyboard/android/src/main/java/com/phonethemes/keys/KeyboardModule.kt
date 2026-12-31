@@ -36,14 +36,22 @@ class KeyboardModule : Module() {
     Function("choose") { keyboards.showInputMethodPicker() }
     /** Whether it may see the phone's screenshots and recordings. */
     Function("seesPictures") { Album.allowed(context) }
+    /** It keeps what was copied, and knows short words. */
+    Function("hasClips") { true }
     Function("askPictures") { PicturesActivity.open(appContext.currentActivity ?: context) }
     Function("options") { JSONObject(saved.all.filterKeys { it != Options.CODE && it != "emoji" }).toString() }
-    Function("setFlag") { key: String, on: Boolean -> saved.edit().putBoolean(key, on).apply() }
+    Function("setFlag") { key: String, on: Boolean ->
+      saved.edit().putBoolean(key, on).apply()
+      // Switched off, nothing of it stays.
+      if (key == "clips" && !on) { Clips.clear(context); KeyboardService.forgetClips() }
+    }
     Function("setWord") { key: String, value: String -> saved.edit().putString(key, value).apply() }
     Function("forget") {
       File(context.filesDir, "keyboard-words.txt").delete()
+      Clips.clear(context)
       saved.edit().remove("emoji").apply()
       KeyboardService.forget()
+      KeyboardService.forgetClips()
     }
   }
 }

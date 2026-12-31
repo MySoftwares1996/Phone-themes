@@ -35,6 +35,9 @@ class LockScreenService : AccessibilityService() {
   var dim: ExtraDim? = null
     private set
   private var low: LowBattery? = null
+  private var knock: BackTap? = null
+  private var limits: AppLimits? = null
+  private var beside: StandBy? = null
   private var cover: LockCover? = null
   /** The screen went dark, and nothing said yet that it is lit again; and when that was last told. */
   private var isDark = false
@@ -50,13 +53,14 @@ class LockScreenService : AccessibilityService() {
         }
         Intent.ACTION_USER_PRESENT -> {
           LockScreenActivity.unlockedNow()
+          runCatching { beside?.sync() }
           cover?.away()
           topSwipe?.sync()
           runCatching { strip?.unlocked() }
           HomeEdge.soon()
         }
-        Intent.ACTION_POWER_CONNECTED -> charging.show(true)
-        Intent.ACTION_POWER_DISCONNECTED -> charging.show(false)
+        Intent.ACTION_POWER_CONNECTED -> { runCatching { beside?.power(true) }; charging.show(true) }
+        Intent.ACTION_POWER_DISCONNECTED -> { runCatching { beside?.power(false) }; charging.show(false) }
       }
     }
   }
@@ -90,6 +94,9 @@ class LockScreenService : AccessibilityService() {
     volume?.stop()
     runCatching { light?.screen(false) }
     runCatching { dim?.screen(false) }
+    runCatching { knock?.screen(false) }
+    runCatching { limits?.front(null) }
+    runCatching { beside?.screen(false) }
     topSwipe?.sync(off = true)
     LockScreenActivity.screenOff(this)
     cover?.dark()
@@ -102,10 +109,20 @@ class LockScreenService : AccessibilityService() {
     runCatching { light?.screen(true) }
     runCatching { dim?.screen(true) }
     runCatching { strip?.screen(awake = true) }
+    runCatching { knock?.screen(true) }
+    runCatching { beside?.screen(true) }
     runCatching { NightRoutine.soon(this) }
+    runCatching { FocusModes.soon(this) }
     topSwipe?.sync()
     // Woken to the phone's own lock screen, the launcher's having been closed meanwhile.
     LockScreenActivity.comeBack(this)
+  }
+
+  /** Something of these was changed in Settings. On the main thread. */
+  fun extras() {
+    runCatching { knock?.sync() }
+    runCatching { beside?.sync() }
+    runCatching { limits?.changed() }
   }
 
   /** The phone's own lock screen is in front: hidden until the launcher's has come over it. */
@@ -151,7 +168,13 @@ class LockScreenService : AccessibilityService() {
     if (anew) dim?.let { was -> runCatching { was.stop() }; dim = null }
     if (dim == null) dim = ExtraDim(this).also { made -> runCatching { made.start(!isDark) } }
     if (low == null) low = LowBattery(this).also { runCatching { it.register() } }
+    // Their windows went with the first connection.
+    if (anew) { runCatching { limits?.stop() }; limits = null; runCatching { beside?.stop() }; beside = null }
+    if (knock == null) knock = BackTap(this).also { made -> runCatching { made.screen(!isDark) } }
+    if (limits == null) limits = AppLimits(this)
+    if (beside == null) beside = StandBy(this).also { made -> runCatching { made.screen(!isDark) } }
     runCatching { NightRoutine.soon(this) }
+    runCatching { FocusModes.soon(this) }
     runCatching { RecentsOverride.ready(this) }
     HomeEdge.soon()
   }
@@ -189,6 +212,12 @@ class LockScreenService : AccessibilityService() {
     dim = null
     low?.let { runCatching { it.stop() } }
     low = null
+    runCatching { knock?.stop() }
+    knock = null
+    runCatching { limits?.stop() }
+    limits = null
+    runCatching { beside?.stop() }
+    beside = null
     runCatching { light?.stop() }
     light = null
     if (watching) runCatching { unregisterReceiver(screen) }
@@ -204,7 +233,11 @@ class LockScreenService : AccessibilityService() {
     runCatching { strip?.onEvent(event) }
     // Taps and scrolling only tell the status bar that the page behind it may have changed.
     if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) RecentApps.clicked()
-    if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED || event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) return
+    if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED || event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+      knock?.touched()
+      return
+    }
+    if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) runCatching { limits?.onEvent(event) }
     runCatching { topSwipe?.onEvent(event) }
     runCatching { RecentsOverride.onEvent(this, event) }
     runCatching { LockScreenActivity.windowsChanged(this) }

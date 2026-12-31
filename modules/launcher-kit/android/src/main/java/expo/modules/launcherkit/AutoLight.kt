@@ -26,7 +26,7 @@ class AutoLight(private val context: Context) : SensorEventListener {
   private val sensors = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
   private val sensor = sensors?.getDefaultSensor(Sensor.TYPE_LIGHT)
   private val main = Handler(Looper.getMainLooper())
-  private var sense = LightSense(prefs.getString(OWN, null))
+  private var sense = LightSense(prefs.getString(OWN, null) ?: LightSense.moved(prefs.getString(OWN_BEFORE, null)))
   private var running = false
   private var listening = false
   private var awake = true
@@ -276,7 +276,8 @@ class AutoLight(private val context: Context) : SensorEventListener {
 
   companion object {
     private const val SETTING = "setting:autoLight"
-    private const val OWN = "setting:autoLightOwn"
+    private const val OWN = "setting:autoLightOwn2"
+    private const val OWN_BEFORE = "setting:autoLightOwn"
     private const val ASK_MS = 100L
     private const val STEP_MS = 40L
     private const val UP_MS = 450L

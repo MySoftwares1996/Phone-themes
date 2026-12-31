@@ -129,21 +129,29 @@ class LightSense(kept: String?) {
     return w
   }
 
-  private companion object {
-    fun scale(lux: Int) = ln(1f + lux)
+  companion object {
+    /** What was added under the darker nights of before, where these are now lighter by so much: nothing is added twice. */
+    fun moved(kept: String?): String? {
+      val all = kept?.split(',')?.map { it.toFloatOrNull() ?: 0f }?.takeIf { it.size == PLACES.size } ?: return kept
+      return all.mapIndexed { i, v -> if (v > 0f) (v - LIGHTER[i]).coerceAtLeast(0f) else v }.joinToString(",")
+    }
+    private val LIGHTER = floatArrayOf(0.08f, 0.02f, 0f, 0f)
+
+    private fun scale(lux: Int) = ln(1f + lux)
     /** Light in lux, and the place on the bar: night, a dark room, a lamp, a lit room, an office, by the window, shade, sun. */
-    val CURVE = listOf(0 to 0.10f, 2 to 0.17f, 10 to 0.28f, 50 to 0.40f, 150 to 0.50f, 400 to 0.61f, 1000 to 0.74f, 3000 to 0.88f, 8000 to 1f)
+    private val CURVE = listOf(0 to 0.18f, 2 to 0.25f, 10 to 0.34f, 50 to 0.43f, 150 to 0.52f, 400 to 0.61f, 1000 to 0.74f, 3000 to 0.88f, 8000 to 1f)
       .map { (lux, bar) -> scale(lux) to bar }
-    val PLACES = floatArrayOf(scale(1), scale(100), scale(1500), scale(10000))
-    val SUN = scale(8000)
-    const val LEAST = 0.03f
-    const val MOST = 0.6f
-    const val EVEN_MS = 350f
-    const val FIRST_MS = 250L
+    private val PLACES = floatArrayOf(scale(1), scale(100), scale(1500), scale(10000))
+    private val SUN = scale(8000)
+    /** Never darker than this by itself, whatever was taken away: for less there is Extra dim. */
+    private const val LEAST = 0.12f
+    private const val MOST = 0.6f
+    private const val EVEN_MS = 350f
+    private const val FIRST_MS = 250L
     /** So much more, or less, light than the screen is set for is a change: about half as much again, and a third less. */
-    const val BRIGHTER = 0.4f
-    const val DARKER = 0.45f
+    private const val BRIGHTER = 0.4f
+    private const val DARKER = 0.45f
     /** Five times the light, or a fifth of it. */
-    const val FAR = 1.6f
+    private const val FAR = 1.6f
   }
 }

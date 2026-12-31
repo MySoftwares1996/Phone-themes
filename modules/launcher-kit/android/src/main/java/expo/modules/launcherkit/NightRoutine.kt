@@ -28,7 +28,7 @@ internal object NightRule {
   fun next(now: Long, from: Int, to: Int): Long =
     listOf(at(now, from, 0), at(now, from, 1), at(now, to, 0), at(now, to, 1)).filter { it > now }.min()
 
-  private fun at(day: Long, minutes: Int, days: Int): Long = Calendar.getInstance().run {
+  fun at(day: Long, minutes: Int, days: Int): Long = Calendar.getInstance().run {
     timeInMillis = day
     add(Calendar.DAY_OF_YEAR, days)
     set(Calendar.HOUR_OF_DAY, minutes / 60)
@@ -60,6 +60,16 @@ object NightRoutine {
     val app = context.applicationContext
     if (prefs(app).getString(WISH, null) == null && prefs(app).getString(NOW, null) == null) return
     Thread { runCatching { look(app) }.onFailure { Log.w("PhoneThemes", "Night routine: ${it.javaClass.simpleName}") } }.start()
+  }
+
+  /** A Focus has ended in the night: the night's own Do not disturb, which had not come on because of it, comes now. */
+  @Synchronized
+  internal fun again(context: Context) {
+    val held = read(context, NOW) ?: return
+    if (held.optBoolean("dnd")) return
+    held.remove("dnd")
+    store(context, held)
+    look(context)
   }
 
   /** Brings the phone to what the hour asks for, and has itself called when that changes. Asked twice, it does nothing twice. */
@@ -135,6 +145,8 @@ object NightRoutine {
   }
 
   private fun dndOff(context: Context, held: JSONObject) {
+    // A Focus is on: it goes back to the day's own when that ends.
+    if (FocusModes.takesNight(context, held)) return
     val manager = context.getSystemService(NotificationManager::class.java)
     if (!manager.isNotificationPolicyAccessGranted) return
     if (manager.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_PRIORITY) manager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
