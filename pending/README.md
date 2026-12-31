@@ -3,7 +3,17 @@
 Native changes need a new APK (they change the runtime fingerprint). Until the owner approves a build they are kept here as
 patches: `git apply pending/<name>.patch`, then delete the file.
 
-Parked now: nothing. The owner, 31 Dec: "If any apk is required include next build itself." The APK is still started only when the owner says so.
+Parked now: `film-31dec-faults.patch` (faults in the owner's film of 31 Dec, 3:47 pm; waits for the owner's yes to an APK).
+Compiled and the computer checks passed with it in; nothing tried on a phone.
+
+- Android's own recent apps screen flashed as our open list was left (that list lay under ours and showed as ours faded).
+- On the way home, a blurred screen with a fading card where the kept home picture was not opened yet (likely cause).
+- A picture of the App Library came forward on the way home, then jumped to the home screen.
+- The battery widget jumped back a step as a finger rested on the home screen (old kept picture).
+- Home screen and cards were seen through each other for about 0.2 s as recent apps opened and closed (shorter now).
+- Dark empty screen on the way home with wallpapers that take turns: the phone's own wallpaper is the real picture again,
+  and "Every unlock" is told in time. With a timed pace the one before may show for a moment after a change; the dark
+  stand-in (b09f02c) was there to avoid that, so ask the owner which they want if it bothers them.
 
 ## By air to the APK e8bbd645 (sent 31 Dec, run 52945175874, group 49282f08)
 
