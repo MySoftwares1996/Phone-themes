@@ -22,6 +22,10 @@ little for the owner ("Liquid glass is not full, improve more"), so now `full.ht
 it bends the wallpaper, parts its colours at the edge, mirrors what stands round it, has a light that moves and lets one minute flow into the next; "Fullness" makes the figures thicker.
 On the phone this is the same shader as AGSL (`RuntimeShader`) in a view of our own, with the wallpaper's picture and the figures' field handed in: native, so it needs an APK. The light would follow the
 phone's tilt while the screen is on. The Notification Center lies over whatever app is open: there it can bend the blurred picture it already has, else the home picture. To build: `python3 build.py OUT.html full.html`.
+Then the owner: "Liquid glass original iOS 27 should be same as ios". So the page now is `ios.html`: one look, after the iPhone's clock. `figures.js` draws the figures with one pen, so that a stroke is as wide
+at any height (Apple's own font may not be used here; no font file is needed, the same lines can be drawn by an Android `Path`). Clear glass, flat in the middle, bent at the rim, light along the edge. Glass or Solid, opacity, weight, size by the
+corner (small to full), colours; the picture's front stands before the foot of the figures and moves down for a tall clock. What Apple's looks like was taken from articles found by a search and Apple's talk on the material
+(WWDC25, 219), not from a picture beside it. To build: `python3 build.py OUT.html ios.html`.
 
 **The APK the owner has**: run 53008907835, artifact 18348486460, fingerprint cf710d0a (valid to 30 Jan 2027): the call screen goes into the pill and comes out of its bar. Air updates
 from here reach only this one.

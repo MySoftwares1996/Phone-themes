@@ -62,7 +62,15 @@ for key, name in WALLS:
         while len(wide) < 3:
             wide.append(main + (55 if len(wide) == 1 else -55))
         multi = [tone(h, 0.78, 0.9) for h in wide]
-    walls.append({'name': name, 'src': 'data:image/jpeg;base64,' + base64.b64encode(out.getvalue()).decode(), 'soft': 'data:image/jpeg;base64,' + base64.b64encode(soft.getvalue()).decode(), 'one': one, 'multi': multi})
+    parts = {}
+    for part, img in (('back', back), ('front', front)):
+        out2 = io.BytesIO()
+        img.resize((600, 1560), Image.LANCZOS).save(out2, 'WEBP', quality=82)
+        parts[part] = 'data:image/webp;base64,' + base64.b64encode(out2.getvalue()).decode()
+    # Where the picture's front begins, from its top: 0 to 1; 1 when there is none.
+    rows = front.getchannel('A').resize((60, 312))
+    rise = next((y / 312 for y in range(312) if sum(rows.getpixel((x, y)) > 60 for x in range(60)) > 3), 1)
+    walls.append({**parts, 'rise': round(rise, 3), 'name': name, 'src': 'data:image/jpeg;base64,' + base64.b64encode(out.getvalue()).decode(), 'soft': 'data:image/jpeg;base64,' + base64.b64encode(soft.getvalue()).decode(), 'one': one, 'multi': multi})
 
 face = json.loads((repo / 'src/lockscreen/faces/soft.json').read_text())
 glyphs = {}
@@ -70,6 +78,13 @@ for ch in '0123456789:':
     glyphs[ch] = face[ch]
 
 page = (pathlib.Path(__file__).parent / (sys.argv[2] if len(sys.argv) > 2 else 'page.html')).read_text()
+page = page.replace('/*FIGURES*/', (pathlib.Path(__file__).parent / 'figures.js').read_text())
+if 'w.src' not in page.replace('w.src}', ''):
+    # That page draws the picture in two parts; of the whole only the small one in the row is needed.
+    for w, (key, _) in zip(walls, WALLS):
+        small = io.BytesIO()
+        Image.open(io.BytesIO(base64.b64decode(w['src'].split(',')[1]))).resize((120, 312)).save(small, 'JPEG', quality=80)
+        w['src'] = 'data:image/jpeg;base64,' + base64.b64encode(small.getvalue()).decode()
 page = page.replace('/*WALLS*/[]', json.dumps(walls)).replace('/*GLYPHS*/{}', json.dumps(glyphs))
 pathlib.Path(sys.argv[1]).write_text(page)
 for w in walls:

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liquid Glass clock preview</title>
+<meta name="claude:search" content="A live, touchable preview of a lock screen clock in Liquid Glass, after the iPhone's: tall figures of one line width, clear glass with light along its edges, and controls for glass or solid, opacity, weight, size and colour.">
+<style>
+  /* Layout: the live phone screen first, then the clock's own controls, as the iPhone has them. One column. */
+  :root { --page:#F3F4F7; --card:#FFFFFF; --ink:#1E2026; --dim:#5D626D; --fill:#E8EAEF; --accent:#0A6FE8; --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page:#0B0C0F; --card:#1B1D22; --ink:#FFFFFF; --dim:#9BA0AB; --fill:#2A2D33; --accent:#3D9BFF; color-scheme: dark; } }
+  :root[data-theme="dark"] { --page:#0B0C0F; --card:#1B1D22; --ink:#FFFFFF; --dim:#9BA0AB; --fill:#2A2D33; --accent:#3D9BFF; color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--page); color: var(--ink); font-family: var(--font); display: flex; justify-content: center; }
+  main { width: 100%; max-width: 440px; padding: 12px 16px 32px; display: flex; flex-direction: column; gap: 12px; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .phone { align-self: center; width: 320px; max-width: 100%; aspect-ratio: 320 / 500; border-radius: 42px; overflow: hidden; position: relative; background: #111; color: #fff; }
+  #glass { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: pointer; }
+  .under { position: absolute; left: 20px; top: 86%; font-size: 20px; font-weight: 600; text-shadow: 0 1px 5px #0007; pointer-events: none; }
+  .hint { text-align: center; font-size: 14px; color: var(--dim); }
+  #grip { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; touch-action: none; cursor: ns-resize; }
+  #grip::after { content: ''; position: absolute; left: 14px; top: 14px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 6px #0008; }
+  .card { background: var(--card); border-radius: 24px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .seg { display: flex; gap: 4px; background: var(--fill); border-radius: 14px; padding: 4px; }
+  .seg button { flex: 1; min-height: 44px; border-radius: 11px; font-size: 14px; }
+  .seg button[aria-pressed="true"] { background: var(--card); font-weight: 700; }
+  label { display: flex; align-items: center; gap: 12px; font-size: 15px; min-height: 44px; }
+  label.off { opacity: .4; }
+  input { flex: 1; accent-color: var(--accent); height: 32px; }
+  .walls { display: flex; gap: 8px; overflow-x: auto; padding: 3px; scrollbar-width: none; }
+  .walls button { flex: none; width: 46px; height: 72px; border-radius: 12px; background-size: cover; background-position: center; border: 3px solid transparent; }
+  .walls button[aria-pressed="true"] { border-color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <div class="phone"><canvas id="glass" role="img" aria-label="The clock and date in Liquid Glass"></canvas><button id="grip" aria-label="Drag to change the size of the clock"></button><div class="under" id="under" hidden>Notification Center</div></div>
+  <p class="hint" id="hint">Drag the white corner to make the clock taller. Slide a finger over it to move the light.</p>
+  <div class="card">
+    <div class="seg" data-key="made"><button data-v="glass">Glass</button><button data-v="solid">Solid</button></div>
+    <label for="milk">Opacity <input id="milk" type="range" min="0" max="100" value="26"></label>
+    <label for="weight">Weight <input id="weight" type="range" min="0" max="100" value="60"></label>
+    <div class="seg" data-key="size"><button data-v="small">Small</button><button data-v="normal">Normal</button><button data-v="tall">Tall</button><button data-v="full">Full</button></div>
+    <div class="seg" data-key="colour"><button data-v="none">Clear</button><button data-v="wall">Wallpaper</button><button data-v="rainbow">Rainbow</button></div>
+    <div class="seg" data-key="screen"><button data-v="lock">Lock screen</button><button data-v="center">Notification Center</button></div>
+    <div class="walls" id="walls"></div>
+  </div>
+</main>
+<script>
+{
+  const WALLS = /*WALLS*/[];
+/*FIGURES*/
+  const RAINBOW = ['#FF6B6B', '#FFD36B', '#7BFF8E', '#6BD9FF', '#8F7BFF', '#FF7BE5'];
+  const state = { made: 'glass', size: 'tall', screen: 'lock', colour: 'none', wall: 1, milk: 26, weight: 60 };
+  const SIZES = { small: 46, normal: 104, tall: 150, full: 236 };
+  const W = 320, H = 500, FH = 350; // points of the screen; the field covers its upper part
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('glass'), gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const VS = `#version 300 es
+  in vec2 p; out vec2 uv; void main(){ uv = vec2(p.x*.5+.5, .5-p.y*.5); gl_Position = vec4(p,0.,1.); }`;
+  const FS = `#version 300 es
+  precision highp float; in vec2 uv; out vec4 o;
+  uniform sampler2D pic, was, now, fore; uniform vec2 size; uniform float fh, turn, milk, picH, solid, slide, top, tall, thick, hasFore; uniform vec2 light; uniform vec3 cols[6]; uniform int n; uniform float dateEnd;
+  vec3 wall(vec2 q, float lod){ return textureLod(pic, vec2(q.x/size.x, max(0., q.y-slide)/picH), lod).rgb; }
+  vec3 soft(vec2 q, float f){ vec3 s = vec3(0.); float r = f*1.3, l = max(0., f*.75);
+    for (int i=0;i<10;i++){ float a = float(i)*2.39996, d = sqrt((float(i)+.5)/10.)*r; s += wall(q+vec2(cos(a),sin(a))*d, l); } return s/10.; }
+  // Points into the figure, over 0 inside: r is exact, g is the smoothed one that gives the bevel.
+  vec2 field(vec2 q){ vec2 t = vec2(q.x/size.x, q.y/fh); if (t.y > 1.) return vec2(-60.); return mix(texture(was,t).rg, texture(now,t).rg, turn); }
+  float up(vec2 q, float r){ float u = 1.-clamp(field(q).g/r, 0., 1.); return r*sqrt(max(0., 1.-u*u*u)); }
+  vec3 colour(float t){ float x = clamp(t,0.,.9999)*float(n-1); int i = int(x); return mix(cols[i], cols[min(i+1,n-1)], fract(x)); }
+  vec3 screen(vec2 q){
+    vec2 f = field(q); float d = f.r; bool date = q.y < dateEnd; vec3 back = wall(q, 0.);
+    float cover = smoothstep(-.40, .40, d);
+    if (date) { back *= 1.-.22*smoothstep(-7., 3., field(q+vec2(0.,-1.5)).g); return mix(back, vec3(1.), cover*.96); }
+    // A soft, wide shadow: it lifts the glass a little off the picture.
+    vec3 base = back*(1.-.26*smoothstep(-15., 7., field(q+vec2(0.,-5.)).g));
+    if (cover <= 0.) return base;
+    float v = clamp((q.y-top)/tall, 0., 1.); vec3 paint = n > 0 ? colour(v) : vec3(1.);
+    if (solid > .5) return mix(base, paint*.97, cover);
+    // Flat in the middle, bent only near the edge: a plate with a round rim, not a cushion.
+    float r = min(6.5, thick*.46), e = .7; vec2 gr = clamp(vec2(up(q+vec2(e,0.),r)-up(q-vec2(e,0.),r), up(q+vec2(0.,e),r)-up(q-vec2(0.,e),r))/(2.*e), -2.4, 2.4);
+    vec3 nrm = normalize(vec3(-gr, 1.)); float steep = 1.-nrm.z; vec2 dir = nrm.xy/max(.001, length(nrm.xy)); float in1 = clamp(d/r, 0., 1.);
+    float push = 24.*steep*steep*1.6 + 3.*steep; float fr = 1.1 + milk*3.;
+    vec3 c = vec3(soft(q-dir*push*.94, fr).r, soft(q-dir*push, fr).g, soft(q-dir*push*1.06, fr).b);
+    float lum = dot(c, vec3(.3,.59,.11)); c = max(vec3(0.), mix(vec3(lum), c, 1.35));
+    // The glass gathers the light round it, so on a dark picture it is always lighter than the picture.
+    vec3 round = soft(q+vec2(0., 34.), 12.); c += round*.20*(1.-lum) + (1.-smoothstep(0.,.55,lum))*.085;
+    float body = clamp(.10 + milk*.86 + .06*(1.-v), 0., .97); 
+    if (n > 0) c = mix(c*mix(vec3(1.), paint*1.25, .55), paint, clamp(.30 + milk*.68, 0., .97)); else c = mix(c, vec3(1.), body);
+    // Rim: light runs along it where it faces the lamp and where it faces away, and thins out between.
+    float face = dot(dir, light), run = pow(abs(face), 2.2);
+    float hair = 1.-smoothstep(.25, 1.25, d), inner = (1.-smoothstep(.0, 1., in1));
+    c *= 1.-.16*inner*(1.-run)*(1.-milk);
+    c = mix(c, soft(q+dir*30., 5.)*1.2+.10, steep*.45*(1.-milk*.6));
+    vec3 L = normalize(vec3(light*1.15, .85)); float spec = pow(max(0., dot(nrm, normalize(L+vec3(0.,0.,1.)))), 60.);
+    c += vec3(1.)*(spec*.55 + hair*(.10 + .95*run*(face > 0. ? 1. : .72)) + inner*inner*run*.26);
+    return mix(base, min(c, vec3(1.)), cover);
+  }
+  void main(){ vec2 q = uv*size; vec3 c = screen(q); if (hasFore > .5) { vec4 f = texture(fore, vec2(uv.x, max(0., q.y-slide)/picH)); if (q.y < slide) f.a = 0.; c = mix(c, f.rgb, f.a); } o = vec4(c, 1.); }`;
+  const make = (type, code) => { const s = gl.createShader(type); gl.shaderSource(s, code); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  let u, tex;
+
+  // ---- The figures as a field of distances (after TinySDF: exact to a part of a dot) ----
+  function row(f, n, d, v, z) {
+    let k = 0; v[0] = 0; z[0] = -1e20; z[1] = 1e20;
+    for (let q = 1; q < n; q++) { let s; do { const r = v[k]; s = (f[q] + q * q - f[r] - r * r) / (2 * q - 2 * r); } while (s <= z[k] && --k > -1); k++; v[k] = q; z[k] = s; z[k + 1] = 1e20; }
+    k = 0; for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; const r = v[k]; d[q] = (q - r) * (q - r) + f[r]; }
+  }
+  function edt(g, w, h) {
+    const n = Math.max(w, h), f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+    for (let x = 0; x < w; x++) { for (let y = 0; y < h; y++) f[y] = g[y * w + x]; row(f, h, d, v, z); for (let y = 0; y < h; y++) g[y * w + x] = d[y]; }
+    for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) f[x] = g[y * w + x]; row(f, w, d, v, z); for (let x = 0; x < w; x++) g[y * w + x] = d[x]; }
+    return g;
+  }
+  function smooth(a, w, h, r) {
+    const b = new Float32Array(a.length), t = new Float32Array(a.length), at = (i, n) => Math.min(n - 1, Math.max(0, i));
+    for (let y = 0; y < h; y++) { let s = 0; for (let x = -r; x <= r; x++) s += a[y * w + at(x, w)]; for (let x = 0; x < w; x++) { t[y * w + x] = s / (2 * r + 1); s += a[y * w + at(x + r + 1, w)] - a[y * w + at(x - r, w)]; } }
+    for (let x = 0; x < w; x++) { let s = 0; for (let y = -r; y <= r; y++) s += t[at(y, h) * w + x]; for (let y = 0; y < h; y++) { b[y * w + x] = s / (2 * r + 1); s += t[at(y + r + 1, h) * w + x] - t[at(y - r, h) * w + x]; } }
+    return b;
+  }
+  const TOP = 88, DATE_END = 78, GAP = 0.17;
+  let high = SIZES[state.size];
+  const penOf = (w) => w * (0.10 + state.weight / 100 * 0.235);
+  /** How wide a figure is at this height, and where the first begins. The clock fills the width, but never gets wider than it looks good. */
+  function measure(text) {
+    const sum = (w) => [...text].reduce((a, ch) => a + wideOf(ch, w, penOf(w)) + w * GAP, -w * GAP);
+    const w = Math.min(272 / sum(1), 72, high * 0.74), wide = sum(w); return { w, x: (W - wide) / 2, wide };
+  }
+  function field(text, S) {
+    const w = W * S, h = FH * S, c = document.createElement('canvas'); c.width = w; c.height = h; const q = c.getContext('2d', { willReadFrequently: true }), m = measure(text), pen = penOf(m.w);
+    q.fillStyle = q.strokeStyle = '#fff'; q.setTransform(S, 0, 0, S, m.x, TOP * S); q.translate(m.x - m.x / S, 0);
+    for (const ch of text) { const wide = wideOf(ch, m.w, pen); figure(q, ch, wide, high, pen); q.translate(wide + m.w * GAP, 0); }
+    const read = () => { const d = q.getImageData(0, 0, w, h).data, a = new Float32Array(w * h); for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] / 255; return a; };
+    // Corners a little round: blurred, and cut off again at the half.
+    const k = Math.max(1, Math.round(pen * 0.085 * S)); let ink = smooth(smooth(read(), w, h, k), w, h, k); const hard = 1.5 * k + 1; for (let i = 0; i < ink.length; i++) ink[i] = Math.min(1, Math.max(0, (ink[i] - 0.5) * hard + 0.5));
+    q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, w, h); q.setTransform(S, 0, 0, S, 0, 0); q.font = '600 21px -apple-system, "SF Pro Text", Inter, system-ui, Roboto, sans-serif'; q.textAlign = 'center'; q.fillText('Thu 31 Dec', W / 2, 66);
+    const date = read(), out = new Float64Array(w * h), ins = new Float64Array(w * h);
+    for (let i = 0; i < out.length; i++) { const a = Math.max(ink[i], date[i]); out[i] = a >= 0.999 ? 0 : a <= 0.001 ? 1e10 : Math.max(0, 0.5 - a) ** 2; ins[i] = a >= 0.999 ? 1e10 : a <= 0.001 ? 0 : Math.max(0, a - 0.5) ** 2; }
+    edt(out, w, h); edt(ins, w, h);
+    const sd = new Float32Array(w * h); for (let i = 0; i < sd.length; i++) sd[i] = (Math.sqrt(ins[i]) - Math.sqrt(out[i])) / S;
+    const s1 = smooth(smooth(sd, w, h, S), w, h, S), two = new Float32Array(w * h * 2); for (let i = 0; i < sd.length; i++) { two[i * 2] = sd[i]; two[i * 2 + 1] = s1[i]; }
+    return { two, w, h };
+  }
+  function upload(unit, f) {
+    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex[unit]);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, f.w, f.h, 0, gl.RG, gl.FLOAT, f.two);
+  }
+
+  // ---- The screen ----
+  const pics = new Map();
+  const load = (src) => pics.get(src) || (pics.set(src, new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; })), pics.get(src));
+  let extra = 0; const clock = () => { const d = new Date(Date.now() + extra * 60000); return `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  let shown = '', started = -1e9, picH = H, dim = 1, dirty = true, finger = null, aim = [-0.62, -0.78], lamp = [-0.62, -0.78];
+  let last = null; const place = () => { const m = measure(shown); $('grip').style.left = `${(m.x + m.wide) / W * 100}%`; $('grip').style.top = `${(TOP + high) / H * 100}%`; };
+  function shape(fine) { last = field(shown, fine ? 2 : 1); upload(1, last); upload(2, last); place(); dirty = true; }
+  function tell(text) { if (text === shown) return; const first = !shown; const f = field(text, 2); upload(1, last || f); upload(2, f); last = f; shown = text; place(); started = first || still ? -1e9 : performance.now(); dirty = true; }
+  async function wall() {
+    const w = WALLS[state.wall], pic = await load(state.screen === 'lock' ? w.back : w.soft); if (w !== WALLS[state.wall]) return;
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[0]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pic); gl.generateMipmap(gl.TEXTURE_2D);
+    picH = W * pic.height / pic.width; const front = await load(w.front); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, tex[3]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, front); gl.generateMipmap(gl.TEXTURE_2D); dirty = true; document.body.dataset.ready = `${state.wall}${state.screen}`;
+  }
+  const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
+  function frame(t) {
+    requestAnimationFrame(frame);
+    const go = Math.min(1, (t - started) / 700), ease = go < 0.5 ? 4 * go ** 3 : 1 - ((-2 * go + 2) ** 3) / 2;
+    // Left alone, the light wanders slowly, as it does when the phone moves in the hand.
+    if (!finger && !still) { const a = -2.25 + Math.sin(t / 2600) * 0.75; aim = [Math.cos(a), Math.sin(a)]; }
+    lamp = lamp.map((v, i) => v + (aim[i] - v) * 0.12); const len = Math.hypot(...lamp) || 1;
+    if (still && !finger && !dirty && go >= 1) return; dirty = false;
+    const k = Math.min(3, devicePixelRatio || 1) * canvas.clientWidth / W, pw = Math.round(W * k), ph = Math.round(H * k); if (canvas.width !== pw) { canvas.width = pw; canvas.height = ph; }
+    gl.viewport(0, 0, pw, ph);
+    const list = state.colour === 'none' ? [] : state.colour === 'wall' ? WALLS[state.wall].multi : RAINBOW, one = gl.uniform1f.bind(gl);
+    gl.uniform2f(u.size, W, H); one(u.fh, FH); one(u.turn, ease); one(u.milk, (state.milk / 100) ** 1.3); one(u.solid, state.made === 'solid' ? 1 : 0); one(u.thick, penOf(measure(shown).w)); one(u.hasFore, state.screen === 'lock' ? 1 : 0);
+    // A taller clock moves the picture down, so that its front never hides more than the foot of the figures.
+    one(u.slide, state.screen === 'lock' ? Math.max(0, TOP + high * 0.76 - WALLS[state.wall].rise * picH) : 0); one(u.picH, picH); gl.uniform2f(u.light, lamp[0] / len, lamp[1] / len); gl.uniform1i(u.n, list.length); if (list.length) gl.uniform3fv(u['cols[0]'], list.flatMap(hex)); one(u.dateEnd, DATE_END); one(u.top, TOP); one(u.tall, high);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  function choose() {
+    document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', state[b.parentElement.dataset.key] === b.dataset.v));
+    document.querySelectorAll('#walls button').forEach((b, i) => b.setAttribute('aria-pressed', i === state.wall));
+    $('under').hidden = state.screen === 'lock'; $('milk').disabled = state.made === 'solid'; $('milk').parentElement.classList.toggle('off', state.made === 'solid'); dirty = true;
+  }
+  WALLS.forEach((w, i) => { const b = document.createElement('button'); b.setAttribute('aria-label', w.name + ' wallpaper'); b.style.backgroundImage = `url(${w.src})`; b.onclick = () => { state.wall = i; choose(); wall(); }; $('walls').appendChild(b); });
+  document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { const k = b.parentElement.dataset.key; state[k] = b.dataset.v; choose(); if (k === 'size') grow(SIZES[state.size]); if (k === 'screen') wall(); }));
+  // Grows by the frame in a coarse field, and stands in a fine one.
+  let job = 0;
+  function grow(to) { cancelAnimationFrame(job); const from = high, t0 = performance.now(); if (still) { high = to; shape(true); return; } const step = (t) => { const x = Math.min(1, Math.max(0, t - t0) / 420), k = 1 - (1 - x) ** 3; high = from + (to - from) * k; shape(x >= 1); if (x < 1) job = requestAnimationFrame(step); }; job = requestAnimationFrame(step); }
+  let wait = 0; const rough = () => { if (!wait) wait = requestAnimationFrame(() => { wait = 0; shape(false); }); }; const fine = () => { cancelAnimationFrame(wait); wait = 0; shape(true); };
+  $('milk').addEventListener('input', (e) => { state.milk = Number(e.target.value); dirty = true; });
+  $('weight').addEventListener('input', (e) => { state.weight = Number(e.target.value); rough(); }); $('weight').addEventListener('change', fine);
+  const grip = $('grip'); let held = null;
+  grip.addEventListener('pointerdown', (e) => { cancelAnimationFrame(job); held = [e.clientY, high]; grip.setPointerCapture(e.pointerId); });
+  grip.addEventListener('pointermove', (e) => { if (!held) return; high = Math.min(SIZES.full, Math.max(SIZES.small, held[1] + (e.clientY - held[0]) * W / canvas.clientWidth)); state.size = Object.keys(SIZES).find((k) => Math.abs(SIZES[k] - high) < 8) || ''; choose(); rough(); });
+  for (const end of ['pointerup', 'pointercancel']) grip.addEventListener(end, () => { if (held) fine(); held = null; });
+  grip.addEventListener('keydown', (e) => { const by = { ArrowDown: 12, ArrowUp: -12 }[e.key]; if (by) { e.preventDefault(); grow(Math.min(SIZES.full, Math.max(SIZES.small, high + by))); } });
+  const point = (e) => { const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.34; if (Math.hypot(x, y) > 0.02) aim = [x, y].map((v) => v / Math.hypot(x, y)); };
+  canvas.addEventListener('pointerdown', (e) => { finger = [e.clientX, e.clientY]; point(e); });
+  canvas.addEventListener('pointermove', (e) => { if (finger) point(e); });
+  canvas.addEventListener('pointerup', (e) => { if (finger && Math.hypot(e.clientX - finger[0], e.clientY - finger[1]) < 8) { extra++; tell(clock()); } finger = null; });
+  canvas.addEventListener('pointercancel', () => { finger = null; });
+  choose();
+  if (!gl) $('hint').textContent = 'This browser cannot draw the live glass. Please open the page in Chrome.';
+  else {
+    const p = gl.createProgram(); gl.attachShader(p, make(gl.VERTEX_SHADER, VS)); gl.attachShader(p, make(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); gl.useProgram(p); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    u = new Proxy({}, { get: (c, k) => (k in c ? c[k] : (c[k] = gl.getUniformLocation(p, k))) });
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); const a = gl.getAttribLocation(p, 'p'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+    tex = [0, 1, 2, 3].map((i) => { const x = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_MIN_FILTER, i % 3 ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return x; });
+    ['pic', 'was', 'now', 'fore'].forEach((k, i) => gl.uniform1i(u[k], i));
+    tell(clock()); wall().then(() => requestAnimationFrame(frame)); setInterval(() => tell(clock()), 1000);
+  }
+}
+</script>
+</body>
+</html>
