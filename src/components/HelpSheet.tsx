@@ -26,6 +26,7 @@ import { ChargingSettings } from './help/charging';
 import { ChoiceSheet } from './help/choice';
 import { EasyPlace, EasySettings, easyTitle } from './help/easy';
 import { NightSettings } from './help/night';
+import { KeyboardSettings } from './help/keyboard';
 import { EmergencySettings } from './help/emergency';
 import { FirstPage } from './help/FirstPage';
 import { DockApp, DockSettings, dockTitle, DrawerSettings, HiddenApps, HomeSettings, RecentsSettings, WidgetSettings, WorkSettings } from './help/homeScreen';
@@ -88,6 +89,7 @@ const PAGES: Record<SettingsPage, Page> = {
   control: { title: 'Control Center', draw: () => <ControlCenterPage /> },
   buttons: { title: 'Buttons', draw: () => <ButtonsPage /> },
   calls: { title: 'Phone calls', draw: () => <CallSettings /> },
+  keyboard: { title: 'Keyboard', draw: () => <KeyboardSettings /> },
   charging: { title: 'Charging', draw: () => <ChargingSettings /> },
   check: { title: 'Phone check', draw: () => <SetupCheck /> },
   save: { title: 'Save and restore', draw: () => <SaveRestore /> },

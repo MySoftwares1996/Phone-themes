@@ -3,13 +3,14 @@ import type { ReactNode } from 'react';
 import { LauncherKit } from '../../../modules/launcher-kit';
 import { hasNight } from '../../night';
 import { controlCenter } from '../../controlcenter/native';
+import { Keyboard } from '../../keyboard';
 import { canLock } from '../../doubleTap';
 import { LightOrDark } from './FirstPage';
 import { useOpenPage, type SettingsPage } from './nav';
 import { BankSwitch } from './service';
 import { Card, Footer, Row, TINTS, type IconName } from './ui';
 
-type Needs = 'lock' | 'control' | 'charging' | 'statusBar' | 'appsOpen' | 'screenSpeed' | 'batterySize' | 'bluetoothBattery' | 'blackBar' | 'canLock' | 'night';
+type Needs = 'lock' | 'control' | 'charging' | 'statusBar' | 'appsOpen' | 'screenSpeed' | 'batterySize' | 'bluetoothBattery' | 'blackBar' | 'canLock' | 'night' | 'keyboard';
 export type OwnSetting = {
   title: string;
   /** Other words a person might type for it. */
@@ -75,6 +76,7 @@ const ENTRIES: (OwnSetting | Here)[] = [
   { title: 'Control Center', words: 'quick settings swipe top blur glass see-through transparent', page: 'control', icon: 'options', tint: TINTS.grey, needs: 'control' },
   { title: 'Control Center buttons', words: 'switches tiles shortcuts', page: 'buttons', icon: 'grid', tint: TINTS.blue, where: CONTROL, needs: 'control' },
   { title: 'Phone calls', words: 'dialer call ask before calling', page: 'calls', icon: 'call', tint: TINTS.green },
+  { title: 'Keyboard', words: 'typing keys telugu hindi english emoji language autocorrect suggestions slide swipe voice', page: 'keyboard', icon: 'keypad', tint: TINTS.blue, needs: 'keyboard' },
   { title: 'Charging', words: 'charge animation battery plug 80% remind', page: 'charging', icon: 'flash', tint: TINTS.yellow, needs: 'charging' },
   { title: 'Bank mode', words: 'banking accessibility security', here: () => <BankSwitch />, needs: 'lock' },
   { title: 'Phone check', words: 'permissions battery default accessibility access setup fix', page: 'check', icon: 'checkmark-circle', tint: TINTS.green },
@@ -106,6 +108,7 @@ const here = (): Has => ({
   blackBar: !!LauncherKit?.supportsBlackBar?.(),
   canLock: canLock(),
   night: hasNight(),
+  keyboard: !!Keyboard,
 });
 
 /** The pages of this app that this phone and build have, for the home screen's Search. */

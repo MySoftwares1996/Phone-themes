@@ -13,3 +13,4 @@ export function daysLeftInYear(now: Date) {
 }
 
 export const SOUND = ['Ring', 'Vibrate', 'Silent'];
+export const SOUND_SIGN = ['notifications-outline', 'phone-portrait-outline', 'notifications-off-outline'] as const;

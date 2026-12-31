@@ -35,7 +35,7 @@ import { along, Row as SwipeRow } from './row';
 import { Shortcuts } from './Shortcuts';
 import { Soft } from './Soft';
 import { useStepBack } from './useStepBack';
-import { LIT, nameRoom, NameUnder, Picture, PillTile, RoundTile, type TileLook } from './TileViews';
+import { LIT, nameRoom, NameUnder, Picture, PillTile, RING_FILL, RoundTile, type TileLook } from './TileViews';
 import { CONTROLS, DEFAULT_TILES, offered, PAY_SCANNERS } from './tiles';
 import { TileEditor } from './Tiles';
 import { ToolSheet, type Sheet } from './ToolSheet';
@@ -143,7 +143,7 @@ export function look(id: string, state: PhoneState, appName: (pkg: string) => st
     case 'torch':
       return state.hasTorch ? switched(state.torch) : missing;
     case 'ringer':
-      return { ...base, name: RINGER[state.ringer], icon: state.ringer === 0 ? 'notifications' : state.ringer === 1 ? 'phone-portrait' : 'notifications-off', on: state.ringer !== 0, state: 'Tap to change' };
+      return { ...base, name: RINGER[state.ringer], icon: state.ringer === 0 ? 'notifications' : state.ringer === 1 ? 'phone-portrait' : 'notifications-off', ring: state.ringer, color: RING_FILL[state.ringer] ?? base.color, on: state.ringer !== 0, state: 'Tap to change' };
     case 'dnd':
       return switched(state.dnd);
     case 'rotation':

@@ -137,6 +137,10 @@ declare class LauncherKitModule extends NativeModule<{
   supportsExtraDim?(): boolean;
   /** "Low battery" in the pill. */
   supportsLowBattery?(): boolean;
+  /** Makes a keyboard of this app the one of every app; false where Android wants the person to do it. Missing in older builds. */
+  useKeyboard?(id: string): boolean;
+  /** The keyboard in use, by its name for Android. */
+  keyboardInUse?(): string;
   /** Whether the user turned on the lock screen's service under Accessibility. */
   isLockServiceOn(): boolean;
   /** Opens a centre in its own window; false where it can't be shown. */

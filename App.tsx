@@ -179,7 +179,7 @@ function HomeScreen() {
     // "Manage" on the list of recent apps.
     const settingsPage = LauncherKit?.addListener('onOpenSettings', ({ page }) => {
       closeSheets();
-      if (page !== 'recents') return;
+      if (page !== 'recents' && page !== 'keyboard') return;
       setAskedPage({ page });
       setHelpOpen(true);
     });

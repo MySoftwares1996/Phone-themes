@@ -1,0 +1,19 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+// The theme's own keyboard, for every app on the phone.
+group = 'com.phonethemes'
+version = '1.0.0'
+
+android {
+  namespace "com.phonethemes.keys"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+  lintOptions {
+    abortOnError false
+  }
+}

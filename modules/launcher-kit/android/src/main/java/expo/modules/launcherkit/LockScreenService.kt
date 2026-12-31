@@ -102,6 +102,7 @@ class LockScreenService : AccessibilityService() {
     runCatching { light?.screen(true) }
     runCatching { dim?.screen(true) }
     runCatching { strip?.screen(awake = true) }
+    runCatching { NightRoutine.soon(this) }
     topSwipe?.sync()
     // Woken to the phone's own lock screen, the launcher's having been closed meanwhile.
     LockScreenActivity.comeBack(this)
@@ -150,6 +151,7 @@ class LockScreenService : AccessibilityService() {
     if (anew) dim?.let { was -> runCatching { was.stop() }; dim = null }
     if (dim == null) dim = ExtraDim(this).also { made -> runCatching { made.start(!isDark) } }
     if (low == null) low = LowBattery(this).also { runCatching { it.register() } }
+    runCatching { NightRoutine.soon(this) }
     runCatching { RecentsOverride.ready(this) }
     HomeEdge.soon()
   }

@@ -9,7 +9,7 @@ export type SettingsPage =
   | 'lock' | 'lockNotes' | 'emergency'
   | 'alerts' | 'words' | 'blocked' | 'history' | 'entry' | 'stats' | 'rules' | 'rule' | 'historyOptions' | 'reminders' | 'reminder'
   | 'control' | 'buttons'
-  | 'calls' | 'charging'
+  | 'calls' | 'charging' | 'keyboard'
   | 'check' | 'save' | 'about';
 
 type Pages = {

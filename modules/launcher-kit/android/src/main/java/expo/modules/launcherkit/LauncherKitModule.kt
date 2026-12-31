@@ -270,6 +270,18 @@ class LauncherKitModule : Module() {
     // "Extra dim" in the Control Center, and "Low battery" in the pill.
     Function("supportsExtraDim") { true }
     Function("supportsLowBattery") { true }
+    // The theme's keyboard for every app, without Android's lists and questions: an accessibility service may do that for a
+    // keyboard of its own app. False where it can't, and the person has to.
+    Function("useKeyboard") { id: String ->
+      val keys = LockScreenService.instance?.softKeyboardController
+      keys != null && runCatching {
+        if (Build.VERSION.SDK_INT >= 33) keys.setInputMethodEnabled(id, true)
+        Build.VERSION.SDK_INT >= 30 && keys.switchToInputMethod(id)
+      }.onFailure { android.util.Log.w("PhoneThemes", "Keyboard: ${it.javaClass.simpleName}") }.getOrDefault(false)
+    }
+    Function("keyboardInUse") { Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD) ?: "" }
+    // The Night routine was changed in Settings.
+    Function("nightChanged") { NightRoutine.soon(context) }
     // How tall the status bar is, in dp. Pages keep this much room when the launcher draws it and Android's is away.
     Function("statusBarHeight") { StatusStrip.heightOf(context) / context.resources.displayMetrics.density.toDouble() }
     Function("isLockServiceOn") { LockScreenService.isOn(context) }

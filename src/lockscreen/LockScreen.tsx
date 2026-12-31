@@ -4,7 +4,7 @@ import { Arrival, Arrives } from '../controlcenter/Arrives';
 import { useLeftovers } from '../controlcenter/leftovers';
 import type { PhoneState } from '../controlcenter/native';
 import { gigabytes } from '../controlcenter/logic';
-import { daysLeftInYear, SOUND, weekNumber } from './widgetValues';
+import { daysLeftInYear, SOUND, SOUND_SIGN, weekNumber } from './widgetValues';
 import { CRYSTAL } from '../design/crystal';
 import { SOFT_SCROLL } from '../design/softScroll';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
@@ -360,7 +360,7 @@ function rowFor(id: LockWidget, ctx: WidgetCtx): SummaryRow {
         detail: ctx.steps == null ? 'Not counted yet' : 'Today',
       };
     case 'sound':
-      return { icon: 'volume-high-outline', title: (ctx.phone && SOUND[ctx.phone.ringer]) || 'Sound', detail: 'Sound mode' };
+      return { icon: SOUND_SIGN[ctx.phone?.ringer ?? 0] ?? SOUND_SIGN[0], title: (ctx.phone && SOUND[ctx.phone.ringer]) || 'Sound', detail: 'Sound mode' };
     case 'network':
       return {
         icon: 'cellular-outline',
