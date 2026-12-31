@@ -20,6 +20,7 @@ import {
   StyleSheet,
   View,
   useWindowDimensions,
+  type GestureResponderEvent,
   type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
@@ -71,6 +72,7 @@ import {
 } from './config';
 import { tellLockPicture } from '../wallpaper/phone';
 import { countUnlock, useUnlocks } from '../wallpaper/turns';
+import { WallpaperInk } from './ink';
 import { LockBackdrop, LockFront, useHang, wallpaperOf } from './LockWallpaper';
 import { clockSizeWith, clockWidthWith, LockClock, LockDate, Together, type ClockLook } from './LockClock';
 import { front } from '../dialer/native';
@@ -607,22 +609,58 @@ function SwipeAway({ children, onClear, enabled }: { children: ReactNode; onClea
   );
 }
 
+/** The foot of the screen that Android looks after, and how far a finger goes there before Android takes it, in dp. */
+const FOOT = 56;
+const BEGUN = 4;
+
 /**
- * Whether a finger is on a card list that has more than fits: a swipe up there moves the list, and must not unlock.
- * And the way to its next cards, for the "2 more" at the foot of the screen.
+ * A swipe up that begins at the very foot of the screen. Android takes such a finger away for its own way home, sometimes
+ * before the page's own swipe has begun (the owner, 31 Dec: "Some times I am unable to swipe up"): it is meant for this page
+ * all the same. Not one of two fingers.
+ */
+export class FootSwipe {
+  private from: { x: number; y: number } | null = null;
+  private last = { x: 0, y: 0 };
+  begin(x: number, y: number, height: number, fingers = 1) {
+    this.from = y > height - FOOT && fingers < 2 ? { x, y } : null;
+    this.last = { x, y };
+  }
+  move(x: number, y: number) {
+    this.last = { x, y };
+  }
+  end() {
+    this.from = null;
+  }
+  /** The finger was taken away: whether it was on its way up. */
+  taken(): boolean {
+    const { from, last } = this;
+    this.from = null;
+    return !!from && from.y - last.y > BEGUN && from.y - last.y > Math.abs(last.x - from.x);
+  }
+}
+
+/**
+ * Whether a finger is on a card list that has more to show: a swipe up there moves the list, and must not unlock. At its end
+ * it does. And the way to its next cards, for the "2 more" at the foot of the screen.
  */
 export class ListTouch {
   private scrolls = false;
+  private atEnd = false;
   private inside = false;
   private forward: (() => void) | null = null;
-  setScrolls(value: boolean) {
+  setScrolls(value: boolean, atEnd = false) {
     this.scrolls = value;
+    this.atEnd = value && atEnd;
   }
   setInside(value: boolean) {
     this.inside = value;
   }
   holds() {
-    return this.inside && this.scrolls;
+    return this.inside && this.scrolls && !this.atEnd;
+  }
+  /** It lies at its end, where it takes no finger by itself. */
+  ended() {
+    return this.atEnd;
   }
   setForward(value: (() => void) | null) {
     this.forward = value;
@@ -643,9 +681,38 @@ function CardList({ cards, finger, onMore }: { cards: ListCard[]; finger: ListTo
   const [view, setView] = useState(0);
   const [content, setContent] = useState(0);
   const scrolls = view > 0 && content > view + 1;
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   // Where each card is, so that one the edge would cut in half is left out until it is scrolled to.
   const [boxes, setBoxes] = useState<Record<string, { y: number; height: number }>>({});
   const [offset, setOffset] = useState(0);
+  // At rest at its end the next swipe up is no longer the list's: it unlocks. One down brings the cards before back.
+  const atEnd = scrolls && offset >= content - view - 2;
+  const [held, setHeld] = useState(false);
+  const [ends, setEnds] = useState(false);
+  useEffect(() => {
+    if (held) return;
+    const rested = setTimeout(() => setEnds(atEnd), atEnd ? 150 : 0);
+    return () => clearTimeout(rested);
+  }, [atEnd, held]);
+  const follow = useLatest((down: number) => scroller.current?.scrollTo({ y: Math.min(content - view, Math.max(0, content - view - down)), animated: false }));
+  const rest = useLatest((down: number, fast: number) => {
+    // It comes to rest with a card at the top, further back the quicker the finger was.
+    const at = content - view - down - Math.max(0, fast) * 260;
+    const top = cards.reduce((best, { key }) => (boxes[key] && Math.abs(boxes[key].y - at) < Math.abs(best - at) ? boxes[key].y : best), 0);
+    scroller.current?.scrollTo({ y: Math.min(content - view, top), animated: true });
+    setHeld(false);
+  });
+  const back = useMemo(
+    () =>
+      dragging({
+        onMoveShouldSetPanResponder: (_e, g) => finger.ended() && g.dy > 8 && g.dy > Math.abs(g.dx),
+        onPanResponderGrant: () => setHeld(true),
+        onPanResponderMove: (_e, g) => follow(g.dy),
+        onPanResponderRelease: (_e, g) => rest(g.dy, g.vy),
+        onPanResponderTerminate: (_e, g) => rest(g.dy, 0),
+      }),
+    [finger, follow, rest],
+  );
   const whole = (box?: { y: number; height: number }) =>
     !scrolls || !box || box.height > view || (box.y >= offset - 2 && box.y + box.height <= offset + view + 2);
   const below = cards.filter(({ key }) => boxes[key] && !whole(boxes[key]) && boxes[key].y >= offset - 2);
@@ -654,11 +721,10 @@ function CardList({ cards, finger, onMore }: { cards: ListCard[]; finger: ListTo
   // Only a card taller than all the room there is has to end with the list.
   const cut = scrolls && cards.some(({ key }) => boxes[key]?.height > view);
   const next = below.length ? boxes[below[0].key].y : 0;
-  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
-    finger.setScrolls(scrolls);
+    finger.setScrolls(scrolls, ends);
     return () => finger.setScrolls(false);
-  }, [finger, scrolls]);
+  }, [finger, scrolls, ends]);
   useEffect(() => {
     finger.setForward(() => scroller.current?.scrollTo({ y: next, animated: true }));
     return () => finger.setForward(null);
@@ -674,9 +740,10 @@ function CardList({ cards, finger, onMore }: { cards: ListCard[]; finger: ListTo
     <ScrollView {...SOFT_SCROLL}
       ref={scroller}
       style={[styles.cardScroll, !cut && styles.uncut]}
-      contentContainerStyle={styles.cards}
-      // A list that all fits lets the swipe up through, to unlock as before.
-      scrollEnabled={scrolls}
+      // A list that all fits, or has come to its end, lets the swipe up through, to unlock.
+      scrollEnabled={scrolls && !ends}
+      onScrollBeginDrag={() => setHeld(true)}
+      onScrollEndDrag={() => setHeld(false)}
       // "2 more" at the foot says there is more; a grey bar down the screen's edge is no part of a lock screen.
       showsVerticalScrollIndicator={false}
       // A scroll comes to rest with a card at the top.
@@ -689,6 +756,7 @@ function CardList({ cards, finger, onMore }: { cards: ListCard[]; finger: ListTo
       onTouchEnd={() => finger.setInside(false)}
       onTouchCancel={() => finger.setInside(false)}
     >
+      <View {...back.panHandlers} style={styles.cards}>
       {cards.map(({ key, card }, i) => (
         <View
           key={key}
@@ -705,6 +773,7 @@ function CardList({ cards, finger, onMore }: { cards: ListCard[]; finger: ListTo
           </Arrives>
         </View>
       ))}
+      </View>
     </ScrollView>
   );
 }
@@ -1054,6 +1123,7 @@ function LockPage({
   const [lift] = useState(() => new Animated.Value(0));
   const [gesture] = useState(() => new Crossing());
   const [finger] = useState(() => new ListTouch());
+  const [atFoot] = useState(() => new FootSwipe());
   const arrival = useArrival(!preview);
   // Notifications below the last card in sight.
   const [more, setMore] = useState(0);
@@ -1061,10 +1131,16 @@ function LockPage({
     gesture.reset();
     Animated.spring(lift, { ...soft(11), ...RESTS, toValue: 0 }).start();
   }, [lift, gesture]);
-  const threshold = height * 0.18;
+  // As in LockSwipe.kt, which hears of the swipes that do not get here.
+  const threshold = height * 0.12;
   const pan = useMemo(
     () =>
       dragging({
+        // A new finger: whether it is on the list, the list says next. Its last "gone" may never have come.
+        onStartShouldSetPanResponderCapture: () => {
+          finger.setInside(false);
+          return false;
+        },
         onMoveShouldSetPanResponder: (_e, g) =>
           !preview && ((g.dy < -8 && Math.abs(g.dy) > Math.abs(g.dx) && !finger.holds()) || (g.dx < -14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5)),
         onPanResponderMove: (_e, g) => {
@@ -1079,7 +1155,7 @@ function LockPage({
             camera();
             return;
           }
-          if (g.dy < -threshold || g.vy < -0.6) {
+          if (g.dy < -threshold || (g.vy < -0.4 && g.dy < -36)) {
             Animated.spring(lift, { ...soft(14), ...RESTS, toValue: -height * 0.35, velocity: Math.min(0, g.vy) * 1000, overshootClamping: true }).start();
             unlock();
             // Back down if the fingerprint, face or PIN prompt was cancelled (the page stays then).
@@ -1096,6 +1172,15 @@ function LockPage({
     const sub = AppState.addEventListener('change', (s) => s === 'active' && lift.setValue(0));
     return () => sub.remove();
   }, [lift]);
+
+  const footTouches = {
+    onTouchStart: ({ nativeEvent: e }: GestureResponderEvent) => atFoot.begin(e.pageX, e.pageY, height, e.touches.length),
+    onTouchMove: ({ nativeEvent: e }: GestureResponderEvent) => atFoot.move(e.pageX, e.pageY),
+    onTouchEnd: () => atFoot.end(),
+    onTouchCancel: () => {
+      if (atFoot.taken()) unlock();
+    },
+  };
 
   const fade = lift.interpolate({ inputRange: [-height * 0.35, 0], outputRange: [0, 1], extrapolate: 'clamp' });
   const along = (atRest: number, gone: number) => lift.interpolate({ inputRange: [-height * 0.35, 0], outputRange: [reduce ? atRest : gone, atRest], extrapolate: 'clamp' });
@@ -1303,7 +1388,8 @@ function LockPage({
 
   return (
     <Arrival value={preview ? null : arrival}>
-    <View style={StyleSheet.absoluteFill} {...(preview ? {} : pan.panHandlers)}>
+    <WallpaperInk {...background} reads={config.color === 'wallpaper'}>
+    <View style={StyleSheet.absoluteFill} {...(preview ? {} : pan.panHandlers)} {...(preview ? {} : footTouches)}>
       <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: zoom }] }]}>
         <LockBackdrop {...background} hang={hang} soft={!preview} />
       </Animated.View>
@@ -1435,6 +1521,7 @@ function LockPage({
       {!preview && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.dark, { opacity: shade }]} />}
       {!preview && <EmergencyCard top={insets.top + 2} onDialPad={unlock} />}
     </View>
+    </WallpaperInk>
     </Arrival>
   );
 }

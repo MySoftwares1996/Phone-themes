@@ -274,6 +274,13 @@ test('lock screen: every app gets a card, and a long list scrolls without unlock
   expect(slots().map((n) => n.props.pointerEvents)).toEqual(['auto', 'auto', 'auto', 'none', 'none', 'none']);
   await act(async () => list().props.onScroll({ nativeEvent: { contentOffset: { y: 88 } } }));
   expect(slots().map((n) => n.props.style.opacity)).toEqual([0, 1, 1, 1, 0, 0]);
+  // At rest at its end it lets the swipe up through too; a card is brought back by a swipe down.
+  await act(async () => list().props.onScroll({ nativeEvent: { contentOffset: { y: 200 } } }));
+  await act(async () => new Promise((r) => setTimeout(r, 200)));
+  expect(list().props.scrollEnabled).toBe(false);
+  await act(async () => list().props.onScroll({ nativeEvent: { contentOffset: { y: 88 } } }));
+  await act(async () => new Promise((r) => setTimeout(r, 10)));
+  expect(list().props.scrollEnabled).toBe(true);
 
   const finger = new ListTouch();
   finger.setInside(true);

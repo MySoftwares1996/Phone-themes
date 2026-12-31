@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import { Animated, StyleSheet, View, type ViewStyle } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 
 import { feel } from '../design/feel';
 import { lasting, reduceMotion } from '../design/motionPrefs';
@@ -80,6 +81,44 @@ export function ClearButton({ kind, count, look, onClear }: { kind: ClearStyle; 
   );
 }
 
+const RING = 24;
+const LINE = 2.5;
+const ROUND = Math.PI * (RING - LINE);
+
+/** In the place of the clear button for a few seconds: brings all of them back. The ring runs empty with the time that is left. */
+export function UndoButton({ ms, narrow, onUndo }: { ms: number; narrow?: boolean; onUndo: () => void }) {
+  const all = Math.round(ms / 1000);
+  const [left, setLeft] = useState(all);
+  useEffect(() => {
+    const timer = setInterval(() => setLeft((was) => Math.max(1, was - 1)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <Soft
+      accessibilityRole="button"
+      accessibilityLabel="Undo, bring the notifications back"
+      hitSlop={8}
+      onPress={() => {
+        feel('tap');
+        onUndo();
+      }}
+      style={[styles.pill, narrow && styles.narrow, styles.white]}
+    >
+      <View style={styles.ring}>
+        <Svg width={RING} height={RING} style={StyleSheet.absoluteFill}>
+          <Circle cx={RING / 2} cy={RING / 2} r={(RING - LINE) / 2} stroke="rgba(10,132,255,0.22)" strokeWidth={LINE} fill="none" />
+          <Circle
+            cx={RING / 2} cy={RING / 2} r={(RING - LINE) / 2} stroke="#0A84FF" strokeWidth={LINE} strokeLinecap="round" fill="none"
+            strokeDasharray={[(ROUND * left) / all, ROUND]} transform={`rotate(-90 ${RING / 2} ${RING / 2})`}
+          />
+        </Svg>
+        <Text style={styles.left}>{left}</Text>
+      </View>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.undo, styles.gives]}>Undo</Text>
+    </Soft>
+  );
+}
+
 const styles = StyleSheet.create({
   round: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   over: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
@@ -87,6 +126,10 @@ const styles = StyleSheet.create({
   narrow: { paddingHorizontal: 10 },
   word: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
   gives: { flexShrink: 1 },
+  white: { backgroundColor: 'rgba(255,255,255,0.92)' },
+  ring: { width: RING, height: RING, alignItems: 'center', justifyContent: 'center' },
+  left: { color: '#1B1A20', fontSize: 12, lineHeight: 16, fontWeight: '700' },
+  undo: { color: '#1B1A20', fontSize: 15, fontWeight: '700' },
   badge: { minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.9)' },
   number: { color: '#1B1A20', fontSize: 13, fontWeight: '700' },
 });

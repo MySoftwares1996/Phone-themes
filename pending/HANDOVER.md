@@ -14,7 +14,7 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
   - **Paused since 31 Dec, about 10 am: "Present pause the testing until I told. Start testing."** No virtual phone until the owner says so. The same message asks for all pending features, "with Air and apk build as well".
   - In the app since then (first section of `pending/README.md`): notifications, clocks, the Clear button in the bottom row, internet speed on the battery side, auto brightness.
   - The Control Center's page signs at the top, with swipes: the owner's yes on 31 Dec ("Add Control Center buttons, and preview all five ideas"), in the code, sent by air to the APK of 31 Dec.
-  - Waits for the owner's yes: five ideas (`preview/five-ideas/README.md`).
+  - The five ideas (`preview/five-ideas/README.md`) have the owner's yes. By air: Copy code, Undo, the clock's colour. Need an APK, and the owner is asked first: Extra dim, low battery in the pill, the sturdier swipe up.
   - Of the copies: `t_copy.py` failed on the slow virtual phone (front card, back to the copy, closing it); not known whether by slowness. Repeat it first.
 - **Newest APK** (31 Dec, about 10:45 am; "Implement all pending new features as of now with Air and apk build as well"): run 52905612218 (`82d950a`), artifact 18305517440, fingerprint `16c580474f218ede5677679a8c356ae34c715d4e`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52905612218/artifacts/18305517440 . Computer checks only. New in it: the first section of `pending/README.md`. The Control Center's signs at the top came after it, by air (`e9bfcd9`).

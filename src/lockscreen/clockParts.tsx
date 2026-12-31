@@ -7,6 +7,7 @@ import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { SOFT_SCROLL } from '../design/softScroll';
 import { Text } from '../design/systemFont';
 import { COLORS, DATES, FINISHES, FONTS, STYLES, THICKNESS, WEIGHTS, type LockConfig } from './config';
+import { useInk } from './ink';
 import { LockClock, LockDate, type ClockLook } from './LockClock';
 
 /** What a clock can be changed by: for the lock screen's editor and the Notification Center's own clock. Drawn on dark. */
@@ -163,12 +164,13 @@ const DateSample = memo(function DateSample({ look: { font, color }, place }: { 
 });
 
 export function Swatches({ lock, set }: Setting) {
+  const tones = useInk('wallpaper');
   return (
     <Strip>
       {COLORS.map((c) => (
         <Pick key={c.id} name={c.label} on={lock.color === c.id} onPress={() => set({ color: c.id })} round={26}>
           <View style={styles.swatch}>
-            {c.colors.map((col, i) => (
+            {(c.id === 'wallpaper' ? tones : c.colors).map((col, i) => (
               <View key={i} style={{ flex: 1, backgroundColor: col }} />
             ))}
           </View>

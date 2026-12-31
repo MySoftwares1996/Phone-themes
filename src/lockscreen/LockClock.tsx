@@ -3,8 +3,9 @@ import { StyleSheet, View } from 'react-native';
 
 import { CRYSTAL } from '../design/crystal';
 import { Text } from '../design/systemFont';
-import { COLORS, WEIGHTS, type ClockColor, type ClockFinish, type ClockFont, type ClockStyle, type ClockWeight, type DatePlace } from './config';
+import { WEIGHTS, type ClockColor, type ClockFinish, type ClockFont, type ClockStyle, type ClockWeight, type DatePlace } from './config';
 import { Face, outline } from './Face';
+import { useInk } from './ink';
 
 export type ClockLook = {
   style: ClockStyle;
@@ -18,7 +19,6 @@ export type ClockLook = {
 
 /** So far narrow figures are drawn out to the height asked for: more, and their thin strokes look torn. */
 const DRAWN_OUT = 2.4;
-const colorsOf = (color: ClockColor) => COLORS.find((c) => c.id === color)?.colors ?? ['#FFFFFF'];
 const heavy = (weight: ClockWeight) => Math.max(0, WEIGHTS.indexOf(weight)) / (WEIGHTS.length - 1);
 
 /** The time in the chosen face: large in one line, or hours over minutes. */
@@ -32,7 +32,8 @@ export function LockClock({ now, format, look, maxWidth, maxHeight = 340 }: {
   maxHeight?: number;
 }) {
   const text = format(now);
-  const drawn = { face: look.font, weight: heavy(look.weight), colors: colorsOf(look.color), clarity: look.clarity, most: DRAWN_OUT };
+  const colors = useInk(look.color);
+  const drawn = { face: look.font, weight: heavy(look.weight), colors, clarity: look.clarity, most: DRAWN_OUT };
   const height = Math.min(maxHeight, look.size);
   // As small as a word, glass or an outline cannot be read.
   const finish = look.style === 'small' && look.finish !== 'neon' && look.finish !== 'duo' ? 'solid' : look.finish;
@@ -77,7 +78,7 @@ const shortDate = (now: Date) => say(now, { weekday: 'short', day: 'numeric', mo
 /** The date's own part of the look; where it stands beside the clock is `Together`'s. `extra`: the weather or what is next. */
 export function LockDate({ now, look, place, extra, maxWidth }: { now: Date; look: Pick<ClockLook, 'font' | 'color' | 'size'>; place: DatePlace; extra: string; maxWidth: number }) {
   const { font } = look;
-  const colors = colorsOf(look.color);
+  const colors = useInk(look.color);
   if (place === 'day') return <Word font={font} text={say(now, { weekday: 'long' })} height={dayHeight(look.size)} maxWidth={maxWidth} colors={colors} />;
   if (place === 'leaf') {
     return (

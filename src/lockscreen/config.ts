@@ -8,7 +8,7 @@ import { readChoice } from '../wallpaper/wallpapers';
 
 /** Whose figures and letters, for the clock and the date (`Face.tsx`). */
 export type ClockFont = 'classic' | 'soft' | 'tall' | 'wide' | 'serif' | 'slab' | 'stencil' | 'bubble' | 'deco' | 'lines' | 'tube' | 'dots' | 'swing' | 'brush' | 'hindi' | 'telugu';
-export type ClockColor = 'white' | 'peach' | 'sky' | 'mint' | 'rose' | 'gold' | 'lilac' | 'sunset' | 'rainbow';
+export type ClockColor = 'wallpaper' | 'white' | 'peach' | 'sky' | 'mint' | 'rose' | 'gold' | 'lilac' | 'sunset' | 'rainbow';
 export type InfoLine = 'weather' | 'event' | 'date';
 export type LockWidget = 'weather' | 'battery' | 'buds' | 'event' | 'world' | 'unread' | 'date' | 'note' | 'highlow' | 'week' | 'year' | 'storage' | 'sound' | 'network' | 'steps';
 export type LockButton = 'torch' | 'camera' | 'timer' | 'calculator' | 'lens' | 'recorder' | 'none';
@@ -275,8 +275,9 @@ export const FONTS: { id: ClockFont; label: string }[] = [
 export const THICKNESS: ReadonlySet<ClockFont> = new Set(['classic', 'soft', 'tall', 'wide', 'serif', 'stencil', 'hindi', 'telugu']);
 const FONT_IDS = FONTS.map((f) => f.id);
 
-/** A plain colour, or (sunset, rainbow) top-to-bottom colours. */
+/** A plain colour, or (sunset, rainbow) top-to-bottom colours. The wallpaper's own is found by `useInk`. */
 export const COLORS: { id: ClockColor; label: string; colors: string[] }[] = [
+  { id: 'wallpaper', label: 'Wallpaper', colors: ['#FFFFFF'] },
   { id: 'white', label: 'White', colors: ['#FFFFFF'] },
   { id: 'peach', label: 'Peach', colors: ['#FFD9A8'] },
   { id: 'sky', label: 'Sky', colors: ['#9CC9FF'] },

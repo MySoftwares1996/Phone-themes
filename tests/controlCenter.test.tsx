@@ -945,7 +945,13 @@ test('at the foot: torch, Do not disturb, the button that clears all, camera; it
   };
   expect(row()).toEqual(['Torch', 'Do not disturb', 'Clear all', 'Camera']);
   await press('Clear all');
+  // Out of sight at once, and off the phone when Undo has had its time.
+  await settle(1500);
+  expect(row()).toEqual(['Torch', 'Do not disturb', 'Camera']);
+  expect([shows('Undo'), shows('two'), gone]).toEqual([true, false, []]);
+  await settle(3500);
   expect(gone).toEqual(['one', 'two']);
+  expect(shows('Undo')).toBe(false);
   await act(async () => r!.update(<Now items={[n('call', false)]} onOpened={() => {}} />));
   expect(row()).toEqual(['Torch', 'Do not disturb', 'Camera']);
 });
@@ -1071,10 +1077,61 @@ test('clear all removes what it can and snoozes what Android keeps', async () =>
     r = create(<Now items={[n('running', false), n('plain', true)]} onOpened={() => {}} />);
   });
   await press('Clear all');
+  await settle(5000);
   expect(gone).toEqual(['plain']);
   expect(mockCalls).toContainEqual(['snooze', 'running', 1440]);
-  // Still listed until the phone says it has gone.
-  expect(shows('running title')).toBe(true);
+  // The phone did not let go of it: it is listed again.
+  await settle(2500);
+  expect([shows('running title'), shows('plain title')]).toEqual([true, false]);
+});
+
+test('Undo brings all of them back; one that said something new meanwhile stays; a page that goes clears at once', async () => {
+  const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
+  const gone: string[] = [];
+  kit.dismissNotification = (k: string) => gone.push(k);
+  const n = (key: string, postTime = 1) => ({ key, packageName: key, appName: key, title: `${key} title`, text: '', postTime, secret: false, clearable: true });
+  await act(async () => {
+    r = create(<Now items={[n('one'), n('two')]} onOpened={() => {}} />);
+  });
+  await press('Clear all');
+  await settle(1500);
+  expect([shows('one title'), shows('two title')]).toEqual([false, false]);
+  await press('Undo, bring the notifications back');
+  expect([shows('one title'), shows('two title')]).toEqual([true, true]);
+  await settle(6000);
+  expect(gone).toEqual([]);
+
+  await press('Clear all');
+  await act(async () => r!.update(<Now items={[n('one', 2), n('two')]} onOpened={() => {}} />));
+  await settle(1500);
+  expect([shows('one title'), shows('two title')]).toEqual([true, false]);
+  await settle(3500);
+  expect(gone).toEqual(['two']);
+
+  await press('Clear all');
+  act(() => r!.unmount());
+  r = undefined;
+  expect(gone).toEqual(['two', 'one']);
+});
+
+test('a code that has just come opens by itself, also out of a stack, and one tap copies it', async () => {
+  const cc = jest.requireMock('../src/controlcenter/native').controlCenter;
+  const copied: string[] = [];
+  cc.copyText = (text: string) => copied.push(text);
+  const n = (key: string, text: string, postTime: number) => ({ key, packageName: 'com.google.android.apps.messaging', appName: 'Messages', title: key, text, postTime, secret: false, clearable: true });
+  const now = Date.now();
+  await act(async () => {
+    r = create(<Now items={[n('BANK', '482 913 is your OTP for Rs 1500.', now), n('Amma', 'Call me', now - 1000), n('OLD', 'OTP 7788', now - 3_600_000)]} onOpened={() => {}} />);
+  });
+  await press('Copy 482913');
+  expect(copied).toEqual(['482913']);
+  expect(shows('✓ Copied')).toBe(true);
+  // The old one is no news any more: it waits in the stack.
+  expect(shows('Copy 7788')).toBe(false);
+  await press('Hide details of BANK');
+  await settle(1200);
+  expect(shows('Copy 482913')).toBe(false);
+  delete cc.copyText;
 });
 
 test('clear all leaves a call and the music that is playing', async () => {
@@ -1112,6 +1169,7 @@ test('an alarm is never put away for a day: a swipe stops it with its own button
   expect(shows('Stop')).toBe(true);
   expect(shows('Dismiss')).toBe(false);
   await press('Clear all');
+  await settle(5000);
   expect(mockCalls).toEqual([['snooze', 'service', 1440]]);
   const swipe = (title: string) => {
     const card = r!.root.findAll((x) => x.props.accessibilityActions?.[0]?.name === 'clear' && JSON.stringify(x.props.children ?? '', (k, v) => (k === '_owner' ? undefined : v)).includes(title))[0];
@@ -1255,7 +1313,8 @@ test('something that runs on, with no button of its own, has no arrow: a tap ope
   expect(left).toHaveBeenCalled();
   await act(async () => card().onLongPress());
   expect(shows('Snooze 1 hour')).toBe(false);
-  await press('Clear');
+  // The held one's own "Clear", not the button that clears all.
+  await act(async () => r!.root.findAll((n) => n.props?.title === 'Clear')[0].props.onPress());
   expect(mockCalls).toContainEqual(['snooze', 'k', 1440]);
   kit.openNotification = was;
 });

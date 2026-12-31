@@ -14,6 +14,8 @@ import { noted } from '../support/errorLog';
 import { tap } from './clockParts';
 import { loadLock, loadScreens, saveLock, saveScreens, type LockConfig, type WidgetPlace } from './config';
 import { EditorPanel, type Part } from './EditorSheets';
+import { WallpaperInk } from './ink';
+import { wallpaperOf } from './LockWallpaper';
 import { LockScreen, type LockEdit } from './LockScreen';
 
 type Picture = { lock: LockConfig; scale: number };
@@ -182,7 +184,11 @@ export function LockEditor({ from = null, find, onClose }: { from?: Small | null
             </View>
           </Animated.View>
         )}
-        {open && <EditorPanel key={open.part} {...open} lock={lock} set={set} reread={reread} onClose={() => setOpen(null)} />}
+        {open && (
+          <WallpaperInk {...wallpaperOf(lock)} reads>
+            <EditorPanel key={open.part} {...open} lock={lock} set={set} reread={reread} onClose={() => setOpen(null)} />
+          </WallpaperInk>
+        )}
         <ChoiceSheet />
       </Animated.View>
     </Modal>

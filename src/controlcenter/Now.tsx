@@ -3,6 +3,7 @@ import { themed } from '../pixel/md';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, AppState, Pressable as Plain, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { feel } from '../design/feel';
 import { Fading, Rising } from '../design/Fading';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { LauncherKit, type AppNotification } from '../../modules/launcher-kit';
@@ -10,6 +11,7 @@ import { Card } from '../components/help/ui';
 import { Text, TextInput } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { useGive } from '../design/useGive';
+import { useLatest } from '../hooks/useLatest';
 import { AppBadge } from './AppBadge';
 import { Arrives } from './Arrives';
 import { CallCard } from './CallCard';
@@ -22,7 +24,8 @@ import { HoldPopup, PopupLabel, PopupLink } from './HoldPopup';
 import { useLeftovers } from './leftovers';
 import { ago } from './logic';
 import { muteApp, unmuteApp, useMutedApps } from './muted';
-import { ClearButton } from './ClearButton';
+import { ClearButton, UndoButton } from './ClearButton';
+import { codeOf, isFresh } from './code';
 import { controlCenter, readSaved } from './native';
 import { Button, local } from './parts';
 import { endRinging, mayRing, ringsFirst } from './ringing';
@@ -44,15 +47,18 @@ export function byApp(items: AppNotification[]): AppNotification[][] {
 }
 
 const ownOf = (n: AppNotification) => (controlCenter?.notificationAction ? (n.actions ?? []) : []);
+const codeIn = (n: AppNotification) => (controlCenter?.copyText ? codeOf(n) : null);
 const waits = (n: AppNotification) => n.clearable && mayWait(n) && !!controlCenter?.snoozeNotification;
 /** Whether there is a button for it. Without one it has no arrow: a tap opens it, a swipe clears it. */
-const hasButtons = (n: AppNotification) => ownOf(n).length > 0 || waits(n);
+const hasButtons = (n: AppNotification) => ownOf(n).length > 0 || waits(n) || !!codeIn(n);
 
-/** The sending app's own buttons, an answer typed here where it allows one, and snooze for an app one comes back to. */
+/** A one-time code to copy, the sending app's own buttons, an answer typed here where it allows one, and snooze for an app one comes back to. */
 export function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed: () => void }) {
   const [replying, setReplying] = useState<number | null>(null);
   const [text, setText] = useState('');
   const [result, setResult] = useState('');
+  const [copied, setCopied] = useState(false);
+  const code = codeIn(n);
   const cc = controlCenter;
   const press = (index: number, reply: string) => {
     const done = !!cc?.notificationAction?.(n.key, index, reply);
@@ -62,7 +68,7 @@ export function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed: () =>
       setText('');
     }
   };
-  // The app's first button is the one most often wanted: it is filled in.
+  // The code, or the app's first button, is what is most often wanted: it is filled in.
   const chip = (key: string | number, title: string, onPress: () => void, main = false) => (
     <Pressable key={key} accessibilityRole="button" hitSlop={6} onPress={onPress} style={[styles.action, main && styles.main]}>
       <Text numberOfLines={1} style={[styles.actionText, main && styles.mainText]}>{title}</Text>
@@ -71,7 +77,13 @@ export function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed: () =>
   return (
     <>
       <View style={local.actions}>
-        {ownOf(n).map((a, i) => chip(a.index, a.title, () => (a.reply ? setReplying(a.index) : press(a.index, '')), i === 0))}
+        {!!code &&
+          chip('code', copied ? '✓ Copied' : `Copy ${code}`, () => {
+            cc!.copyText(code);
+            feel('past');
+            setCopied(true);
+          }, true)}
+        {ownOf(n).map((a, i) => chip(a.index, a.title, () => (a.reply ? setReplying(a.index) : press(a.index, '')), i === 0 && !code))}
         {waits(n) && chip('snooze', 'Snooze 1 hour', () => cc!.snoozeNotification(n.key, 60) && onSnoozed())}
       </View>
       {replying !== null && (
@@ -103,6 +115,9 @@ export function takeOff(those: AppNotification[]): AppNotification[] {
   }
   return those.filter((n) => n.clearable);
 }
+
+/** So long "Clear all" can be taken back. */
+export const UNDO_MS = 5000;
 
 /** What belongs to an app's stack, by name: the edges under it, and the line above it once it is open. */
 const edgeOf = (app: string) => `edges of ${app}`;
@@ -138,9 +153,9 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
   const [now, setNow] = useState(() => Date.now());
   // Crystal glass, as see-through as the strength chosen in Control Center.
   const [pane] = useState(() => crystal(readGlass(readSaved('glass'))));
-  // The app whose stack is open with the place the page was scrolled to before, and the notifications opened by their arrow.
+  // The app whose stack is open with the place the page was scrolled to before, and the notifications opened or closed by their arrow.
   const [expanded, setExpanded] = useState<{ app: string; from: number } | null>(null);
-  const [detailed, setDetailed] = useState<string[]>([]);
+  const [detailed, setDetailed] = useState<Readonly<Record<string, boolean>>>({});
   // Cleared here: gone at once, without waiting for the phone to say so. And in which way the last ones went.
   const [cleared, setCleared] = useState<string[]>([]);
   const [ways, setWays] = useState<ReadonlyMap<string, Going>>(NO_WAYS);
@@ -165,13 +180,51 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
   // The notification being held, with those its card stands for, or 'blocked' for the list of blocked apps.
   const [held, setHeld] = useState<{ n: AppNotification; list: AppNotification[] } | 'blocked' | null>(null);
   const gone = (those: AppNotification[]) => setCleared((before) => [...before, ...those.map(id)]);
-  const clear = (those: AppNotification[], way: Going = 'swept') => {
+  const goes = (those: AppNotification[], way: Going) => {
     // What belongs to an app's stack goes with the last of it.
     const whole = byApp(shown).filter((group) => group.every((n) => those.includes(n))).map(([n]) => n.packageName);
     setWays(new Map([...those.map((n) => n.key), ...(way === 'swept' ? whole.flatMap((app) => [edgeOf(app), headOf(app)]) : [])].map((key) => [key, way])));
+  };
+  const clear = (those: AppNotification[], way: Going = 'swept') => {
+    goes(those, way);
     const removable = takeOff(those);
     swept(removable);
     gone(removable);
+  };
+
+  // All of them cleared with the button: out of sight at once, but off the phone only when Undo has had its time, or the page
+  // goes. Until then they are kept here.
+  const [undoes, setUndoes] = useState<AppNotification[] | null>(null);
+  const finish = useLatest(() => {
+    if (!undoes) return;
+    setUndoes(null);
+    // One that said something new meanwhile is on show again, and stays.
+    const still = undoes.filter((n) => items.some((now) => id(now) === id(n)));
+    swept(takeOff(still));
+    // What the phone does not let go of comes back into sight.
+    const others = still.filter((n) => !n.clearable).map(id);
+    if (others.length) setTimeout(() => setCleared((before) => before.filter((was) => !others.includes(was))), 2000);
+  });
+  useEffect(() => {
+    if (!undoes) return;
+    const timer = setTimeout(finish, UNDO_MS);
+    const away = AppState.addEventListener('change', (s) => s !== 'active' && finish());
+    return () => {
+      clearTimeout(timer);
+      away.remove();
+    };
+  }, [undoes, finish]);
+  useEffect(() => finish, [finish]);
+  const clearAll = () => {
+    goes(clearable, 'swept');
+    gone(clearable);
+    setUndoes(clearable);
+  };
+  const undo = () => {
+    const back = undoes?.map(id) ?? [];
+    setWays(NO_WAYS);
+    setUndoes(null);
+    setCleared((before) => before.filter((was) => !back.includes(was)));
   };
 
   // An opened stack has the page to itself, as on an iPhone; Back shuts it, and the page is where it was.
@@ -196,8 +249,8 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
     <View style={styles.bar}>
       <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.heading}>Notification Center</Text>
       {nc.clear !== 'foot' && (
-        <Fading shown={access && clearable.length > 0}>
-          <ClearButton kind={nc.clear} count={clearable.length} look={pane} onClear={() => clear(clearable)} />
+        <Fading shown={access && (clearable.length > 0 || !!undoes)}>
+          {undoes ? <UndoButton ms={UNDO_MS} onUndo={undo} /> : <ClearButton kind={nc.clear} count={clearable.length} look={pane} onClear={clearAll} />}
         </Fading>
       )}
     </View>
@@ -218,6 +271,9 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
     </View>
   );
 
+  /** Has to be found at once: a card of its own, not the lid of a stack, with its buttons in sight. */
+  const stands = (n: AppNotification) => !!n.rings || (!nc.hidden.includes(n.packageName) && isFresh(n, now) && !!codeIn(n));
+
   /** One notification inside a card. `behind` is the rest of a closed stack: it is opened, not the message. */
   const entry = (n: AppNotification, behind: AppNotification[] = [], press?: Gives) => {
     const name = n.appName ?? n.packageName;
@@ -225,11 +281,9 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
     // Words hidden for this app, until the notification is opened in the app itself.
     const hidden = nc.hidden.includes(n.packageName);
     const arrow = !stack && hasButtons(n);
-    // The arrow turns it over: an alarm that rings begins with its buttons in sight, everything else without.
-    const open = arrow && detailed.includes(n.key) !== !!n.rings;
-    const toggle = () => {
-      setDetailed(detailed.includes(n.key) ? detailed.filter((k) => k !== n.key) : [...detailed, n.key]);
-    };
+    // An alarm that rings and a code that has just come begin with their buttons in sight, everything else without.
+    const open = arrow && (detailed[n.key] ?? stands(n));
+    const toggle = () => setDetailed({ ...detailed, [n.key]: !open });
     return (
       <View>
         <View style={styles.row}>
@@ -291,8 +345,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
 
   /** One app's notifications: a single card, or a stack of them as on an iPhone. */
   const stacked = (group: AppNotification[]): SoftEntry[] => {
-    // What rings is a card of its own, not the lid of a stack.
-    if (group.length > 1 && group[0].rings) return [{ key: group[0].key, node: card(group[0]) }, ...stacked(group.slice(1))];
+    if (group.length > 1 && stands(group[0])) return [{ key: group[0].key, node: card(group[0]) }, ...stacked(group.slice(1))];
     const [top, ...rest] = group;
     const app = top.packageName;
     if (rest.length === 0) return [{ key: top.key, node: card(top) }];
@@ -424,7 +477,10 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
           <NcFoot
             look={pane}
             onOpened={onOpened}
-            clear={nc.clear === 'foot' && access && clearable.length > 0 && <ClearButton kind="foot" count={clearable.length} look={pane} onClear={() => clear(clearable)} />}
+            clear={
+              nc.clear === 'foot' && access &&
+              (undoes ? <UndoButton narrow ms={UNDO_MS} onUndo={undo} /> : clearable.length > 0 && <ClearButton kind="foot" count={clearable.length} look={pane} onClear={clearAll} />)
+            }
           />
         </Arrives>
       </Fading>

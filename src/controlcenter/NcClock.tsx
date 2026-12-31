@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { FinishPicks, FontPicks, GlassLine, Swatches, ThicknessLine } from '../lockscreen/clockParts';
 import { DEFAULT_LOCK, type LockConfig } from '../lockscreen/config';
+import { WallpaperInk } from '../lockscreen/ink';
 import { LockClock } from '../lockscreen/LockClock';
+import { wallpaperOf } from '../lockscreen/LockWallpaper';
 import { HoldPopup } from './HoldPopup';
 import { columnOf } from './lying';
 import type { NcFace } from './NcLook';
@@ -18,8 +20,11 @@ export function NcClock({ now, size, face, onChange }: { now: number; size: numb
     const { style, font, color, finish, clarity, weight } = { ...lock, ...patch };
     onChange({ style, font, color, finish, clarity, weight });
   };
+  // The page lies over the home screen.
+  const minute = Math.floor(now / 60_000);
+  const behind = useMemo(() => wallpaperOf({ wallpaper: 'same', photo: '' }, new Date(minute * 60_000)), [minute]);
   return (
-    <>
+    <WallpaperInk {...behind} reads={open || face.color === 'wallpaper'}>
       <Pressable accessibilityRole="button" accessibilityLabel="Clock style" onPress={() => setOpen(true)}>
         <LockClock
           now={new Date(now)}
@@ -38,6 +43,6 @@ export function NcClock({ now, size, face, onChange }: { now: number; size: numb
           <ThicknessLine lock={lock} set={set} />
         </HoldPopup>
       )}
-    </>
+    </WallpaperInk>
   );
 }

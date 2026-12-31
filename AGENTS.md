@@ -52,6 +52,7 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## Releases (owner's rules)
 
+- Air update first (owner's rule, 31 Dec): "Mostly of all features should go out over the Air update only. If air update not then ask me for apk build I will then only you should start apk." So write a feature in JavaScript wherever that can do it; ask for an APK only for what cannot.
 - Prefer over-the-air updates. A push to the development branch does not publish: `ota-update.yml` is started by hand (it publishes by itself only on the default branch). Publish only when the owner asks.
 - Keep the runtime fingerprint equal to the APK the owner has installed (`npx expo-updates fingerprint:generate --platform android`), or OTA updates stop reaching the phone. Park native changes as patches in `pending/` until the owner approves an APK build.
 - Never start an APK build (`android-apk.yml`, manual only) without the owner's explicit permission. When a change needs native code, say so, explain why, and ask before building.
