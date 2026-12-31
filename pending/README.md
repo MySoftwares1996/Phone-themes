@@ -15,7 +15,11 @@ already and stays hidden until an APK has these functions. **The APK waits for t
 - **Charging clock** (`StandBy.kt`): locked, on a cable and on its side; three looks, dim and red in the dark.
 - **Tap the back twice** (`BackTap.kt`): off until chosen; the acceleration sensor runs only with the screen on. How firm a tap is on this phone is a guess: three strengths to choose from.
 - **Keyboard: copied words** (`Clips.kt`: a day, 15 at most, what an app marks as secret is left out, never leaves the phone) **and short words** ("adr" for the whole address).
-- **Tried on the computer** (Robolectric): 8 tests with pictures for the new parts (`keyboard-tests/NewParts.kt.txt`, belongs to `modules/launcher-kit`, package `expo.modules.launcherkit`), 31 for the keyboard.
+- **Brighter nights** (the owner, 31 Dec: "In the night time it is very light", asked: the screen is too dim). Two things dimmed at once: the auto brightness went
+  to 1% in the dark and Extra dim took 40% of that by itself. By air (`src/easeNight.ts`, once): Extra dim no longer comes by itself, neither in the dark nor with the Night routine. In this
+  patch: the auto brightness gives 3.2% in the dark (was 1%), 6% at 2 lux (3%), 12% by a lamp (8%); from 400 lux up nothing changes; what one had added by hand is carried over
+  (`autoLightOwn2`). The charging clock is lighter in the dark too. The numbers are the share of the phone's highest brightness and were worked out, not measured.
+- **Tried on the computer** (Robolectric): 10 tests with pictures for the new parts (`keyboard-tests/NewParts.kt.txt`, belongs to `modules/launcher-kit`, package `expo.modules.launcherkit`), 31 for the keyboard.
 
 Everything below went into the APK that the owner approved on 31 Dec, ~7:30 pm ("Build look 5 and APK"). Nothing of it was tried on a phone.
 

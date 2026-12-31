@@ -32,7 +32,7 @@ export function ControlCenterPage() {
       <Card icons>
         <Go page="buttons" title="Buttons" subtitle="Add, move or remove" icon="grid" tint={TINTS.blue} />
         {LauncherKit?.supportsVolumeKeys?.() && <KeptSwitch name="volumeKeys" service title="Volume keys" subtitle="A glass bar instead of the phone’s own" icon="volume-high" tint={TINTS.red} />}
-        {LauncherKit?.supportsExtraDim?.() && <KeptSwitch name="extraDimAuto" service title="Extra dim in the dark" subtitle="By itself, with auto brightness on" icon="moon-outline" tint={TINTS.blue} />}
+        {LauncherKit?.supportsExtraDim?.() && <KeptSwitch name="extraDimAuto" off service title="Extra dim in the dark" subtitle="By itself, with auto brightness on" icon="moon-outline" tint={TINTS.blue} />}
       </Card>
       <Card>
         <SlideRow title="Frosted glass" value={frost} onChange={setFrost} onEnd={() => writeSaved('glass', frost)} />

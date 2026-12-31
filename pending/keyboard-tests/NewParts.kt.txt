@@ -167,6 +167,32 @@ class NewParts {
     r.read(12000, 0f, 9f); r.read(12100, -8f, 0f); assertEquals("a push is nothing", -1, r.side)
   }
 
+  // ---- The light at night ----
+
+  /** Where the bar goes to in so much light, and the share of the phone's light that is. */
+  private fun bar(lux: Float, kept: String? = null) = LightSense(kept).run { begin(); for (t in 0L..2000L step 100) { read(lux, t); settle(t) }; bar() }
+
+  @Test fun nights() {
+    val lights = listOf(0f, 2f, 10f, 50f, 150f, 400f, 1000f, 9000f)
+    println("bars " + lights.map { "$it: ${"%.1f".format(bar(it).let { b -> b * b * 100 })}%" })
+    assertTrue("enough to read by in the dark", bar(0f) * bar(0f) > 0.03f)
+    assertEquals("always more in more light", lights.map { bar(it) }.sorted(), lights.map { bar(it) })
+    assertEquals("the day is as it was", listOf(0.61f, 0.74f, 1f), listOf(bar(400f), bar(1000f), bar(9000f)))
+    // Taken away as far as it goes: still not black.
+    assertEquals(0.12f, bar(0f, "-0.6,0,0,0"), 0.001f)
+    // What one had added under the darker nights comes out as bright as it was, or as the new nights are.
+    assertEquals(0.10f + 0.2f, bar(0f, LightSense.moved("0.2,0,0,0")), 0.005f)
+    assertEquals(bar(0f), bar(0f, LightSense.moved("0.05,0,0,0")), 0.001f)
+    assertEquals("-0.1,0.0,0.0,0.0", LightSense.moved("-0.1,0,0,0")); assertNull(LightSense.moved(null))
+  }
+
+  @Test fun noDimUnasked() {
+    val r = DimRule(); for (t in 0L..20000L step 250) { r.read(0f, t); r.settle(t, false) }
+    assertEquals(0f, r.part, 0f)
+    for (t in 20000L..40000L step 250) { r.read(0f, t); r.settle(t, true) }
+    assertEquals(0.3f, r.part, 0f)
+  }
+
   // ---- Pictures ----
 
   private fun shoot(v: View, name: String, w: Int = 720, h: Int = 1582) {

@@ -3,7 +3,7 @@ import { LauncherKit } from '../modules/launcher-kit';
 /** The Night routine, kept where the phone's part of it reads it. `from` and `to` are minutes after midnight. */
 export type Night = { on: boolean; from: number; to: number; dnd: boolean; dim: boolean; dark: boolean };
 const KEY = 'night';
-export const NIGHT: Night = { on: false, from: 22 * 60 + 30, to: 6 * 60 + 30, dnd: true, dim: true, dark: true };
+export const NIGHT: Night = { on: false, from: 22 * 60 + 30, to: 6 * 60 + 30, dnd: true, dim: false, dark: true };
 
 /** Half hours: bedtime from 8 in the evening to 1 at night, up from 4 to 10 in the morning. */
 export const BEDTIMES = Array.from({ length: 11 }, (_, i) => (20 * 60 + i * 30) % 1440);

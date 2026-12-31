@@ -27,6 +27,7 @@ import { TakeOff } from './src/components/TakeOff';
 import { stepped } from './src/takeOff';
 import { UpdateCard } from './src/components/UpdateCard';
 import { keepMissedOnce } from './src/hooks/missedCalls';
+import { easeNight } from './src/easeNight';
 import { type SheetController, useHomeSheets, useSheetMoves } from './src/hooks/useHomeSheets';
 import { useStepBack } from './src/hooks/useUnfold';
 import { useInstalledApps } from './src/hooks/useInstalledApps';
@@ -98,6 +99,7 @@ function HomeScreen() {
 
   useEffect(makeDialerReady, []);
   useEffect(keepMissedOnce, []);
+  useEffect(easeNight, []);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const search = useComing(searchOpen);

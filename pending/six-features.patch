@@ -777,6 +777,29 @@ index 0000000..c6270a5
 +    }
 +  }
 +}
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/AutoLight.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/AutoLight.kt
+index b300ed8..6e403ea 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/AutoLight.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/AutoLight.kt
+@@ -26,7 +26,7 @@ class AutoLight(private val context: Context) : SensorEventListener {
+   private val sensors = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+   private val sensor = sensors?.getDefaultSensor(Sensor.TYPE_LIGHT)
+   private val main = Handler(Looper.getMainLooper())
+-  private var sense = LightSense(prefs.getString(OWN, null))
++  private var sense = LightSense(prefs.getString(OWN, null) ?: LightSense.moved(prefs.getString(OWN_BEFORE, null)))
+   private var running = false
+   private var listening = false
+   private var awake = true
+@@ -276,7 +276,8 @@ class AutoLight(private val context: Context) : SensorEventListener {
+ 
+   companion object {
+     private const val SETTING = "setting:autoLight"
+-    private const val OWN = "setting:autoLightOwn"
++    private const val OWN = "setting:autoLightOwn2"
++    private const val OWN_BEFORE = "setting:autoLightOwn"
+     private const val ASK_MS = 100L
+     private const val STEP_MS = 40L
+     private const val UP_MS = 450L
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/BackTap.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/BackTap.kt
 new file mode 100644
 index 0000000..0d07ce4
@@ -952,6 +975,37 @@ index eb424dd..b4199fb 100644
        } catch (e: Exception) {
          android.util.Log.w("PhoneThemes", "Reminder failed: ${e.javaClass.simpleName}")
        } finally {
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ExtraDim.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ExtraDim.kt
+index 00f4d36..6ca83a1 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ExtraDim.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ExtraDim.kt
+@@ -22,7 +22,7 @@ import android.view.WindowManager
+ 
+ /**
+  * Darker than the phone's lowest brightness: a black, see-through window over everything, which takes no touches. Switched on
+- * and off in the Control Center. With the automatic brightness on it comes by itself in a dark room, and a little less dark. In
++ * and off in the Control Center. If the person wants it, with the automatic brightness on, it comes by itself in a dark room, and a little less dark. In
+  * daylight nothing could be read under it: it goes by itself there, whoever switched it on.
+  */
+ class ExtraDim(private val service: LockScreenService) : SensorEventListener {
+@@ -90,7 +90,7 @@ class ExtraDim(private val service: LockScreenService) : SensorEventListener {
+     main.post { runCatching { show() } }
+   }
+ 
+-  private fun byItself() = service.light?.wanted == true && prefs.getString(BY_ITSELF, "on") != "off"
++  private fun byItself() = service.light?.wanted == true && prefs.getString(BY_ITSELF, null) == "on"
+ 
+   private fun keep() = prefs.edit().putString(SETTING, if (rule.chosen) "on" else "off").apply()
+ 
+@@ -288,7 +288,7 @@ internal class DimRule {
+ 
+   private companion object {
+     const val CHOSEN = 0.55f
+-    const val CAME = 0.4f
++    const val CAME = 0.3f
+     /** Light in lux: a dark room; more than a lamp far away; by the window, or outside. */
+     const val DARK = 1.5f
+     const val ROOM = 8f
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/FocusModes.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/FocusModes.kt
 new file mode 100644
 index 0000000..3b9eb97
@@ -1153,6 +1207,52 @@ index 487ece2..b94950d 100644
      // How tall the status bar is, in dp. Pages keep this much room when the launcher draws it and Android's is away.
      Function("statusBarHeight") { StatusStrip.heightOf(context) / context.resources.displayMetrics.density.toDouble() }
      Function("isLockServiceOn") { LockScreenService.isOn(context) }
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LightSense.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LightSense.kt
+index d7801cf..69a73ed 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LightSense.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LightSense.kt
+@@ -129,21 +129,29 @@ class LightSense(kept: String?) {
+     return w
+   }
+ 
+-  private companion object {
+-    fun scale(lux: Int) = ln(1f + lux)
++  companion object {
++    /** What was added under the darker nights of before, where these are now lighter by so much: nothing is added twice. */
++    fun moved(kept: String?): String? {
++      val all = kept?.split(',')?.map { it.toFloatOrNull() ?: 0f }?.takeIf { it.size == PLACES.size } ?: return kept
++      return all.mapIndexed { i, v -> if (v > 0f) (v - LIGHTER[i]).coerceAtLeast(0f) else v }.joinToString(",")
++    }
++    private val LIGHTER = floatArrayOf(0.08f, 0.02f, 0f, 0f)
++
++    private fun scale(lux: Int) = ln(1f + lux)
+     /** Light in lux, and the place on the bar: night, a dark room, a lamp, a lit room, an office, by the window, shade, sun. */
+-    val CURVE = listOf(0 to 0.10f, 2 to 0.17f, 10 to 0.28f, 50 to 0.40f, 150 to 0.50f, 400 to 0.61f, 1000 to 0.74f, 3000 to 0.88f, 8000 to 1f)
++    private val CURVE = listOf(0 to 0.18f, 2 to 0.25f, 10 to 0.34f, 50 to 0.43f, 150 to 0.52f, 400 to 0.61f, 1000 to 0.74f, 3000 to 0.88f, 8000 to 1f)
+       .map { (lux, bar) -> scale(lux) to bar }
+-    val PLACES = floatArrayOf(scale(1), scale(100), scale(1500), scale(10000))
+-    val SUN = scale(8000)
+-    const val LEAST = 0.03f
+-    const val MOST = 0.6f
+-    const val EVEN_MS = 350f
+-    const val FIRST_MS = 250L
++    private val PLACES = floatArrayOf(scale(1), scale(100), scale(1500), scale(10000))
++    private val SUN = scale(8000)
++    /** Never darker than this by itself, whatever was taken away: for less there is Extra dim. */
++    private const val LEAST = 0.12f
++    private const val MOST = 0.6f
++    private const val EVEN_MS = 350f
++    private const val FIRST_MS = 250L
+     /** So much more, or less, light than the screen is set for is a change: about half as much again, and a third less. */
+-    const val BRIGHTER = 0.4f
+-    const val DARKER = 0.45f
++    private const val BRIGHTER = 0.4f
++    private const val DARKER = 0.45f
+     /** Five times the light, or a fifth of it. */
+-    const val FAR = 1.6f
++    private const val FAR = 1.6f
+   }
+ }
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenService.kt
 index 1fe38ed..32b8196 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenService.kt
@@ -1404,7 +1504,7 @@ index 0000000..881f8d2
 +}
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StandBy.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StandBy.kt
 new file mode 100644
-index 0000000..d7f825e
+index 0000000..bc338b9
 --- /dev/null
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StandBy.kt
 @@ -0,0 +1,396 @@
@@ -1523,7 +1623,7 @@ index 0000000..d7f825e
 +    v.invalidate()
 +    params?.let { p ->
 +      // Out of the hand and in the dark nobody wants the light of the day.
-+      p.screenBrightness = if (dark) 0.01f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
++      p.screenBrightness = if (dark) 0.04f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
 +      runCatching { windows().updateViewLayout(v, p) }
 +    }
 +  }
@@ -1614,7 +1714,7 @@ index 0000000..d7f825e
 +  override fun onDetachedFromWindow() { removeCallbacks(tick); super.onDetachedFromWindow() }
 +
 +  private val ink get() = if (night) RED else Color.WHITE
-+  private val dim get() = if (night) Color.rgb(120, 22, 16) else Color.rgb(160, 160, 170)
++  private val dim get() = if (night) Color.rgb(196, 58, 46) else Color.rgb(160, 160, 170)
 +  private val light get() = if (night) RED else Color.rgb(255, 159, 10)
 +
 +  private fun text(canvas: Canvas, s: String, x: Float, y: Float, size: Float, weight: Int, colour: Int, align: Paint.Align = Paint.Align.LEFT, most: Float = 0f): Float {
