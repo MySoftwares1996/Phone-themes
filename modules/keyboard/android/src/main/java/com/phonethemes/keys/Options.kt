@@ -23,6 +23,8 @@ class Options(context: Context) {
   /** The numbers on the top row's letters, for a finger that rests. */
   val digits get() = on("digits")
   val learns get() = on("learns")
+  /** New screenshots and recordings over the keys. */
+  val shots get() = on("shots")
   val sound get() = on("sound", false)
   /** "off", "soft" or "strong". */
   val feel get() = saved.getString("feel", null) ?: "soft"

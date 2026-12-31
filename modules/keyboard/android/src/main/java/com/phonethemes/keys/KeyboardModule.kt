@@ -34,6 +34,9 @@ class KeyboardModule : Module() {
     Function("openList") { context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     /** Android's question which keyboard to use. */
     Function("choose") { keyboards.showInputMethodPicker() }
+    /** Whether it may see the phone's screenshots and recordings. */
+    Function("seesPictures") { Album.allowed(context) }
+    Function("askPictures") { PicturesActivity.open(appContext.currentActivity ?: context) }
     Function("options") { JSONObject(saved.all.filterKeys { it != Options.CODE && it != "emoji" }).toString() }
     Function("setFlag") { key: String, on: Boolean -> saved.edit().putBoolean(key, on).apply() }
     Function("setWord") { key: String, value: String -> saved.edit().putString(key, value).apply() }

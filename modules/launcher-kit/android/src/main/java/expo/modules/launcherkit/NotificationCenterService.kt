@@ -267,6 +267,8 @@ class NotificationCenterService : NotificationListenerService() {
     fun snooze(key: String, minutes: Int): Boolean {
       val service = instance ?: return false
       if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return false
+      // For a day, a recording, a timer or the way somewhere would be missing from the pill the next time too.
+      if (minutes >= 24 * 60 && runCatching { service.activeNotifications.any { it.key == key && Running.lasts(it) } }.getOrDefault(false)) return false
       return runCatching { service.snoozeNotification(key, minutes * 60_000L) }.isSuccess
     }
 

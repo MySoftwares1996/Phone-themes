@@ -82,7 +82,11 @@ class MessagesActivity : ReactActivity() {
       }
       (intent.getStringExtra("sms_body") ?: intent.getStringExtra(Intent.EXTRA_TEXT))?.let { out.put("text", it) }
       @Suppress("DEPRECATION")
-      if (intent.action == Intent.ACTION_SEND) (intent.getParcelableExtra<android.os.Parcelable>(Intent.EXTRA_STREAM) as? Uri)?.let { out.put("picture", it.toString()) }
+      if (intent.action == Intent.ACTION_SEND) (intent.getParcelableExtra<android.os.Parcelable>(Intent.EXTRA_STREAM) as? Uri)?.let {
+        out.put("picture", it.toString())
+        // A screenshot tapped on our keyboard: it goes into the chat that is open.
+        if (intent.getBooleanExtra("phonethemes.here", false)) out.put("here", true)
+      }
       return if (out.length() == 0) null else out.toString()
     }
   }

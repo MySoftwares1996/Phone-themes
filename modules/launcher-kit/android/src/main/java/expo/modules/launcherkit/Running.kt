@@ -858,6 +858,10 @@ internal class Running(private val context: Context, private val told: Told) {
     private const val MINUTE_MS = 60_000L
     private const val TELL_MS = 10 * MINUTE_MS
     private val CLOCKS = Regex("clock|timer|stopwatch|record|voicenote|voicememo", RegexOption.IGNORE_CASE)
+    /** Something that goes on and is to be in the pill for as long: hidden for a day, every new one of that app was hidden with it. */
+    fun lasts(sbn: StatusBarNotification) = !sbn.isClearable && (LASTS.containsMatchIn(sbn.packageName) ||
+      sbn.notification.category in KINDS || sbn.notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+    private val LASTS = Regex("clock|timer|stopwatch|record|\\bmaps?\\b|navigat|mappls|waze", RegexOption.IGNORE_CASE)
     private val CLOCK_KINDS = setOf(Notification.CATEGORY_ALARM, "stopwatch")
     private val TIMERS = Regex("\\b(timers?|stop ?watch|count ?down|laps?|recording)\\b", RegexOption.IGNORE_CASE)
     /** "4:59" or "1:04:59", but no time of day with its AM or PM. */

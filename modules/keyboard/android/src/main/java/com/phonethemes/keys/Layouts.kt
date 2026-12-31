@@ -1,7 +1,7 @@
 package com.phonethemes.keys
 
-/** A key: what it writes (or what it does, in words), what stands on it, and its place in dp. [digit]: small in its corner, written when it is held. */
-class Key(val id: String, val face: String, val x: Float, val y: Float, val w: Float, val h: Float, val kind: Int = LETTER, val sign: Boolean = false, val digit: String = "") {
+/** A key: what it writes (or what it does, in words), what stands on it, and its place in dp. [digit]: small in its corner, written when it is held. [smile]: small over it; held, it opens the emoji. */
+class Key(val id: String, val face: String, val x: Float, val y: Float, val w: Float, val h: Float, val kind: Int = LETTER, val sign: Boolean = false, val digit: String = "", val smile: Boolean = false) {
   companion object { const val LETTER = 0; const val OTHER = 1; const val SPACE = 2; const val GO = 3; const val LIT = 4 }
 }
 
@@ -40,8 +40,8 @@ object Layouts {
   const val TOP = 50f
   const val STEP = 54f
   const val TALL = 43f
-  /** With the row of the smile and the microphone. */
-  const val WHOLE = 312f
+  /** Down to the foot of the keys. */
+  const val WHOLE = 266f
 
   /**
    * [page]: "abc", "123", "#+=" or "pad"; [language]: its letters; [go]: what the return key says, "" for its arrow; [act]: it is
@@ -77,6 +77,7 @@ object Layouts {
       out += Key("del", Looks.sign(Looks.BACK), x0 + room - side, y, side, TALL, Key.OTHER, sign = true)
     }
     val y = TOP + 3 * STEP
+    // The smile is on the comma key (look 5, chosen by the owner on 31 Dec): the space bar keeps its length, and no row is needed under the keys.
     // An address needs its signs at hand; all else a comma before the space bar and a full stop after it.
     val signs = when (want) { Want.EMAIL -> listOf("@", "."); Want.WEB -> listOf("/", "."); else -> if (marks && abc) listOf(if (language == "hi") "।" else ".") else emptyList() }
     val comma = marks && abc && want == Want.TEXT
@@ -85,7 +86,7 @@ object Layouts {
     var x = x0 + s + g
     val end = x0 + room - s - g
     val sw = if (signs.isEmpty()) 0f else w * 1.12f
-    if (comma) { out += Key(",", ",", x, y, sw, TALL); x += sw + g }
+    if (comma) { out += Key(",", ",", x, y, sw, TALL, smile = true); x += sw + g }
     val signsWide = signs.sumOf { ((if (it.length > 1) sw * 1.5f else sw) + g).toDouble() }.toFloat()
     out += Key(" ", space, x, y, end - x - signsWide, TALL, Key.SPACE)
     x = end - signsWide + g

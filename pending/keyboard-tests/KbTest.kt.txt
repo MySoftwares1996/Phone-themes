@@ -1,0 +1,176 @@
+package com.phonethemes.keys
+
+import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.SystemClock
+import android.text.InputType
+import android.view.MotionEvent
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.widget.EditText
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import java.io.File
+import java.time.Duration
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w360dp-h791dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class KbTest {
+  class Rig(type: Int = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE, action: Int = 0, set: (Options) -> Unit = {}) {
+    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    val field = EditText(activity).apply { inputType = type; imeOptions = action }
+    val info = EditorInfo()
+    val service: KeyboardService
+    val root: View
+    val keys: KeysView
+    init {
+      activity.setContentView(field)
+      field.requestFocus()
+      info.inputType = type
+      val conn = field.onCreateInputConnection(info)!!
+      set(Options(activity))
+      service = Robolectric.buildService(KeyboardService::class.java).create().get()
+      for ((n, v) in listOf("mStartedInputConnection" to conn, "mInputEditorInfo" to info)) android.inputmethodservice.InputMethodService::class.java.getDeclaredField(n).apply { isAccessible = true }.set(service, v)
+      root = service.onCreateInputView()
+      layout()
+      service.onStartInputView(info, false)
+      idle(3000)
+      layout()
+      keys = (root as android.view.ViewGroup).getChildAt(0) as KeysView
+      idle()
+    }
+    fun layout() { root.measure(View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)); root.layout(0, 0, 720, root.measuredHeight) }
+    fun idle(ms: Long = 30) {
+      val back = KeyboardService::class.java.getDeclaredField("back").apply { isAccessible = true }.get(service) as android.os.Handler
+      repeat(3) { Shadows.shadowOf(back.looper).idle(); ShadowLooper.idleMainLooper(ms / 3 + 1, java.util.concurrent.TimeUnit.MILLISECONDS) }
+    }
+    fun at(id: String): Pair<Float, Float> { val k = keys.keys.first { it.id == id || it.id.equals(id, true) && it.id.length == 1 }; return (k.x + k.w / 2) * 2 to (k.y + k.h / 2) * 2 }
+    fun touch(a: Int, x: Float, y: Float, v: View = keys) { val t = SystemClock.uptimeMillis(); v.onTouchEvent(MotionEvent.obtain(t, t, a, x, y, 0)) }
+    fun tap(id: String) { val (x, y) = at(id); tapAt(x, y) }
+    fun tapAt(x: Float, y: Float, v: View = keys) { val a = field.selectionStart; touch(0, x, y, v); idle(60); touch(1, x, y, v); told(a); idle(60) }
+    fun told(from: Int) { service.onUpdateSelection(from, from, field.selectionStart, field.selectionEnd, -1, -1) }
+    fun type(t: String) { for (c in t) tap(c.toString()) }
+    val text get() = field.text.toString()
+    fun shot(name: String) { layout(); idle(); val b = Bitmap.createBitmap(720, root.height, Bitmap.Config.ARGB_8888); root.draw(Canvas(b)); File(System.getProperty("out"), "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+    fun offers() = keys.offers
+  }
+
+  @Test fun types() {
+    val r = Rig()
+    r.shot("1-start")
+    println("start: ${r.offers()}")
+    r.type("helo")
+    println("helo: ${r.offers()} fix ${r.keys.fix}")
+    r.shot("2-helo")
+    r.tap(" ")
+    assertEquals("Hello ", r.text)
+    r.tap("del")
+    assertEquals("Helo", r.text); r.tap(" "); assertEquals("Helo ", r.text)
+    r.tap(" ")
+    println("dots: '${r.text}' next ${r.offers()}")
+    r.type("i will"); r.tap(" ")
+    println("'${r.text}' ${r.offers()} phrase ${r.keys.phrase}")
+    r.shot("3-phrase")
+    r.tapAt(200f, 50f)
+    println("after a tap in the bar: '${r.text}'")
+    r.tap("123"); r.shot("4-numbers"); r.tap("?"); println("'${r.text}'"); r.tap(" ")
+    r.shot("5-back")
+  }
+
+  @Test fun bubbleAndMore() {
+    val r = Rig()
+    val (x, y) = r.at("e")
+    r.touch(0, x, y); r.idle(40); r.shot("6-bubble")
+    r.idle(500); r.shot("7-more")
+    r.touch(2, x + 90, y - 50); r.shot("8-more-on"); r.touch(1, x + 90, y - 50); r.told(0); r.idle()
+    println("held e: '${r.text}'")
+    r.tap("shift"); r.tap("shift"); r.shot("9-caps")
+  }
+
+  @Test fun draws() {
+    val r = Rig()
+    for (w in listOf("hello", "where", "coming")) {
+      val pts = w.map { r.at(it.toString()) }
+      val from = r.field.selectionStart
+      r.touch(0, pts[0].first, pts[0].second)
+      for (i in 1 until pts.size) for (k in 1..12) { val f = k / 12f; r.touch(2, pts[i - 1].first + (pts[i].first - pts[i - 1].first) * f, pts[i - 1].second + (pts[i].second - pts[i - 1].second) * f); if (i == 3 && k == 6 && w == "coming") r.shot("10-trail") ; r.idle(9) }
+      r.touch(1, pts.last().first, pts.last().second); r.idle(); r.told(from); r.idle(100)
+      println("drawn $w: '${r.text}' ${r.offers()}")
+    }
+  }
+
+  @Test fun emoji() {
+    val r = Rig()
+    val (cx, cy) = r.at(",")
+    r.touch(0, cx, cy); r.idle(900); r.touch(1, cx, cy)
+    r.idle(500)
+    r.shot("11-emoji")
+    val e = (r.root as android.view.ViewGroup).getChildAt(1)
+    r.tapAt(60f, 200f, e)
+    println("emoji: '${r.text}'")
+    r.tapAt(400f, 50f, e)
+    r.type("cake"); r.shot("12-search")
+    println("found ${r.offers()}")
+    r.tapAt(500f, 50f)
+    r.tap("go"); println("after search '${r.text}' ${r.keys.visibility}")
+    r.tap("del"); println("one less '${r.text}'")
+  }
+
+  @Test fun languages() {
+    val r = Rig { it.language = "te" }
+    r.shot("13-telugu"); println("te ${r.offers()}")
+    r.tap("న"); r.tap("ే"); r.tap("న"); r.tap("ు"); println("'${r.text}' ${r.offers()}"); r.shot("14-telugu-word"); r.tap("shift"); r.shot("15-telugu-shift")
+    r.tap("shift"); r.tap("del"); println("'${r.text}'")
+    val h = Rig { it.language = "hi" }
+    h.shot("16-hindi"); println("hi ${h.offers()}")
+  }
+
+  @Test fun menuAndHand() {
+    val r = Rig()
+    val (cx, cy) = r.at("123"); r.touch(0, cx, cy); r.idle(900); r.touch(1, cx, cy); r.idle(900); r.shot("17-menu")
+    val o = Rig { it.hand = 1 }
+    o.shot("18-hand")
+  }
+
+  @Test fun fields() {
+    val r = Rig(InputType.TYPE_CLASS_PHONE); r.shot("19-phone"); r.type("98"); println("phone '${r.text}'")
+    Rig(InputType.TYPE_CLASS_NUMBER).shot("20-number")
+    val e = Rig(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, EditorInfo.IME_ACTION_NEXT); e.shot("21-email")
+    val p = Rig(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, EditorInfo.IME_ACTION_GO); p.type("abc"); p.shot("22-password"); println("password '${p.text}' ${p.offers()}")
+    Rig(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, EditorInfo.IME_ACTION_GO).shot("23-web")
+  }
+
+  @Test @Config(sdk = [35], qualifiers = "w360dp-h791dp-night-xhdpi") fun dark() {
+    val r = Rig(action = EditorInfo.IME_ACTION_SEND, type = InputType.TYPE_CLASS_TEXT); r.type("hel"); r.shot("24-dark")
+    val (cx, cy) = r.at(","); r.touch(0, cx, cy); r.idle(900); r.touch(1, cx, cy); r.shot("25-dark-emoji")
+  }
+
+  @Test fun code() {
+    val r = Rig { it.saved.edit().putString(Options.CODE, "482913 ${System.currentTimeMillis()}").apply() }
+    println("code ${r.offers()}"); r.shot("26-code"); r.tapAt(200f, 50f); println("'${r.text}'")
+    r.field.setText("one two three"); r.field.setSelection(13); r.told(0); r.idle(200)
+    val (x, y) = r.at("del"); r.touch(0, x, y); r.idle(2600); r.touch(1, x, y); println("held back '${r.text}'")
+  }
+
+  @Test fun marks() {
+    val r = Rig(); r.shot("30-marks")
+    r.type("hello"); r.tap(","); println("comma '${r.text}'"); r.tap(" "); r.type("ok"); r.tap("."); r.tap(" "); println("then '${r.text}' shift")
+    for (k in listOf("q", "p", "o", "e", ",", ".")) {
+      val a = r.field.selectionStart; val (x, y) = r.at(k); r.touch(0, x, y); r.idle(500); r.shot("31-hold-" + mapOf("," to "comma", "." to "stop").getOrDefault(k, k)); r.touch(1, x, y); r.told(a); r.idle(); println("held $k: '${r.text}'")
+    }
+    val h = Rig { it.language = "hi" }; h.shot("32-hindi")
+    val t = Rig { it.language = "te" }; t.shot("33-telugu")
+    val off = Rig { it.saved.edit().putBoolean("marks", false).putBoolean("digits", false).apply() }; off.shot("34-off")
+  }
+  @Test @Config(sdk = [35], qualifiers = "w360dp-h791dp-night-xhdpi") fun marksDark() { val r = Rig(); r.type("hello"); r.shot("35-dark") }
+}

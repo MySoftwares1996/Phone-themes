@@ -41,3 +41,9 @@ test('what is saved is read back; nonsense falls back to the usual', () => {
   mockKeys.options = '{broken';
   expect(readKeyboard()).toEqual(USUAL);
 });
+
+test('screenshots: the usual is on, and off is kept', () => {
+  expect(readKeyboard().shots).toBe(true);
+  mockKeys.options = JSON.stringify({ shots: false });
+  expect(readKeyboard().shots).toBe(false);
+});

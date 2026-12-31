@@ -8,6 +8,9 @@ type Native = {
   state(): 'off' | 'on' | 'chosen';
   openList(): void;
   choose(): void;
+  /** Whether it may see the phone's screenshots and recordings; missing in APKs before that. */
+  seesPictures?(): boolean;
+  askPictures?(): void;
   options(): string;
   setFlag(key: string, on: boolean): void;
   setWord(key: string, value: string): void;
@@ -31,6 +34,7 @@ export type KeyboardOptions = {
   learns: boolean;
   marks: boolean;
   digits: boolean;
+  shots: boolean;
   sound: boolean;
   feel: 'off' | 'soft' | 'strong';
   look: 'phone' | 'light' | 'dark';
@@ -39,7 +43,7 @@ export type KeyboardOptions = {
 /** The same as in Options.kt. */
 export const USUAL: KeyboardOptions = {
   languages: ['en', 'te', 'hi'],
-  offers: true, mends: true, capitals: true, slides: true, dots: true, bubbles: true, learns: true, marks: true, digits: true, sound: false,
+  offers: true, mends: true, capitals: true, slides: true, dots: true, bubbles: true, learns: true, marks: true, digits: true, shots: true, sound: false,
   feel: 'soft', look: 'phone', size: 'normal',
 };
 

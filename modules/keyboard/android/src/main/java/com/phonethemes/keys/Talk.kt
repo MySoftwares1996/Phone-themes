@@ -90,7 +90,6 @@ class Talk(private val context: Context, private val told: Told) : RecognitionLi
 class TalkView(context: Context, private val ends: () -> Unit) : View(context) {
   var looks = Looks(false)
   var size = 1f
-  var low = true
   var loud = 0f
   private var shown = 0f
   private val dp = resources.displayMetrics.density
@@ -99,7 +98,7 @@ class TalkView(context: Context, private val ends: () -> Unit) : View(context) {
   private val signs = Looks.paint(Looks.signs(context))
   private val box = RectF()
 
-  override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), ((if (low) Layouts.WHOLE else 266f) * dp * size).toInt())
+  override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (Layouts.WHOLE * dp * size).toInt())
 
   override fun onDraw(canvas: Canvas) {
     shown += (loud - shown) * 0.2f

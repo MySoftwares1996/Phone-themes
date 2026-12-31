@@ -24,7 +24,8 @@ export type Message = {
 export type Plan = { id: string; kind: 'send' | 'remind'; at: number; thread: number; to: string[]; text: string; picture?: string; sub: number; together: boolean };
 export type Sims = { usual: number; list: { sub: number; slot: number; name: string }[] };
 /** What another app or a notification opened this one for. */
-export type Asked = { thread?: number; to?: string[]; text?: string; picture?: string };
+/** `here`: for the chat that is open, from the theme's own keyboard. */
+export type Asked = { thread?: number; to?: string[]; text?: string; picture?: string; here?: boolean };
 export type Send = { to: string[]; text: string; picture?: string; sub: number; together: boolean };
 
 type Module = {
@@ -138,6 +139,15 @@ export const front = () => N?.front() ?? null;
 export function onNative(name: 'changed' | 'open' | 'front', l: (json: string | null) => void): () => void {
   const sub = N?.addListener(name, (e) => l(e?.json ?? null));
   return () => sub?.remove();
+}
+
+/** What 'open' brings. */
+export function parseAsked(json: string | null | undefined): Asked | null {
+  try {
+    return json ? (JSON.parse(json) as Asked) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Android's Back, only while this app is in front: every screen of the launcher shares one JavaScript. */

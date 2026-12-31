@@ -43,6 +43,7 @@ class Looks(val dark: Boolean) {
     const val RIGHT = 0xf23b
     const val KEYPAD = 62374
     const val CLOSE = 62026
+    const val PICTURES = 0xf392
     fun sign(code: Int) = String(Character.toChars(code))
   }
 }

@@ -2,9 +2,11 @@ package com.phonethemes.keys
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
@@ -31,10 +33,14 @@ class KeysView(context: Context, private val told: Told) : View(context) {
     fun offer(at: Int)
     fun cursor(steps: Int, lines: Int)
     fun cursorEnds()
+    /** The comma key, held. */
     fun smile()
-    fun smileHeld()
+    /** The key to the numbers or back, held. */
+    fun menu()
     fun mic()
-    fun micHeld()
+    /** All of the screenshots and recordings. */
+    fun pictures()
+    fun shot(shot: Shot)
     fun bothHands()
     val language: String
   }
@@ -59,9 +65,12 @@ class KeysView(context: Context, private val told: Told) : View(context) {
   /** How large the keys are. */
   var size = 1f
     set(value) { field = value; laid = false; requestLayout(); invalidate() }
-  /** The row of the smile and the microphone. */
-  var low = true
-    set(value) { field = value; laid = false; requestLayout() }
+  /** The newest screenshots and recordings, in place of the words; and how each of them looks. */
+  var shots: List<Shot> = emptyList()
+  var small: (Shot) -> Bitmap? = { null }
+  /** Their sign beside the microphone. */
+  var pictures = false
+    set(value) { field = value; invalidate() }
 
   private val dp = resources.displayMetrics.density
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -81,10 +90,8 @@ class KeysView(context: Context, private val told: Told) : View(context) {
   private fun ky() = dp * size
 
   fun wideDp(): Float = max(200f, width / dp)
-  /** Down to where the keys reach, in dp of a board of its usual size. */
-  private val tall get() = if (low) Layouts.WHOLE else 266f
 
-  override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (tall * ky()).toInt())
+  override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (Layouts.WHOLE * ky()).toInt())
   override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { laid = false; onWide?.invoke() }
   var onWide: (() -> Unit)? = null
 
@@ -124,13 +131,9 @@ class KeysView(context: Context, private val told: Told) : View(context) {
       val ink = when (k.kind) { Key.GO -> 0xFFFFFFFF.toInt(); Key.LIT -> 0xFF000000.toInt(); Key.SPACE -> looks.dim; else -> looks.ink }
       val big = when { k.sign -> 22f; k.kind == Key.SPACE -> 15f; k.kind == Key.GO || k.id.length > 1 && k.id != k.face || k.face.length > 2 -> 16f; else -> if (k.h > 45) 26f else 23f }
       if (k.id == "shift") { arrow(canvas, p.at.centerX(), p.at.centerY(), s, ink, keys.first { it.id == "shift" }.let { it.kind == Key.LIT }); continue }
-      text(canvas, k.face, if (k.sign) signs else words, p.at.centerX(), p.at.centerY(), big * s, ink, p.at.width() - 3 * dp)
+      text(canvas, k.face, if (k.sign) signs else words, p.at.centerX(), p.at.centerY() + if (k.smile) 6 * s * dp else 0f, big * s, ink, p.at.width() - 3 * dp)
+      if (k.smile) text(canvas, Looks.sign(Looks.SMILE), signs, p.at.centerX(), p.at.top + 12.5f * s * dp, 15f * s, looks.dim)
       if (k.digit.isNotEmpty()) text(canvas, k.digit, words, p.at.right - 7 * dp, p.at.top + 8.5f * s * dp, 10f * s, looks.dim)
-    }
-    if (low) {
-      val y = (Layouts.WHOLE - 26) * ky()
-      text(canvas, Looks.sign(Looks.SMILE), signs, left + 37 * dp * kx, y, 27f, looks.ink)
-      text(canvas, Looks.sign(Looks.MIC), signs, left + (width - 37 * dp) * kx, y, 27f, looks.ink)
     }
     if (hand != 0) text(canvas, Looks.sign(if (hand > 0) Looks.LEFT else Looks.RIGHT), signs, if (hand > 0) width * 0.1f else width * 0.9f, height * 0.45f, 28f, looks.dim)
     if (sliding || trail.isNotEmpty()) drawTrail(canvas)
@@ -165,10 +168,22 @@ class KeysView(context: Context, private val told: Told) : View(context) {
 
   private val grey = "\u2026"
   private fun drawOffers(canvas: Canvas) {
+    offerAt.clear()
     if (keys.firstOrNull()?.y ?: 50f < 40f) return
     val y = 25 * ky()
     var x0 = left + 10 * dp
-    val x1 = left + width * kx - 10 * dp
+    var x1 = left + width * kx - 10 * dp
+    if (query == null) {
+      fun end(sign: Int, code: Int, size: Float) {
+        offerAt += RectF(x1 - 36 * dp, 4 * ky(), x1 + 4 * dp, 46 * ky()) to code
+        press(canvas)
+        text(canvas, Looks.sign(sign), signs, x1 - 16 * dp, y, size, looks.ink)
+        x1 -= 40 * dp
+      }
+      end(Looks.MIC, MIC, 24f)
+      if (pictures) end(Looks.PICTURES, PICTURES, 23f)
+      if (shots.isNotEmpty()) return drawShots(canvas, x0, x1)
+    }
     query?.let {
       signs.textAlign = Paint.Align.CENTER
       text(canvas, Looks.sign(Looks.SEARCH), signs, x0 + 14 * dp, y, 18f, looks.dim)
@@ -177,18 +192,17 @@ class KeysView(context: Context, private val told: Told) : View(context) {
       words.textAlign = Paint.Align.CENTER
       x0 += (if (it.isEmpty()) 150 else 28 + 20 + words.measureText(it).div(dp).toInt()) * dp
     }
-    offerAt.clear()
     val said = phrase
     if (said != null && query == null) {
       // One long place for the whole sentence, and the best word beside it.
       val one = offers.firstOrNull { !it.equals(said.trim().substringBefore(' '), true) }
       val cut = if (one != null) x0 + (x1 - x0) * 0.68f else x1
       offerAt += RectF(x0, 4 * ky(), cut, 46 * ky()) to PHRASE
-      press(canvas, 0)
+      press(canvas)
       text(canvas, grey + said.trimEnd(), words, (x0 + cut) / 2, y, 17f, looks.dim, cut - x0 - 16 * dp)
       if (one != null) {
         offerAt += RectF(cut, 4 * ky(), x1, 46 * ky()) to offers.indexOf(one)
-        press(canvas, 1)
+        press(canvas)
         divide(canvas, cut)
         text(canvas, one, words, (cut + x1) / 2, y, 17f, looks.ink, x1 - cut - 10 * dp)
       }
@@ -197,7 +211,7 @@ class KeysView(context: Context, private val told: Told) : View(context) {
     if (offers.isEmpty()) return
     if (offers.size == 1 && offers[0].length > 3 && offers[0].all { it.isDigit() } && query == null) {
       offerAt += RectF(x0, 4 * ky(), x1, 46 * ky()) to 0
-      press(canvas, 0)
+      press(canvas)
       text(canvas, "From Messages  ${offers[0]}", strong, (x0 + x1) / 2, y, 17f, looks.ink)
       return
     }
@@ -210,7 +224,7 @@ class KeysView(context: Context, private val told: Told) : View(context) {
         box.set(at.left + 2 * dp, y - 17 * dp, at.right - 2 * dp, y + 17 * dp)
         canvas.drawRoundRect(box, 12 * dp, 12 * dp, fill)
       } else if (i > 0 && i - 1 != fix && query == null) divide(canvas, at.left)
-      press(canvas, i)
+      press(canvas)
       text(canvas, if (fix >= 0 && i == 0) "\u201C$t\u201D" else t, words, at.centerX(), y, if (query == null) 17f else 27f, looks.ink, w - 10 * dp)
     }
   }
@@ -220,7 +234,53 @@ class KeysView(context: Context, private val told: Told) : View(context) {
     canvas.drawRect(x - dp / 2, 25 * ky() - 10 * dp, x + dp / 2, 25 * ky() + 10 * dp, fill)
   }
 
-  private fun press(canvas: Canvas, i: Int) {
+  /** As many as there is room for, each no higher than the words' row. */
+  private fun drawShots(canvas: Canvas, x0: Float, x1: Float) {
+    var x = x0
+    val top = 5 * ky()
+    val high = 40 * ky()
+    for ((i, s) in shots.withIndex()) {
+      val wide = high * if (s.film) 1.15f else 0.8f
+      if (x + wide > x1) break
+      box.set(x, top, x + wide, top + high)
+      offerAt += RectF(x - 4 * dp, 0f, x + wide + 4 * dp, 48 * ky()) to SHOT - i
+      if (offerAt.lastIndex == offerDown) box.inset(2 * dp, 2 * dp)
+      fill.color = looks.other
+      canvas.drawRoundRect(box, 9 * dp, 9 * dp, fill)
+      small(s)?.let { b ->
+        val by = max(box.width() / b.width, box.height() / b.height)
+        val w = box.width() / by
+        val h = box.height() / by
+        cut.set(((b.width - w) / 2).toInt(), ((b.height - h) / 2).toInt(), ((b.width + w) / 2).toInt(), ((b.height + h) / 2).toInt())
+        path.rewind()
+        path.addRoundRect(box, 9 * dp, 9 * dp, Path.Direction.CW)
+        canvas.save()
+        canvas.clipPath(path)
+        canvas.drawBitmap(b, cut, box, film)
+        canvas.restore()
+      }
+      fill.color = 0xFFFFFFFF.toInt()
+      fill.style = Paint.Style.STROKE
+      fill.strokeWidth = 1.5f * dp
+      canvas.drawRoundRect(box, 9 * dp, 9 * dp, fill)
+      fill.style = Paint.Style.FILL
+      if (s.film) {
+        val said = "▶ ${ShotsView.long(s.long)}"
+        strong.textSize = 9.5f * dp
+        val w = min(strong.measureText(said) + 8 * dp, wide - 6 * dp)
+        fill.color = 0x99000000.toInt()
+        canvas.drawRoundRect(x + 3 * dp, top + high - 17 * dp, x + 3 * dp + w, top + high - 3 * dp, 6 * dp, 6 * dp, fill)
+        text(canvas, said, strong, x + 3 * dp + w / 2, top + high - 10 * dp, 9.5f, 0xFFFFFFFF.toInt(), w - 6 * dp)
+      }
+      x += wide + 8 * dp
+    }
+  }
+  private val cut = Rect()
+  private val film = Paint(Paint.FILTER_BITMAP_FLAG)
+
+  /** The one that was just given its place in [offerAt], while a finger is on it. */
+  private fun press(canvas: Canvas) {
+    val i = offerAt.lastIndex
     if (i != offerDown) return
     fill.color = looks.other
     box.set(offerAt[i].first)
@@ -358,23 +418,25 @@ class KeysView(context: Context, private val told: Told) : View(context) {
     else if (y < top - 3 * dp && offerAt.isNotEmpty()) {
       special = OFFER
       offerDown = offerAt.indexOfFirst { it.first.left <= x && x < it.first.right }
-    } else if (low && y > (Layouts.WHOLE - 48) * ky() && x < left + width * kx * 0.3f) special = SMILE
-    else if (low && y > (Layouts.WHOLE - 48) * ky() && x > left + width * kx * 0.7f) special = MIC
-    else pressed = keyAt(x, y).takeIf { !low || y < (Layouts.WHOLE - 42) * ky() }
+    } else pressed = keyAt(x, y)
     pressed?.let {
       told.down(it.key)
       if (it.key.id == "del") { acted = true; told.key("del"); main.postDelayed(repeat, 420) } else main.postDelayed(held, if (it.key.kind == Key.SPACE) 300 else 330)
       way[0] = x; way[1] = y; steps = 1
     }
-    if (special == SMILE || special == MIC) main.postDelayed(held, 380)
     invalidate()
   }
 
   private fun hold() {
     if (sliding) return
-    if (special == SMILE) { acted = true; told.smileHeld(); return }
-    if (special == MIC) { acted = true; told.micHeld(); return }
     val p = pressed ?: return
+    if (p.key.smile || p.key.id == "123" || p.key.id == "abc") {
+      // Done: the finger that is still there does no more.
+      pressed = null
+      if (p.key.smile) told.smile() else told.menu()
+      invalidate()
+      return
+    }
     if (p.key.kind == Key.SPACE) {
       track = true
       acted = true
@@ -442,9 +504,7 @@ class KeysView(context: Context, private val told: Told) : View(context) {
     invalidate()
     if (cancel) { if (track) told.cursorEnds(); track = false; sliding = false; trail.clear(); return }
     when {
-      was == OFFER -> if (offer >= 0 && offer < offerAt.size) told.offer(offerAt[offer].second)
-      was == SMILE -> if (!acted) told.smile()
-      was == MIC -> if (!acted) told.mic()
+      was == OFFER -> if (offer >= 0 && offer < offerAt.size) reach(offerAt[offer].second)
       was == HAND -> told.bothHands()
       track -> { track = false; told.cursorEnds() }
       m != null -> told.key(m.list[m.on])
@@ -455,6 +515,13 @@ class KeysView(context: Context, private val told: Told) : View(context) {
       }
       p != null && !(acted && p.key.id == "del") -> told.key(p.key.id)
     }
+  }
+
+  private fun reach(code: Int) = when {
+    code == MIC -> told.mic()
+    code == PICTURES -> told.pictures()
+    code <= SHOT -> shots.getOrNull(SHOT - code)?.let(told::shot) ?: Unit
+    else -> told.offer(code)
   }
 
   @SuppressLint("ClickableViewAccessibility")
@@ -504,8 +571,11 @@ class KeysView(context: Context, private val told: Told) : View(context) {
     private const val FADES_MS = 430L
     private const val NONE = 0
     private const val OFFER = 1
-    private const val SMILE = 2
-    private const val MIC = 3
-    private const val HAND = 4
+    private const val HAND = 2
+    /** What stands over the keys beside the words. */
+    private const val MIC = -3
+    private const val PICTURES = -4
+    /** The first of the screenshots; the next one is one less. */
+    private const val SHOT = -10
   }
 }

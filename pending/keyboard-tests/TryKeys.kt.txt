@@ -1,0 +1,151 @@
+package com.phonethemes.keys
+
+import android.app.Activity
+import android.graphics.*
+import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.Duration
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w360dp-h791dp-xhdpi")
+class TryKeys {
+  private val said = ArrayList<String>()
+  private lateinit var a: Activity
+  private lateinit var k: KeysView
+  private val told = object : KeysView.Told {
+    override fun down(key: Key) {}
+    override fun key(id: String) { said += "key $id" }
+    override fun again(id: String, round: Int) {}
+    override fun drawn(x: FloatArray, y: FloatArray, n: Int) { said += "drawn" }
+    override fun offer(at: Int) { said += "offer $at" }
+    override fun cursor(steps: Int, lines: Int) { said += "cursor" }
+    override fun cursorEnds() {}
+    override fun smile() { said += "smile" }
+    override fun menu() { said += "menu" }
+    override fun mic() { said += "mic" }
+    override fun pictures() { said += "pictures" }
+    override fun shot(shot: Shot) { said += "shot ${shot.key}" }
+    override fun bothHands() { said += "both" }
+    override val language = "en"
+  }
+  private val now = System.currentTimeMillis()
+  private val shots = listOf(Shot(1, false, "a", "image/png", now, 0), Shot(2, true, "b", "video/mp4", now, 48_000), Shot(3, false, "c", "image/png", now, 0), Shot(4, true, "d", "video/mp4", now, 72_000), Shot(5, false, "e", "image/png", now, 0), Shot(6, false, "f", "image/png", now, 0))
+
+  @Before fun begin() {
+    val f = Looks.Companion::class.java.enclosingClass.getDeclaredField("signs"); f.isAccessible = true
+    f.set(null, Typeface.createFromFile(System.getProperty("ion")))
+    a = Robolectric.buildActivity(Activity::class.java).setup().get()
+    k = KeysView(a, told)
+    k.keys = keys()
+  }
+  private fun keys(page: String = "abc", want: Want = Want.TEXT, marks: Boolean = true, lang: String = "en", wide: Float = 360f) = Layouts.of(page, lang, 0, wide, want, "go", true, "English", marks, true)
+  private fun lay(v: View, wide: Int = 720) { v.measure(View.MeasureSpec.makeMeasureSpec(wide, View.MeasureSpec.EXACTLY), 0); v.layout(0, 0, v.measuredWidth, v.measuredHeight) }
+  private fun shoot(v: View, name: String, dark: Boolean = false, wide: Int = 720): Bitmap {
+    lay(v, wide)
+    val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+    Canvas(b).apply { drawColor(Looks(dark).board); v.draw(this) }
+    File(System.getProperty("out"), "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    return b
+  }
+  private fun touch(what: Int, x: Float, y: Float, from: Long) { val e = MotionEvent.obtain(from, SystemClock.uptimeMillis(), what, x * 2, y * 2, 0); k.dispatchTouchEvent(e); e.recycle() }
+  /** In dp. */
+  private fun tap(x: Float, y: Float, ms: Long = 60, moved: Float = 0f): List<String> {
+    said.clear()
+    k.draw(Canvas(Bitmap.createBitmap(k.width, k.height, Bitmap.Config.ARGB_8888)))
+    val t = SystemClock.uptimeMillis()
+    touch(MotionEvent.ACTION_DOWN, x, y, t)
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+    if (moved != 0f) { touch(MotionEvent.ACTION_MOVE, x + moved, y, t); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600)) }
+    touch(MotionEvent.ACTION_UP, x + moved, y, t)
+    return said.toList()
+  }
+  private fun mid(id: String) = k.keys.first { it.id == id }.let { it.x + it.w / 2 to it.y + it.h / 2 }
+  private fun hue(c: Int) = Bitmap.createBitmap(200, 300, Bitmap.Config.ARGB_8888).apply { eraseColor(c) }
+
+  @Test fun space() {
+    val old = 348f - 2 * 69.6f - 2 * ((348f - 54) / 10 * 1.12f) - 24
+    assertEquals(old, k.keys.first { it.id == " " }.w, 0.1f)
+    assertEquals(266f, Layouts.WHOLE, 0f)
+    val foot = k.keys.maxOf { it.y + it.h }
+    assertTrue(foot < 260)
+  }
+
+  @Test fun typing() {
+    k.offers = listOf("I", "The", "Thanks"); k.pictures = true
+    shoot(k, "words")
+    assertEquals(532, k.height)
+    assertEquals(listOf("mic"), tap(334f, 25f))
+    assertEquals(listOf("pictures"), tap(294f, 25f))
+    assertEquals(listOf("offer 0"), tap(40f, 25f))
+    assertEquals(listOf("offer 1"), tap(140f, 25f))
+    assertEquals(listOf("offer 2"), tap(230f, 25f))
+    mid(",").let { (x, y) -> assertEquals(listOf("key ,"), tap(x, y)); assertEquals(listOf("smile"), tap(x, y, 500)); assertEquals("a finger that goes on", listOf("smile"), tap(x, y, 500, 90f)) }
+    mid("123").let { (x, y) -> assertEquals(listOf("key 123"), tap(x, y)); assertEquals(listOf("menu"), tap(x, y, 500)) }
+    mid(" ").let { (x, y) -> assertEquals(listOf("key  "), tap(x, y)) }
+    mid("q").let { (x, y) -> assertEquals(listOf("key q"), tap(x, y)); assertEquals("held", listOf("key 1"), tap(x, y, 500)) }
+    mid("go").let { (x, y) -> assertEquals(listOf("key go"), tap(x, y)) }
+    k.pictures = false
+    assertEquals("no sign, its place belongs to the words", listOf("offer 2"), tap(294f, 25f))
+    k.phrase = " good morning"; k.pictures = true
+    shoot(k, "phrase")
+    assertEquals(listOf("offer -2"), tap(60f, 25f)); assertEquals(listOf("mic"), tap(334f, 25f))
+  }
+
+  @Test fun strip() {
+    k.pictures = true; k.shots = shots
+    val c = listOf(0xFF0B7A5B, 0xFFE0759B, 0xFF50307A, 0xFFE8B416, 0xFF1477C8, 0xFFCC3322).map { hue(it.toInt()) }
+    k.small = { c[(it.id - 1).toInt()] }
+    shoot(k, "strip")
+    assertEquals(listOf("shot i1"), tap(20f, 25f))
+    assertEquals(listOf("shot v2"), tap(70f, 25f))
+    assertEquals(listOf("shot i3"), tap(120f, 25f))
+    assertEquals(listOf("shot v4"), tap(165f, 25f))
+    assertEquals(listOf("pictures"), tap(294f, 25f)); assertEquals(listOf("mic"), tap(334f, 25f))
+    k.small = { null }; shoot(k, "strip-waits")
+    k.hand = 1; k.small = { c[(it.id - 1).toInt()] }; shoot(k, "strip-hand")
+    k.hand = 0; k.query = ""; k.offers = listOf("😂", "🙏"); shoot(k, "query"); assertEquals(emptyList<String>(), tap(352f, 25f))
+  }
+
+  @Test fun others() {
+    k.pictures = true; k.offers = listOf("one", "two", "three")
+    k.looks = Looks(true); shoot(k, "dark", true); k.looks = Looks(false)
+    k.keys = keys("123"); shoot(k, "123"); mid("abc").let { (x, y) -> assertEquals(listOf("menu"), tap(x, y, 500)) }
+    k.keys = keys(lang = "te"); shoot(k, "te"); mid(",").let { (x, y) -> assertEquals(listOf("smile"), tap(x, y, 500)) }
+    k.keys = keys(want = Want.EMAIL); shoot(k, "email")
+    k.keys = keys(marks = false); shoot(k, "nomarks")
+    k.keys = keys("pad", Want.NUMBER); shoot(k, "pad"); assertEquals("nothing over a pad", emptyList<String>(), tap(334f, 10f).filter { it == "mic" || it == "pictures" })
+    k.size = 0.7f; k.keys = keys(wide = 791f); shoot(k, "lies", wide = 1582)
+  }
+
+  @Test fun pages() {
+    val e = EmojiView(a, object : EmojiView.Told {
+      override fun emoji(sign: String) {}
+      override fun letters() {}
+      override fun search() {}
+      override fun delete(round: Int, fromEmoji: Boolean) {}
+      override val used = "😂 🙏 ❤️ 👍 😊 🥰 😍 🎉".split(' ')
+    })
+    lay(e); e.book = EmojiBook(File(System.getProperty("emoji")!!).readLines().asSequence())
+    shoot(e, "emoji")
+    val chosen = ArrayList<String>()
+    val album = Album(a) {}
+    val s = ShotsView(a, album, { chosen += it.key }) { chosen += "closes" }
+    s.show(shots + Shot(7, false, "g", "image/png", now - 3 * 3600_000L, 0) + Shot(8, true, "h", "video/mp4", now - 30 * 3600_000L, 3_700_000) + Shot(9, false, "i", "image/png", now - 90 * 3600_000L, 0))
+    shoot(s, "tray"); assertEquals(532, s.height)
+    shoot(ShotsView(a, album, {}, {}).also { it.show(emptyList()) }, "tray-empty")
+    val w = TalkView(a) {}; shoot(w, "talk")
+  }
+}

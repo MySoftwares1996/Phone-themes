@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- The newest screenshots and screen recordings over the keys. Asked for when they are first wanted. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
 
     <!-- To speak in place of typing: the phone's own speech service. -->
     <queries>
@@ -31,5 +35,19 @@
             android:noHistory="false"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
+            android:name="com.phonethemes.keys.PicturesActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Hands a tapped screenshot or recording to the app that is written in, and only that one. -->
+        <provider
+            android:name="com.phonethemes.keys.Handing"
+            android:authorities="${applicationId}.keyspictures"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

@@ -5,30 +5,28 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 The owner, 31 Dec: "If any apk is required include next build itself." The APK is still started only when the owner says so.
 
-Parked now: `recorder-like-wifi.patch` (compiled, not tried on a phone).
+Parked now: nothing. Everything below goes into the APK that the owner approved on 31 Dec, ~7:30 pm ("Build look 5 and APK"). Nothing of it was tried on a phone.
 
-**Lower keyboard, half written** (`unfinished/keyboard-lower.patch`, not compiled): the row of smile and microphone goes, and the newest
-screenshots and recordings stand over the keys (`Album.kt`, `ShotsView.kt`). The owner chose look 2, then said (31 Dec, ~7:15 pm): "i need the
-different way, give preview, You should Keep space line as previous only". Preview: `preview/keyboard-same-space`, looks 3 to 5; wait for the choice. The patch has
-the lowest row of look 2 in `Layouts.of` and the key "smile": change it to the look that is chosen. Still to write: `KeyboardService` (tray,
-strip, `commitContent`, else the app's share page, `captionBar()` hidden so that Android's two signs go), the switch in Settings, and a
-picture that goes into the open chat of our Messages (`here`). Then one APK with this and the recorder patch (already approved: "Build look 2 and APK").
+- **Lower keyboard, look 5** (`modules/keyboard`): no row under the keys (312 → 266 dp), the space bar as long as before. The comma key held opens
+  the emoji, the 123 key held the menu (languages, settings, other keyboards, one hand, emoji), the microphone stands over the keys at the right. Android's own
+  row under a keyboard is asked to go (`captionBar()`, as Android's own page for keyboards says); whether ColorOS does so is not known.
+- **Newest screenshots and recordings over the keys** (`Album.kt`, `ShotsView.kt`): those of the last hour as the keyboard opens in an empty field, or one made while it
+  is open; typing brings the words back. A tap hands it to the field (`commitContent`), else to that app's share page, else to the phone's list. In our own
+  Messages it goes into the open chat (`here`). Not in passwords, not on a locked phone. Needs "Allow all" for photos and videos; only screenshots and screen recordings are looked for.
+- **Tried on the computer** (Robolectric draws and taps the real Kotlin code): `keyboard-tests/`, 24 tests. To run: put the `.kt.txt` files into
+  `modules/keyboard/android/src/test/java/com/phonethemes/keys/` of a *copy* of the app after prebuild, add `build.gradle.txt` to that module's `build.gradle`, `./gradlew :keyboard:testDebugUnitTest` (~25 s).
 
 - **The recording was missing from the pill since 31 Dec, 4:55 pm** (the owner: "FIX THIS FIRST"). Cause, seen in the film of
   4:53 pm: "Clear" in the Notification Center hid the recorder's notification for 24 hours, as it does with all that Android does not
   let go, and Android then hides every new one of the same number. By air: a recording, a timer or the way somewhere is no longer
-  hidden (`goesOn` in `ringing.ts`). In the patch: what was hidden comes back at once (`Ringing.bringBack`); without it that
-  happens by itself on 1 Jan, about 4:55 pm.
+  hidden (`goesOn` in `ringing.ts`). In this APK: what was hidden comes back at once (`Ringing.bringBack`).
 - **Screen record without the side bar** (the owner: "don't use the side bar option, you should implement normal like Wifi"): only the
-  phone's own switch in its quick settings, under the still picture. The patch takes the side bar out for the start, Stop and Pause; by
-  air it is only switched off (`recorderWay.ts`), and an APK that remembers that way may close the Control Center first.
+  phone's own switch in its quick settings, under the still picture. The side bar is out of the code for the start, Stop and Pause; for
+  older APKs it is switched off by air (`recorderWay.ts`).
   Not known: whether ColorOS's switch is found now. In the films of 30 Dec it was not pressed; the repair since then was not
   tried there, as the side bar came first. Pause has no other way left than the recorder's own notification, bar and card.
 
-Waiting for the owner's choice (preview only, no code; needs an APK): `preview/keyboard-lower`. The keyboard without its lowest
-row (smile and microphone in the keypad itself) and with the newest screenshots and recordings over the keys. To check first:
-whether ColorOS lets the keyboard hide the two small signs at the foot (`WindowInsets.Type.captionBar()`), and what an app
-does with a video from a keyboard (`contentMimeTypes`; Android's page speaks of pictures only).
+Previews: `preview/keyboard-lower` (looks 1 and 2), `preview/keyboard-same-space` (looks 3 to 5).
 
 ## By air to that APK (fingerprint a3b5c9dd), after the film of 6:36 pm (JavaScript only; nothing tried on a phone)
 

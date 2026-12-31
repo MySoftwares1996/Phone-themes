@@ -130,15 +130,15 @@ internal object Ringing {
   /**
    * As long as one is hidden for a while, Android passes over everything its app posts under the same number: the next alarm rang
    * unseen. The launcher hid some for a day when they were swiped away. They come back with what they say now; one whose app
-   * has taken it away in the meantime does not.
+   * has taken it away in the meantime does not. So it was with the recorder after one "Clear" (the owner's film of 31 Dec, 4:54 pm).
    */
   fun bringBack() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val service = NotificationCenterService.instance ?: return
     runCatching {
-      val hidden = service.snoozedNotifications.orEmpty().filter { !it.isClearable && isAlarm(it) }
+      val hidden = service.snoozedNotifications.orEmpty().filter { !it.isClearable && (isAlarm(it) || Running.lasts(it)) }
       hidden.forEach { service.snoozeNotification(it.key, 100L) }
-      if (hidden.isNotEmpty()) Log.w(TAG, "Alarm: ${hidden.size} hidden brought back")
+      if (hidden.isNotEmpty()) Log.w(TAG, "Alarm or recording: ${hidden.size} hidden brought back")
     }.onFailure { Log.w(TAG, "Alarm: none brought back (${it.javaClass.simpleName})") }
   }
 

@@ -12,7 +12,7 @@ import { noted } from '../support/errorLog';
 import { Chat } from './Chat';
 import { List } from './List';
 import { askForMessages, letMessagesIn, openAppList } from './ask';
-import { Native, onNative, type Asked, type Chat as ChatOf, type Who } from './native';
+import { Native, onNative, parseAsked as parse, type Asked, type Chat as ChatOf, type Who } from './native';
 import { NewMessage } from './NewMessage';
 import { glide, Glass, Icon, Slide } from './parts';
 import { keyOf } from './logic';
@@ -61,14 +61,6 @@ export function NotYet() {
 type Page = { key: number; open: boolean } & ({ of: 'new'; asked?: Asked } | { of: 'chat'; thread: number; who: Who[]; text?: string; picture?: string });
 /** Each page of its own, also the same chat opened twice. */
 let count = 0;
-
-function parse(json: string | null | undefined): Asked | null {
-  try {
-    return json ? (JSON.parse(json) as Asked) : null;
-  } catch {
-    return null;
-  }
-}
 
 /** The list steps back a little and darkens while a page lies over it. */
 function Under({ covered, children }: { covered: boolean; children: ReactNode }) {
@@ -123,7 +115,11 @@ function App({ asked }: { asked?: string }) {
         const people = await Native.people().catch(() => []);
         return openWith(what.to.map((number) => people.find((p) => keyOf(p.number) === keyOf(number)) ?? { number, name: null, photo: null, star: false }), what);
       }
-      if (what.text || what.picture) put({ key: ++count, open: true, of: 'new', asked: what });
+      if (!what.text && !what.picture) return;
+      const page: Page = { key: ++count, open: true, of: 'new', asked: what };
+      // An open chat takes it itself (Chat.tsx).
+      if (what.here) setPages((all) => (all.findLast((p) => p.open)?.of === 'chat' ? all : [...all, page]));
+      else put(page);
     },
     [openChat, openWith, put],
   );

@@ -13,7 +13,7 @@ import { noted } from '../support/errorLog';
 import { Bubble } from './Bubble';
 import { HEARTS, Hold, Planned } from './Layers';
 import { dayTime, isNumber, linesOf, nameOf, showFor, smsCount, titleOf, type Line } from './logic';
-import { Native, onBack, type File, type Message, type Plan, type Who } from './native';
+import { Native, onBack, onNative, parseAsked, type File, type Message, type Plan, type Who } from './native';
 import { Come, Face, Glass, Icon, Menu, Over, type Choice, type IconName } from './parts';
 import { isLarge, LargeShow, SHOWS, type Show } from './Shows';
 import { now as state, pinnedOf, readChats, removeChats, setDraft, setHeart, togglePin, toggleQuiet, useMessages, watch } from './store';
@@ -105,6 +105,15 @@ export function Chat({ thread, who, text: given, picture: added, active, onClose
       Native.showing(0);
     };
   }, [active, thread]);
+
+  // A screenshot that was tapped on the theme's own keyboard, for this chat.
+  useEffect(() => {
+    if (!active) return;
+    return onNative('open', (json) => {
+      const what = parseAsked(json);
+      if (what?.here && what.picture) setPicture(what.picture);
+    });
+  }, [active]);
 
   const draft = useRef(text);
   useEffect(() => {

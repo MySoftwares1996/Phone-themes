@@ -73,7 +73,6 @@ class EmojiView(context: Context, private val told: Told) : View(context) {
     set(value) { field = value; fresh() }
   var size = 1f
     set(value) { field = value; requestLayout() }
-  var low = true
 
   private val dp = resources.displayMetrics.density
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -88,11 +87,11 @@ class EmojiView(context: Context, private val told: Told) : View(context) {
   private class Part(val name: String, val list: List<Emoji>, var x: Float = 0f, var w: Float = 0f)
   private var parts: List<Part> = emptyList()
   private var at = 0f
-  private val cell get() = min(43 * dp * min(1.1f, size), (height - 74 * ky - 58 * dp) / 4)
+  private val cell get() = min(43 * dp * min(1.1f, size), (foot - 21 * dp - top) / 4)
   private val rows get() = 4
   private val ky get() = dp * size
 
-  override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), ((if (low) Layouts.WHOLE else 266f) * ky).toInt())
+  override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (Layouts.WHOLE * ky).toInt())
   override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) = place()
 
   /** As the page opens: those used last are put in front again. */
@@ -118,8 +117,8 @@ class EmojiView(context: Context, private val told: Told) : View(context) {
   private val most get() = max(0f, (parts.lastOrNull()?.let { it.x + it.w } ?: 0f) + 10 * dp - width)
   private val now get() = parts.lastOrNull { it.x <= at + 40 * dp } ?: parts.firstOrNull()
 
-  private val top get() = 74 * ky
-  private val foot get() = height - 36 * dp
+  private val top get() = 67 * ky
+  private val foot get() = height - 24 * dp
 
   private fun text(canvas: Canvas, t: String, paint: Paint, x: Float, y: Float, px: Float, colour: Int) {
     paint.textSize = px
@@ -140,7 +139,7 @@ class EmojiView(context: Context, private val told: Told) : View(context) {
     text(canvas, "Search Emoji", head, 44 * dp, box.centerY(), 16 * dp, looks.dim)
     head.typeface = Looks.words(600)
     canvas.save()
-    canvas.clipRect(0f, 48 * ky, width.toFloat(), foot - 24 * dp)
+    canvas.clipRect(0f, 46 * ky, width.toFloat(), foot - 20 * dp)
     for ((i, p) in parts.withIndex()) {
       if (p.x + p.w < at - 200 * dp || p.x > at + width) continue
       // The heading waits at the edge for as long as its emoji are there.
@@ -148,7 +147,7 @@ class EmojiView(context: Context, private val told: Told) : View(context) {
       val name = p.name.uppercase()
       head.textSize = 13 * dp
       val x = min(max(p.x - at + 4 * dp, 14 * dp), after - at - head.measureText(name) - 10 * dp)
-      text(canvas, name, head, x, 60 * ky, 13 * dp, looks.dim)
+      text(canvas, name, head, x, 56 * ky, 13 * dp, looks.dim)
       val first = max(0, ((at - p.x) / cell).toInt())
       val last = min(((at + width - p.x) / cell).toInt(), (p.list.size - 1) / rows)
       for (c in first..last) for (r in 0 until rows) {
@@ -161,7 +160,7 @@ class EmojiView(context: Context, private val told: Told) : View(context) {
     text(canvas, "ABC", words, 34 * dp, foot, 17 * dp, looks.ink)
     text(canvas, Looks.sign(Looks.BACK), signs, width - 34 * dp, foot, 25 * dp, looks.ink)
     fill.color = looks.other
-    box.set(62 * dp, foot - 19 * dp, width - 62 * dp, foot + 19 * dp)
+    box.set(62 * dp, foot - 18 * dp, width - 62 * dp, foot + 18 * dp)
     canvas.drawRoundRect(box, 19 * dp, 19 * dp, fill)
     val w = (box.width() - 12 * dp) / max(1, parts.size)
     for ((i, p) in parts.withIndex()) text(canvas, signOf(p.name), signs, box.left + 6 * dp + w * (i + 0.5f), foot, min(20 * dp, w * 0.8f), if (p === now) looks.blue else looks.dim)
@@ -222,15 +221,15 @@ class EmojiView(context: Context, private val told: Told) : View(context) {
         pushes = !scroller.isFinished
         scroller.forceFinished(true)
         speed = VelocityTracker.obtain()
-        deletes = e.y > foot - 24 * dp && e.x > width - 62 * dp
+        deletes = e.y > foot - 21 * dp && e.x > width - 62 * dp
         round = 0
-        if (deletes) { told.delete(0, true); main.postDelayed(repeat, 420) } else if (e.y in top..foot - 24 * dp) main.postDelayed(held, 340)
+        if (deletes) { told.delete(0, true); main.postDelayed(repeat, 420) } else if (e.y in top..foot - 21 * dp) main.postDelayed(held, 340)
       }
       MotionEvent.ACTION_MOVE -> {
         speed?.addMovement(e)
         val t = tones
         if (t != null) { ((e.x - t.at.left - 6 * dp) / t.each).toInt().coerceIn(0, t.list.size - 1).let { if (it != t.on) { t.on = it; invalidate() } } }
-        else if (!deletes && downY < foot - 24 * dp) {
+        else if (!deletes && downY < foot - 21 * dp) {
           if (!pushes && abs(e.x - downX) > slop) { pushes = true; main.removeCallbacks(held); downX = e.x }
           if (pushes) { at = (downAt + downX - e.x).coerceIn(0f, most); invalidate() }
         }
@@ -258,8 +257,8 @@ class EmojiView(context: Context, private val told: Told) : View(context) {
   private fun touched(x: Float, y: Float) {
     when {
       y < 46 * ky -> told.search()
-      y > foot - 26 * dp && x < 62 * dp -> told.letters()
-      y > foot - 26 * dp && x < width - 62 * dp -> {
+      y > foot - 21 * dp && x < 62 * dp -> told.letters()
+      y > foot - 21 * dp && x < width - 62 * dp -> {
         val w = (width - 136 * dp) / max(1, parts.size)
         val p = parts.getOrNull(((x - 68 * dp) / w).toInt().coerceIn(0, parts.size - 1)) ?: return
         val to = if (p === parts.first()) 0f else min(most, p.x - 10 * dp)

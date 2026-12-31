@@ -1,5 +1,7 @@
 package com.phonethemes.keys
 
+import android.content.ClipData
+import android.content.ClipDescription
 import android.content.Intent
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
@@ -19,6 +21,7 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputContentInfo
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -60,6 +63,17 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
   private var asks = 0
   private var talked = false
 
+  /** The newest screenshots and recordings, and whether they may be shown in this field at all. */
+  private lateinit var album: Album
+  private var shots: List<Shot> = emptyList()
+  private var shotsHere = false
+  /** They have been read since this field was opened: what comes now was made just now. */
+  private var shotsKnown = false
+  /** They stand over the keys, until something is typed. */
+  private var strip = false
+  private var justMade = false
+  private val sent = HashSet<String>()
+
   override val language: String get() = options.language
   override val used: List<String> get() = options.emoji
 
@@ -89,6 +103,7 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
   override fun onCreate() {
     super.onCreate()
     options = Options(this)
+    album = Album(this) { readShots() }
     running = this
     worker = HandlerThread("keyboard", android.os.Process.THREAD_PRIORITY_DISPLAY).also { it.start(); back = Handler(it.looper) }
     back?.post { runCatching { guess(options.language) }.onFailure { Log.w(TAG, "words: $it") } }
@@ -97,6 +112,7 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
   override fun onDestroy() {
     if (running === this) running = null
     talk?.stop()
+    album.close()
     save()
     worker?.quitSafely()
     super.onDestroy()
@@ -118,9 +134,10 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
   private val isDark get() = when (options.look) { "light" -> false; "dark" -> true; else -> applicationContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES }
 
   private inner class Board {
-    val keys = KeysView(this@KeyboardService, this@KeyboardService)
+    val keys = KeysView(this@KeyboardService, this@KeyboardService).apply { small = { album.small(it) { invalidate() } } }
     val emoji = EmojiView(this@KeyboardService, this@KeyboardService).apply { visibility = View.GONE }
     val wave = TalkView(this@KeyboardService) { endTalk() }.apply { visibility = View.GONE }
+    val tray = ShotsView(this@KeyboardService, album, ::send) { feel(1); showTray(false) }.apply { visibility = View.GONE }
     val root = FrameLayout(this@KeyboardService)
     var looks = Looks(false)
     private var menu: View? = null
@@ -128,7 +145,7 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
     init {
       root.clipChildren = false
       root.layoutDirection = View.LAYOUT_DIRECTION_LTR
-      for (v in listOf(keys, emoji, wave)) root.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+      for (v in listOf(keys, emoji, wave, tray)) root.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
       keys.onWide = { main.post { draw() } }
       // Down to the edge of the screen: where Android leaves the foot to the keyboard, its line needs room there.
       root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> foot() }
@@ -168,15 +185,19 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
         val p = (8 * dp).toInt()
         setPadding(p, p, p, p)
       }
-      val high = (44 * dp).toInt()
+      // As much as there is over the foot of the keys: a small keyboard, or a phone on its side, has lower lines.
+      val lines = options.languages.size + 3
+      val high = ((keys.height - 24 * dp) / lines).coerceAtMost(42 * dp).toInt()
       for (l in options.languages) list.addView(line(Layouts.NAMES[l]!!, l == options.language) { speak(l) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, high))
       list.addView(line("Keyboard settings", false) { openSettings() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, high))
+      list.addView(line("Other keyboards", false) { getSystemService(android.view.inputmethod.InputMethodManager::class.java).showInputMethodPicker() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, high))
       val hands = LinearLayout(this@KeyboardService)
+      hands.addView(line("Emoji", false, Looks.SMILE) { smile() }, LinearLayout.LayoutParams(0, high, 1f))
       for ((side, sign) in listOf(-1 to Looks.LEFT, 0 to Looks.KEYPAD, 1 to Looks.RIGHT)) hands.addView(line(if (side < 0) "Left hand" else if (side > 0) "Right hand" else "Both hands", options.hand == side, sign) { options.hand = side; draw() }, LinearLayout.LayoutParams(0, high, 1f))
       list.addView(hands)
       val whole = FrameLayout(this@KeyboardService).apply {
         setOnClickListener { closeMenu() }
-        addView(list, FrameLayout.LayoutParams((228 * dp).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { leftMargin = (8 * dp).toInt(); bottomMargin = (56 * dp * keys.size).toInt() })
+        addView(list, FrameLayout.LayoutParams((228 * dp).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { leftMargin = (8 * dp).toInt(); bottomMargin = (keys.height - lines * high - 20 * dp).coerceIn(4 * dp, 60 * dp).toInt() })
       }
       root.addView(whole, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, keys.height))
       list.pivotX = 20 * dp
@@ -196,16 +217,18 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
     val looks = Looks(isDark)
     val lies = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     // On a phone on its side the keys must leave room for what is written.
-    val size = if (lies) (resources.configuration.screenHeightDp * 0.56f / Layouts.WHOLE).coerceIn(0.5f, 1f) else options.size
+    val size = if (lies) (resources.configuration.screenHeightDp * 0.52f / Layouts.WHOLE).coerceIn(0.5f, 1f) else options.size
     b.looks = looks
     b.root.background = GradientDrawable().apply { setColor(looks.board); val r = 26 * dp; cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }
-    b.keys.looks = looks; b.emoji.looks = looks; b.wave.looks = looks
-    b.keys.size = size; b.emoji.size = size; b.wave.size = size
+    b.keys.looks = looks; b.emoji.looks = looks; b.wave.looks = looks; b.tray.looks = looks
+    b.keys.size = size; b.emoji.size = size; b.wave.size = size; b.tray.size = size
     b.keys.bubbles = options.bubbles && !secret
     window?.window?.let { w ->
       @Suppress("DEPRECATION")
       w.navigationBarColor = looks.board
       if (Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false
+      // Android's own row under a keyboard (an arrow, and a sign for other keyboards, which our menu has): not needed.
+      if (Build.VERSION.SDK_INT >= 30) runCatching { w.insetsController?.hide(WindowInsets.Type.captionBar()) }
       if (Build.VERSION.SDK_INT >= 30) w.insetsController?.setSystemBarsAppearance(if (looks.dark) 0 else android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS, android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
     }
   }
@@ -263,8 +286,10 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
       shift = 0
       searching = null
       endTalk(false)
+      showTray(false)
       showEmoji(false)
     }
+    startShots(restarting)
     front = null
     expected = i.initialSelStart
     settled()
@@ -281,6 +306,8 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
     endTalk(false)
     board?.closeMenu()
     board?.keys?.stop()
+    showTray(false)
+    album.watch(false)
     save()
     super.onFinishInputView(finishing)
   }
@@ -321,6 +348,7 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
 
   private fun put(text: String) {
     val c = conn ?: return
+    strip = false
     typedAt = SystemClock.uptimeMillis()
     c.commitText(text, 1)
     front = front?.plus(text)?.takeLast(200)
@@ -336,6 +364,7 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
   }
 
   private fun take(n: Int) {
+    strip = false
     conn?.deleteSurroundingText(n, 0)
     front = front?.dropLast(n)
     if (expected >= 0) expected = (expected - n).coerceAtLeast(0)
@@ -388,6 +417,8 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
     k.offers = o.words
     k.fix = o.fix
     k.phrase = o.phrase
+    k.pictures = shotsHere
+    k.shots = if (strip && shotsHere && code() == null && (justMade || before().isEmpty())) shots.filter { System.currentTimeMillis() - it.at < FRESH_MS && it.key !in sent }.take(6) else emptyList()
     k.invalidate()
   }
 
@@ -646,9 +677,8 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
   override fun cursorEnds() { front = null; draw(); main.postDelayed(looksAgain, 60) }
 
   override fun bothHands() { options.hand = 0; draw() }
-  override fun smileHeld() { feel(1); board?.menu() }
-  override fun smile() { feel(1); showEmoji(true) }
-  override fun micHeld() = mic()
+  override fun menu() { feel(1); board?.menu() }
+  override fun smile() { feel(1); searching = null; showEmoji(true) }
 
   private fun speak(language: String) {
     options.language = language
@@ -665,6 +695,80 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
     runCatching {
       startActivity(packageManager.getLaunchIntentForPackage(packageName)!!.setAction(Intent.ACTION_VIEW).putExtra("phonethemes.page", "keyboard").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }.onFailure { Log.w(TAG, "settings: $it") }
+  }
+
+  // Screenshots and recordings
+
+  private fun startShots(restarting: Boolean) {
+    val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
+    shotsHere = Build.VERSION.SDK_INT >= 33 && options.shots && !secret && !typesKeys && want == Want.TEXT && !Album.locked(this)
+    if (!restarting) {
+      // Where something is looked for, nobody sends a picture: there they come only by their sign.
+      strip = action != EditorInfo.IME_ACTION_SEARCH && action != EditorInfo.IME_ACTION_GO
+      justMade = false
+      shotsKnown = false
+    }
+    val sees = shotsHere && Album.allowed(this)
+    album.watch(sees)
+    if (sees) readShots() else shots = emptyList()
+  }
+
+  private fun readShots() = album.read(48) { list ->
+    if (!shotsHere) return@read
+    val old = shots.map { it.key }.toSet()
+    // Taken while the keyboard is open: over the keys at once, whatever is written already.
+    if (shotsKnown && list.isNotEmpty() && list[0].key !in old && System.currentTimeMillis() - list[0].at < 120_000) { strip = true; justMade = true }
+    shotsKnown = true
+    val same = list.size == shots.size && list.all { it.key in old }
+    shots = list
+    show(offer)
+    board?.tray?.takeIf { it.visibility == View.VISIBLE && !same }?.show(list)
+  }
+
+  override fun pictures() {
+    feel(1)
+    if (!Album.allowed(this)) return PicturesActivity.open(this)
+    showTray(true)
+  }
+
+  private fun showTray(on: Boolean) {
+    val b = board ?: return
+    if (!on && b.tray.visibility != View.VISIBLE) return
+    if (on) b.tray.show(shots)
+    b.tray.visibility = if (on) View.VISIBLE else View.GONE
+    b.keys.visibility = if (on) View.INVISIBLE else View.VISIBLE
+  }
+
+  override fun shot(shot: Shot) = send(shot)
+
+  /** Into the field, where the app takes such a thing from a keyboard; else by its own page for what is shared. */
+  private fun send(shot: Shot) {
+    feel(1)
+    showTray(false)
+    val i = info ?: return
+    val uri = Handing.of(this, shot)
+    val takes = i.contentMimeTypes?.any { ClipDescription.compareMimeTypes(shot.type, it) } == true
+    val inside = takes && runCatching {
+      conn?.commitContent(InputContentInfo(uri, ClipDescription(shot.name, arrayOf(shot.type)), null), InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)
+    }.getOrNull() == true
+    Log.i(TAG, "keyboard: ${if (shot.film) "recording" else "screenshot"} ${if (inside) "taken by the field" else if (takes) "refused by the field" else "shared, the field takes none"}")
+    if (inside || share(i.packageName ?: "", shot, uri)) sent += shot.key
+    show(offer)
+  }
+
+  private fun share(to: String, shot: Shot, uri: android.net.Uri): Boolean {
+    val what = Intent(Intent.ACTION_SEND).setType(shot.type).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    what.clipData = ClipData.newRawUri("", uri)
+    val there = Intent(what).setPackage(to)
+    val ours = to == packageName
+    // The second copy of an app belongs to another user of the phone, whom only the phone's own list reaches.
+    val copy = currentInputBinding?.uid?.let { it / 100_000 != android.os.Process.myUid() / 100_000 } == true
+    val knows = !copy && to.isNotEmpty() && runCatching { packageManager.queryIntentActivities(there, 0).any { it.activityInfo.exported } }.getOrDefault(false)
+    return runCatching {
+      // Our own Messages puts it into the chat that is open.
+      startActivity(if (knows) there.putExtra("phonethemes.here", ours) else Intent.createChooser(what, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      if (!(ours && knows)) requestHideSelf(0)
+    }.onFailure { Log.w(TAG, "keyboard: not shared: $it") }.isSuccess
   }
 
   // Emoji
@@ -757,6 +861,8 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
     private var running: KeyboardService? = null
     /** The words it has learnt are to be forgotten: also those in memory. */
     fun forget() { running?.let { s -> s.back?.post { s.learnt = Learnt("").also { l -> s.guesses.values.forEach { it.learnt = l } } } } }
+    /** So long a screenshot is new. */
+    private const val FRESH_MS = 3600_000L
     private const val TAG = "PhoneThemes"
     private val TONGUES = mapOf("en" to "en-IN", "te" to "te-IN", "hi" to "hi-IN")
     private val SIGNS = mapOf(

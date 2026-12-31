@@ -114,6 +114,19 @@ test('words of another app wait in the field until the person sends them', async
   expect(mockPhone.sent).toEqual([]);
 });
 
+test('a screenshot tapped on our own keyboard goes into the chat that is open; without one it asks to whom', async () => {
+  const uri = 'content://ours.keyspictures/image/5';
+  const comes = () => act(async () => { for (const l of mockPhone.listeners.open ?? []) (l as unknown as (e: { json: string }) => void)({ json: JSON.stringify({ picture: uri, here: true }) }); });
+  await open({ thread: 7 });
+  await s.type('Message', 'Look');
+  await comes();
+  await settle();
+  expect(s.field('Message').props.value).toBe('Look');
+  await s.tap('Send');
+  await settle();
+  expect(mockPhone.sent).toEqual([expect.objectContaining({ text: 'Look', picture: uri, to: ['9800000002'] })]);
+});
+
 test('send later is a plan, not a message', async () => {
   await open({ thread: 7 });
   await s.type('Message', 'Happy birthday');

@@ -1,0 +1,162 @@
+package com.phonethemes.keys
+
+import android.Manifest
+import android.content.*
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.net.Uri
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.text.InputType
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.*
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowContentResolver
+
+/** The whole keyboard in a field, with made-up pictures in the phone's store. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w360dp-h791dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class TryShots {
+  class Row(val id: Long, val film: Boolean, val name: String, val type: String, val at: Long)
+  class Store : ContentProvider() {
+    val rows = ArrayList<Row>(); val asked = ArrayList<String>()
+    override fun onCreate() = true
+    override fun query(u: Uri, p: Array<out String>?, b: Bundle?, c: CancellationSignal?): Cursor {
+      asked += "$u ${b?.getString(ContentResolver.QUERY_ARG_SQL_SELECTION)}"
+      val m = MatrixCursor(p)
+      for (r in rows.filter { it.film == u.path!!.contains("video") }.sortedByDescending { it.at }) m.addRow(listOf(r.id, r.name, r.type, r.at / 1000) + if (r.film) listOf(48000L) else emptyList())
+      return m
+    }
+    override fun query(u: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?) = query(u, p, null, null)
+    override fun getType(u: Uri) = "image/png"
+    override fun insert(u: Uri, v: ContentValues?): Uri? = null
+    override fun delete(u: Uri, s: String?, a: Array<out String>?) = 0
+    override fun update(u: Uri, v: ContentValues?, s: String?, a: Array<out String>?) = 0
+  }
+  private val store = Store()
+  private val app get() = RuntimeEnvironment.getApplication()
+  private val now = System.currentTimeMillis()
+  private fun allow() = shadowOf(app).grantPermissions(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
+  @Before fun begin() {
+    ShadowContentResolver.registerProviderInternal("media", store)
+    store.rows += Row(1, false, "Screenshot_1.png", "image/png", now - 60_000)
+    store.rows += Row(2, true, "Record_2.mp4", "video/mp4", now - 120_000)
+    store.rows += Row(3, false, "Screenshot_old.png", "image/png", now - 5 * 3600_000L)
+  }
+  private val TEXT = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+  /** The album reads on a thread of its own. */
+  private fun wait(r: KbTest.Rig) { repeat(12) { Thread.sleep(15); r.idle(60) } }
+  private val got = ArrayList<String>()
+  private fun rig(type: Int = TEXT, action: Int = 0, takes: Array<String>? = null, set: (Options) -> Unit = {}): KbTest.Rig {
+    val r = KbTest.Rig(type, action, set)
+    r.info.contentMimeTypes = takes; r.info.packageName = "chat.app"
+    val f = android.inputmethodservice.InputMethodService::class.java.getDeclaredField("mStartedInputConnection").apply { isAccessible = true }
+    f.set(r.service, object : InputConnectionWrapper(f.get(r.service) as InputConnection, true) {
+      override fun commitContent(i: InputContentInfo, flags: Int, o: Bundle?): Boolean { got += "${i.contentUri} ${i.description.getMimeType(0)} $flags"; return true }
+    })
+    wait(r); r.shot("rig"); return r
+  }
+  private fun KbTest.Rig.keysShown() = keys.shots.map { it.key }
+
+  @Test fun intoTheField() {
+    allow()
+    val r = rig(takes = arrayOf("image/*"))
+    assertEquals(listOf("i1", "v2"), r.keysShown())
+    println(store.asked.take(2).joinToString("\n"))
+    r.shot("40-strip")
+    r.tapAt(40f, 50f)
+    assertEquals(listOf("content://${app.packageName}.keyspictures/image/1 image/png 1"), got)
+    assertNull(shadowOf(app).nextStartedActivity)
+    assertEquals("the one that was sent goes", listOf("v2"), r.keysShown())
+    // A film, which this field does not take: the app's share page or the phone's list.
+    r.tapAt(40f, 50f)
+    assertEquals(1, got.size)
+    val i = shadowOf(app).nextStartedActivity
+    assertEquals(Intent.ACTION_CHOOSER, i.action)
+    val inner = i.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
+    assertEquals("video/mp4", inner.type); assertTrue(inner.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+    assertEquals("content://${app.packageName}.keyspictures/video/2", inner.clipData!!.getItemAt(0).uri.toString())
+  }
+
+  @Test fun wordsComeBack() {
+    allow()
+    val r = rig()
+    assertEquals(2, r.keysShown().size)
+    r.type("he")
+    assertEquals(0, r.keysShown().size); assertTrue(r.offers().isNotEmpty())
+    r.shot("41-typed")
+    // One more made while something is written already.
+    store.rows += Row(9, false, "Screenshot_9.png", "image/png", now)
+    app.contentResolver.notifyChange(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, null)
+    r.idle(900); wait(r)
+    assertEquals(listOf("i9", "i1", "v2"), r.keysShown())
+    r.type("l"); assertEquals(0, r.keysShown().size)
+  }
+
+  @Test fun tray() {
+    allow()
+    val r = rig(takes = arrayOf("image/png"))
+    r.type("hi")
+    r.tapAt(588f, 50f)
+    val t = (r.root as ViewGroup).getChildAt(3)
+    assertEquals(View.VISIBLE, t.visibility); assertEquals(View.INVISIBLE, r.keys.visibility)
+    r.shot("42-tray")
+    val cells = ArrayList<View>(); t.findViewsWithText(cells, "Screenshot, ", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+    assertEquals(2, cells.size)
+    cells[1].performClick(); r.idle()
+    assertEquals(listOf("content://${app.packageName}.keyspictures/image/3 image/png 1"), got)
+    assertEquals(View.GONE, t.visibility); assertEquals(View.VISIBLE, r.keys.visibility)
+    r.tapAt(588f, 50f); assertEquals(View.VISIBLE, t.visibility)
+    val x = ArrayList<View>(); t.findViewsWithText(x, "Back to the keys", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION); x[0].performClick()
+    assertEquals(View.GONE, t.visibility)
+    r.type("t"); assertTrue(r.text.endsWith("t"))
+  }
+
+  @Test fun notAllowed() {
+    val r = rig()
+    assertEquals(0, r.keysShown().size); assertTrue(r.keys.pictures); assertTrue(store.asked.isEmpty())
+    r.tapAt(588f, 50f)
+    assertEquals(PicturesActivity::class.java.name, shadowOf(app).nextStartedActivity.component!!.className)
+  }
+
+  @Test fun hidden() {
+    allow()
+    val p = rig(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+    assertFalse(p.keys.pictures); assertEquals(0, p.keysShown().size)
+    val s = rig(InputType.TYPE_CLASS_TEXT, EditorInfo.IME_ACTION_SEARCH)
+    assertTrue(s.keys.pictures); assertEquals(0, s.keysShown().size)
+    val off = rig { it.saved.edit().putBoolean("shots", false).commit() }
+    assertFalse(off.keys.pictures); assertEquals(0, off.keysShown().size)
+  }
+
+  @Test fun locked() {
+    allow()
+    shadowOf(app.getSystemService(android.app.KeyguardManager::class.java)).setKeyguardLocked(true)
+    val r = rig(); assertFalse(r.keys.pictures); assertEquals(0, r.keysShown().size)
+  }
+
+  @Test fun codeFirst() {
+    allow()
+    val r = rig { it.saved.edit().putString(Options.CODE, "482913 $now").commit() }
+    assertEquals(listOf("482913"), r.offers()); assertEquals(0, r.keysShown().size)
+  }
+
+  @Test fun menuHasEmoji() {
+    val r = rig()
+    val (x, y) = r.at("123"); r.touch(0, x, y); r.idle(900); r.touch(1, x, y); r.idle(600)
+    r.shot("43-menu")
+    val e = ArrayList<View>(); r.root.findViewsWithText(e, "Emoji", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+    e[0].performClick(); r.idle(300)
+    assertEquals(View.VISIBLE, (r.root as ViewGroup).getChildAt(1).visibility)
+  }
+}
