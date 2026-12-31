@@ -13,6 +13,7 @@ jest.mock('../modules/launcher-kit', () => {
 
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
+import { popupOpen } from '../src/design/Popup';
 import { shapeForDrag, WidgetsPage } from '../src/widgets/WidgetsPage';
 import { WIDGET_INFO, type PlacedWidget, type WidgetType } from '../src/widgets/widgetLayout';
 import { WidgetView } from '../src/widgets/widgets';
@@ -150,6 +151,34 @@ test('holding empty space, not tapping it, opens Settings; holding a widget offe
   expect(empty().props.accessibilityLabel).toBe('Open Settings');
   expect(opened).toHaveBeenCalledTimes(1);
   act(() => tree.unmount());
+});
+
+test('the Home button closes the card of a widget and the page of new ones', () => {
+  const heard = new Set<() => void>();
+  const before = mockFake.kit.addListener;
+  mockFake.kit = Object.assign(mockFake.kit, { addListener: (name: string, hear: () => void) => (name === 'onHomePress' && heard.add(hear), { remove: () => void heard.delete(hear) }) });
+  let tree!: ReturnType<typeof create>;
+  act(() => void (tree = create(<WidgetsPage apps={[]} active onOpenSettings={() => {}} />)));
+  const page = tree.root.findAll((n) => typeof n.type === 'string' && typeof n.props.onLayout === 'function')[0];
+  act(() => page.props.onLayout({ nativeEvent: { layout: { width: 400, height: 800 } } }));
+  const labelled = (name: string) => tree.root.findAll((n) => n.props.accessibilityLabel === name && !!n.props.onPress)[0];
+  const home = () => act(() => [...heard].forEach((hear) => hear()));
+  const hold = () => act(() => tree.root.findAll((n) => typeof n.props.onLongPress === 'function' && n.props.accessibilityLabel !== 'Open Settings')[0].props.onLongPress());
+  hold();
+  expect(labelled('Move widgets')).toBeDefined();
+  home();
+  expect(labelled('Move widgets')).toBeUndefined();
+  expect(popupOpen()).toBe(false);
+  hold();
+  act(() => labelled('Move widgets').props.onPress());
+  act(() => labelled('Add widget').props.onPress());
+  expect(popupOpen()).toBe(true);
+  home();
+  expect(popupOpen()).toBe(false);
+  expect(labelled('Open Settings') ?? tree.root.findAll((n) => n.props.accessibilityLabel === 'Open Settings')[0]).toBeDefined();
+  act(() => tree.unmount());
+  expect(heard.size).toBe(0);
+  mockFake.kit = Object.assign(mockFake.kit, { addListener: before });
 });
 
 test('widgets on a second home screen get dots, and Home goes back to the first', () => {

@@ -1,7 +1,7 @@
 import { Arrival, Arrives } from '../controlcenter/Arrives';
 import { Leaving } from '../design/Comes';
+import { Frost } from '../design/Frost';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { BlurView } from 'expo-blur';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { use, memo, useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { Animated, Keyboard, KeyboardAvoidingView, Linking, ScrollView, StyleSheet, ToastAndroid, View } from 'react-native';
@@ -152,7 +152,7 @@ export function SearchScreen({ blurTarget, apps, onClose, onOpened }: Props) {
   return (
     <Animated.View style={[styles.screen, come && { opacity: come.interpolate({ inputRange: [0, 0.55], outputRange: [0, 1], extrapolate: 'clamp' }) }]}>
       {/* The home screen through frosted glass. Hot or on Battery saver a plain sheet instead: work saved for the phone. */}
-      <BlurView blurTarget={blurTarget} blurMethod={saving ? 'none' : 'dimezisBlurViewSdk31Plus'} intensity={80} tint="dark" style={[StyleSheet.absoluteFill, saving ? styles.plain : styles.frost]} />
+      <Frost blurTarget={blurTarget} blurMethod={saving ? 'none' : 'dimezisBlurViewSdk31Plus'} intensity={80} tint="dark" style={[StyleSheet.absoluteFill, saving ? styles.plain : styles.frost]} />
       <Clear style={styles.flex}>
         <KeyboardAvoidingView style={styles.flex} behavior="padding">
           <ScrollView {...SOFT_SCROLL} style={styles.flex} contentContainerStyle={styles.results} keyboardShouldPersistTaps="handled">

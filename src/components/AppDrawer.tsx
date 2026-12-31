@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, startTransition, useCallback, useEffect, useMemo, useState, type ComponentRef, type RefObject } from 'react';
 import {
@@ -23,6 +22,7 @@ import { groupTitle, useGroupConfig, useGroupMoves } from '../appMenu';
 import { HIDDEN, hiddenGroup, mayOpenHidden } from '../hiddenApps';
 import { useBackLayer } from '../backStack';
 import { over } from '../design/blend';
+import { Frost } from '../design/Frost';
 import { SOFT_SCROLL } from '../design/softScroll';
 import { appGrid, radius, space, type } from '../design/tokens';
 import { usePowerSave } from '../hooks/powerSave';
@@ -315,7 +315,7 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
         {!seamless && <StatusBarBand />}
         {/* The home screen, blurred, under a milky tint. Hot or on Battery saver: no live blur, a plain sheet instead,
             which is real work saved for the phone. */}
-        <BlurView
+        <Frost
           blurTarget={blurTarget}
           blurMethod={glass ? 'dimezisBlurViewSdk31Plus' : 'none'}
           intensity={library ? 0 : 80}
@@ -410,7 +410,7 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
               </View>
             )}
           </Clear>
-        </BlurView>
+        </Frost>
       </Animated.View>
     </ThemeProvider>
   );
