@@ -1,0 +1,804 @@
+diff --git a/modules/keyboard/android/src/main/AndroidManifest.xml b/modules/keyboard/android/src/main/AndroidManifest.xml
+index 8d465be..c4ba34a 100644
+--- a/modules/keyboard/android/src/main/AndroidManifest.xml
++++ b/modules/keyboard/android/src/main/AndroidManifest.xml
+@@ -1,6 +1,10 @@
+ <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+     <uses-permission android:name="android.permission.VIBRATE" />
++    <!-- The newest screenshots and screen recordings over the keys. Asked for when they are first wanted. -->
++    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
++    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
++    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+ 
+     <!-- To speak in place of typing: the phone's own speech service. -->
+     <queries>
+@@ -31,5 +35,19 @@
+             android:noHistory="false"
+             android:taskAffinity=""
+             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
++
++        <activity
++            android:name="com.phonethemes.keys.PicturesActivity"
++            android:excludeFromRecents="true"
++            android:exported="false"
++            android:taskAffinity=""
++            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
++
++        <!-- Hands a tapped screenshot or recording to the app that is written in, and only that one. -->
++        <provider
++            android:name="com.phonethemes.keys.Handing"
++            android:authorities="${applicationId}.keyspictures"
++            android:exported="false"
++            android:grantUriPermissions="true" />
+     </application>
+ </manifest>
+diff --git a/modules/keyboard/android/src/main/java/com/phonethemes/keys/Album.kt b/modules/keyboard/android/src/main/java/com/phonethemes/keys/Album.kt
+new file mode 100644
+index 0000000..fc1e0bd
+--- /dev/null
++++ b/modules/keyboard/android/src/main/java/com/phonethemes/keys/Album.kt
+@@ -0,0 +1,195 @@
++package com.phonethemes.keys
++
++import android.Manifest
++import android.app.Activity
++import android.app.KeyguardManager
++import android.content.ContentProvider
++import android.content.ContentUris
++import android.content.ContentValues
++import android.content.Context
++import android.content.Intent
++import android.content.pm.PackageManager
++import android.database.ContentObserver
++import android.database.Cursor
++import android.database.MatrixCursor
++import android.graphics.Bitmap
++import android.net.Uri
++import android.os.Binder
++import android.os.Build
++import android.os.Bundle
++import android.os.Handler
++import android.os.Looper
++import android.os.ParcelFileDescriptor
++import android.os.SystemClock
++import android.provider.MediaStore
++import android.provider.OpenableColumns
++import android.provider.Settings
++import android.util.Log
++import android.util.LruCache
++import android.util.Size
++import android.widget.Toast
++import java.io.FileNotFoundException
++import java.util.concurrent.Executors
++
++/** A screenshot, or a recording of the screen ([film], [long] ms). [at]: when it was made, in ms. */
++class Shot(val id: Long, val film: Boolean, val name: String, val type: String, val at: Long, val long: Long) {
++  val key get() = if (film) "v$id" else "i$id"
++  val place: Uri get() = ContentUris.withAppendedId(if (film) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
++}
++
++/** The newest screenshots and screen recordings of the phone, and nothing else of its pictures. */
++class Album(private val context: Context, private val changed: () -> Unit) {
++  private val main = Handler(Looper.getMainLooper())
++  private val worker = Executors.newSingleThreadExecutor()
++  private val pictures = object : LruCache<String, Bitmap>(12 * 1024) { override fun sizeOf(key: String, value: Bitmap) = value.byteCount / 1024 }
++  private val asked = HashSet<String>()
++  private val tells = Runnable { changed() }
++  private val eye = object : ContentObserver(main) {
++    // One new picture is told of several times.
++    override fun onChange(self: Boolean) { main.removeCallbacks(tells); main.postDelayed(tells, 500) }
++  }
++  private var looks = false
++
++  fun watch(on: Boolean) {
++    if (on == looks) return
++    if (on) looks = runCatching {
++      for (all in listOf(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)) context.contentResolver.registerContentObserver(all, true, eye)
++    }.isSuccess
++    else { looks = false; main.removeCallbacks(tells); runCatching { context.contentResolver.unregisterContentObserver(eye) } }
++  }
++
++  fun close() { watch(false); worker.shutdownNow() }
++
++  /** The newest first; told on the main thread. */
++  fun read(most: Int, then: (List<Shot>) -> Unit) {
++    if (!allowed(context)) return then(emptyList())
++    run {
++      val all = (find(false, most) + find(true, most)).sortedByDescending { it.at }.take(most)
++      main.post { then(all) }
++    }
++  }
++
++  private fun run(what: () -> Unit) { runCatching { worker.execute { runCatching(what).onFailure { Log.w(TAG, "pictures: $it") } } } }
++
++  private fun find(film: Boolean, most: Int): List<Shot> {
++    if (Build.VERSION.SDK_INT < 29) return emptyList()
++    val path = MediaStore.MediaColumns.RELATIVE_PATH
++    val name = MediaStore.MediaColumns.DISPLAY_NAME
++    // The makers' own folders and names: Pictures/Screenshots, DCIM/Screenshots, Movies/ScreenRecorder, DCIM/Screen recordings, "Record_2026-…".
++    val which = if (film) listOf("$path LIKE '%screen%rec%'", "$path LIKE '%screenshot%'", "$name LIKE '%screen%rec%'", "$name LIKE 'record\\_%' ESCAPE '\\'")
++    else listOf("$path LIKE '%screenshot%'", "$name LIKE '%screenshot%'", "$name LIKE '%screen_shot%'")
++    val from = if (film) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
++    val columns = arrayOf(MediaStore.MediaColumns._ID, name, MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.DATE_ADDED) + if (film) arrayOf(MediaStore.MediaColumns.DURATION) else emptyArray()
++    val out = ArrayList<Shot>()
++    val how = Bundle().apply {
++      putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, which.joinToString(" OR "))
++      putString(android.content.ContentResolver.QUERY_ARG_SQL_SORT_ORDER, "${MediaStore.MediaColumns.DATE_ADDED} DESC")
++      putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, most)
++    }
++    context.contentResolver.query(from, columns, how, null)?.use { c ->
++      while (c.moveToNext() && out.size < most) out += Shot(
++        c.getLong(0), film, c.getString(1) ?: "", c.getString(2) ?: if (film) "video/mp4" else "image/png", c.getLong(3) * 1000, if (film) c.getLong(4) else 0,
++      )
++    }
++    return out
++  }
++
++  /** Its small picture, or null while that is being fetched: [then] tells when it is there. */
++  fun small(shot: Shot, then: () -> Unit): Bitmap? {
++    pictures.get(shot.key)?.let { return it }
++    if (Build.VERSION.SDK_INT < 29 || !asked.add(shot.key)) return null
++    run {
++      val got = runCatching { context.contentResolver.loadThumbnail(shot.place, Size(256, 256), null) }.getOrNull()
++      main.post {
++        if (got != null) pictures.put(shot.key, got)
++        asked.remove(shot.key)
++        if (got != null) then()
++      }
++    }
++    return null
++  }
++
++  companion object {
++    private const val TAG = "PhoneThemes"
++    /** All pictures and films, not only some that were picked: a new screenshot would never be among those. */
++    fun allowed(context: Context) = Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED &&
++      context.checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) == PackageManager.PERMISSION_GRANTED
++    /** On a locked phone nothing of them is shown. */
++    fun locked(context: Context) = context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
++  }
++}
++
++/**
++ * Hands one of them to the app that is written in, with a right to read just that one. It stays where it is: a long recording
++ * would take its time to be copied.
++ */
++class Handing : ContentProvider() {
++  override fun onCreate() = true
++
++  private fun real(uri: Uri): Uri {
++    val part = uri.pathSegments
++    val id = part.getOrNull(1)?.toLongOrNull() ?: throw FileNotFoundException("$uri")
++    return ContentUris.withAppendedId(if (part[0] == "video") MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
++  }
++
++  /** As this app itself: the one that asks has no right to the phone's pictures, only to this one from here. */
++  private fun <T> own(what: () -> T): T {
++    val who = Binder.clearCallingIdentity()
++    try { return what() } finally { Binder.restoreCallingIdentity(who) }
++  }
++
++  override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
++    if (mode != "r") throw FileNotFoundException("Only to be read")
++    val at = real(uri)
++    return own { requireNotNull(context).contentResolver.openFileDescriptor(at, "r") }
++  }
++
++  override fun getType(uri: Uri): String? = runCatching { val at = real(uri); own { requireNotNull(context).contentResolver.getType(at) } }.getOrNull()
++
++  override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, order: String?): Cursor {
++    val at = real(uri)
++    val asked = (projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)).filter { it == OpenableColumns.DISPLAY_NAME || it == OpenableColumns.SIZE || it == MediaStore.MediaColumns.MIME_TYPE }.toTypedArray()
++    val out = MatrixCursor(asked, 1)
++    if (asked.isEmpty()) return out
++    own {
++      requireNotNull(context).contentResolver.query(at, asked, null, null, null)?.use { c -> if (c.moveToFirst()) out.addRow(Array<Any?>(asked.size) { c.getString(it) }) }
++    }
++    return out
++  }
++
++  override fun insert(uri: Uri, values: ContentValues?): Uri? = null
++  override fun delete(uri: Uri, selection: String?, args: Array<out String>?) = 0
++  override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<out String>?) = 0
++
++  companion object {
++    fun of(context: Context, shot: Shot): Uri = Uri.parse("content://${context.packageName}.keyspictures/${if (shot.film) "video" else "image"}/${shot.id}")
++  }
++}
++
++/** Asks for the pictures and films. A keyboard can't do that by itself. */
++class PicturesActivity : Activity() {
++  private var began = 0L
++
++  override fun onCreate(state: Bundle?) {
++    super.onCreate(state)
++    if (state != null) return
++    if (Build.VERSION.SDK_INT < 33 || Album.allowed(this)) return finish()
++    began = SystemClock.uptimeMillis()
++    requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO) + if (Build.VERSION.SDK_INT >= 34) arrayOf(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) else emptyArray(), 1)
++  }
++
++  override fun onRequestPermissionsResult(code: Int, asked: Array<out String>, given: IntArray) {
++    if (!Album.allowed(this)) {
++      // Refused for good earlier: Android answers without asking, and only its own page helps.
++      if (began > 0 && SystemClock.uptimeMillis() - began < 400) {
++        Toast.makeText(this, "Tap Permissions, “Photos and videos”, then “Always allow all”", Toast.LENGTH_LONG).show()
++        runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) }
++      } else Toast.makeText(this, "To see new screenshots here, choose “Allow all”", Toast.LENGTH_LONG).show()
++    }
++    finish()
++  }
++
++  companion object {
++    fun open(from: Context) = from.startActivity(Intent(from, PicturesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
++  }
++}
+diff --git a/modules/keyboard/android/src/main/java/com/phonethemes/keys/EmojiView.kt b/modules/keyboard/android/src/main/java/com/phonethemes/keys/EmojiView.kt
+index 0d5866c..2c8edb9 100644
+--- a/modules/keyboard/android/src/main/java/com/phonethemes/keys/EmojiView.kt
++++ b/modules/keyboard/android/src/main/java/com/phonethemes/keys/EmojiView.kt
+@@ -73,7 +73,6 @@ class EmojiView(context: Context, private val told: Told) : View(context) {
+     set(value) { field = value; fresh() }
+   var size = 1f
+     set(value) { field = value; requestLayout() }
+-  var low = true
+ 
+   private val dp = resources.displayMetrics.density
+   private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+@@ -88,11 +87,11 @@ class EmojiView(context: Context, private val told: Told) : View(context) {
+   private class Part(val name: String, val list: List<Emoji>, var x: Float = 0f, var w: Float = 0f)
+   private var parts: List<Part> = emptyList()
+   private var at = 0f
+-  private val cell get() = min(43 * dp * min(1.1f, size), (height - 74 * ky - 58 * dp) / 4)
++  private val cell get() = min(43 * dp * min(1.1f, size), (foot - 21 * dp - top) / 4)
+   private val rows get() = 4
+   private val ky get() = dp * size
+ 
+-  override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), ((if (low) Layouts.WHOLE else 266f) * ky).toInt())
++  override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (Layouts.WHOLE * ky).toInt())
+   override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) = place()
+ 
+   /** As the page opens: those used last are put in front again. */
+@@ -118,8 +117,8 @@ class EmojiView(context: Context, private val told: Told) : View(context) {
+   private val most get() = max(0f, (parts.lastOrNull()?.let { it.x + it.w } ?: 0f) + 10 * dp - width)
+   private val now get() = parts.lastOrNull { it.x <= at + 40 * dp } ?: parts.firstOrNull()
+ 
+-  private val top get() = 74 * ky
+-  private val foot get() = height - 36 * dp
++  private val top get() = 67 * ky
++  private val foot get() = height - 24 * dp
+ 
+   private fun text(canvas: Canvas, t: String, paint: Paint, x: Float, y: Float, px: Float, colour: Int) {
+     paint.textSize = px
+@@ -140,7 +139,7 @@ class EmojiView(context: Context, private val told: Told) : View(context) {
+     text(canvas, "Search Emoji", head, 44 * dp, box.centerY(), 16 * dp, looks.dim)
+     head.typeface = Looks.words(600)
+     canvas.save()
+-    canvas.clipRect(0f, 48 * ky, width.toFloat(), foot - 24 * dp)
++    canvas.clipRect(0f, 46 * ky, width.toFloat(), foot - 20 * dp)
+     for ((i, p) in parts.withIndex()) {
+       if (p.x + p.w < at - 200 * dp || p.x > at + width) continue
+       // The heading waits at the edge for as long as its emoji are there.
+@@ -148,7 +147,7 @@ class EmojiView(context: Context, private val told: Told) : View(context) {
+       val name = p.name.uppercase()
+       head.textSize = 13 * dp
+       val x = min(max(p.x - at + 4 * dp, 14 * dp), after - at - head.measureText(name) - 10 * dp)
+-      text(canvas, name, head, x, 60 * ky, 13 * dp, looks.dim)
++      text(canvas, name, head, x, 56 * ky, 13 * dp, looks.dim)
+       val first = max(0, ((at - p.x) / cell).toInt())
+       val last = min(((at + width - p.x) / cell).toInt(), (p.list.size - 1) / rows)
+       for (c in first..last) for (r in 0 until rows) {
+@@ -161,7 +160,7 @@ class EmojiView(context: Context, private val told: Told) : View(context) {
+     text(canvas, "ABC", words, 34 * dp, foot, 17 * dp, looks.ink)
+     text(canvas, Looks.sign(Looks.BACK), signs, width - 34 * dp, foot, 25 * dp, looks.ink)
+     fill.color = looks.other
+-    box.set(62 * dp, foot - 19 * dp, width - 62 * dp, foot + 19 * dp)
++    box.set(62 * dp, foot - 18 * dp, width - 62 * dp, foot + 18 * dp)
+     canvas.drawRoundRect(box, 19 * dp, 19 * dp, fill)
+     val w = (box.width() - 12 * dp) / max(1, parts.size)
+     for ((i, p) in parts.withIndex()) text(canvas, signOf(p.name), signs, box.left + 6 * dp + w * (i + 0.5f), foot, min(20 * dp, w * 0.8f), if (p === now) looks.blue else looks.dim)
+@@ -222,15 +221,15 @@ class EmojiView(context: Context, private val told: Told) : View(context) {
+         pushes = !scroller.isFinished
+         scroller.forceFinished(true)
+         speed = VelocityTracker.obtain()
+-        deletes = e.y > foot - 24 * dp && e.x > width - 62 * dp
++        deletes = e.y > foot - 21 * dp && e.x > width - 62 * dp
+         round = 0
+-        if (deletes) { told.delete(0, true); main.postDelayed(repeat, 420) } else if (e.y in top..foot - 24 * dp) main.postDelayed(held, 340)
++        if (deletes) { told.delete(0, true); main.postDelayed(repeat, 420) } else if (e.y in top..foot - 21 * dp) main.postDelayed(held, 340)
+       }
+       MotionEvent.ACTION_MOVE -> {
+         speed?.addMovement(e)
+         val t = tones
+         if (t != null) { ((e.x - t.at.left - 6 * dp) / t.each).toInt().coerceIn(0, t.list.size - 1).let { if (it != t.on) { t.on = it; invalidate() } } }
+-        else if (!deletes && downY < foot - 24 * dp) {
++        else if (!deletes && downY < foot - 21 * dp) {
+           if (!pushes && abs(e.x - downX) > slop) { pushes = true; main.removeCallbacks(held); downX = e.x }
+           if (pushes) { at = (downAt + downX - e.x).coerceIn(0f, most); invalidate() }
+         }
+@@ -258,8 +257,8 @@ class EmojiView(context: Context, private val told: Told) : View(context) {
+   private fun touched(x: Float, y: Float) {
+     when {
+       y < 46 * ky -> told.search()
+-      y > foot - 26 * dp && x < 62 * dp -> told.letters()
+-      y > foot - 26 * dp && x < width - 62 * dp -> {
++      y > foot - 21 * dp && x < 62 * dp -> told.letters()
++      y > foot - 21 * dp && x < width - 62 * dp -> {
+         val w = (width - 136 * dp) / max(1, parts.size)
+         val p = parts.getOrNull(((x - 68 * dp) / w).toInt().coerceIn(0, parts.size - 1)) ?: return
+         val to = if (p === parts.first()) 0f else min(most, p.x - 10 * dp)
+diff --git a/modules/keyboard/android/src/main/java/com/phonethemes/keys/KeyboardModule.kt b/modules/keyboard/android/src/main/java/com/phonethemes/keys/KeyboardModule.kt
+index 43bdd53..3f75cd8 100644
+--- a/modules/keyboard/android/src/main/java/com/phonethemes/keys/KeyboardModule.kt
++++ b/modules/keyboard/android/src/main/java/com/phonethemes/keys/KeyboardModule.kt
+@@ -34,6 +34,9 @@ class KeyboardModule : Module() {
+     Function("openList") { context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+     /** Android's question which keyboard to use. */
+     Function("choose") { keyboards.showInputMethodPicker() }
++    /** Whether it may see the phone's screenshots and recordings. */
++    Function("seesPictures") { Album.allowed(context) }
++    Function("askPictures") { PicturesActivity.open(appContext.currentActivity ?: context) }
+     Function("options") { JSONObject(saved.all.filterKeys { it != Options.CODE && it != "emoji" }).toString() }
+     Function("setFlag") { key: String, on: Boolean -> saved.edit().putBoolean(key, on).apply() }
+     Function("setWord") { key: String, value: String -> saved.edit().putString(key, value).apply() }
+diff --git a/modules/keyboard/android/src/main/java/com/phonethemes/keys/KeysView.kt b/modules/keyboard/android/src/main/java/com/phonethemes/keys/KeysView.kt
+index dd7156a..a77bae8 100644
+--- a/modules/keyboard/android/src/main/java/com/phonethemes/keys/KeysView.kt
++++ b/modules/keyboard/android/src/main/java/com/phonethemes/keys/KeysView.kt
+@@ -2,9 +2,11 @@ package com.phonethemes.keys
+ 
+ import android.annotation.SuppressLint
+ import android.content.Context
++import android.graphics.Bitmap
+ import android.graphics.Canvas
+ import android.graphics.Paint
+ import android.graphics.Path
++import android.graphics.Rect
+ import android.graphics.RectF
+ import android.os.Handler
+ import android.os.Looper
+@@ -31,10 +33,11 @@ class KeysView(context: Context, private val told: Told) : View(context) {
+     fun offer(at: Int)
+     fun cursor(steps: Int, lines: Int)
+     fun cursorEnds()
+-    fun smile()
+     fun smileHeld()
+     fun mic()
+-    fun micHeld()
++    /** All of the screenshots and recordings. */
++    fun pictures()
++    fun shot(shot: Shot)
+     fun bothHands()
+     val language: String
+   }
+@@ -59,9 +62,12 @@ class KeysView(context: Context, private val told: Told) : View(context) {
+   /** How large the keys are. */
+   var size = 1f
+     set(value) { field = value; laid = false; requestLayout(); invalidate() }
+-  /** The row of the smile and the microphone. */
+-  var low = true
+-    set(value) { field = value; laid = false; requestLayout() }
++  /** The newest screenshots and recordings, in place of the words; and how each of them looks. */
++  var shots: List<Shot> = emptyList()
++  var small: (Shot) -> Bitmap? = { null }
++  /** Their sign beside the microphone. */
++  var pictures = false
++    set(value) { field = value; invalidate() }
+ 
+   private val dp = resources.displayMetrics.density
+   private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+@@ -81,10 +87,8 @@ class KeysView(context: Context, private val told: Told) : View(context) {
+   private fun ky() = dp * size
+ 
+   fun wideDp(): Float = max(200f, width / dp)
+-  /** Down to where the keys reach, in dp of a board of its usual size. */
+-  private val tall get() = if (low) Layouts.WHOLE else 266f
+ 
+-  override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (tall * ky()).toInt())
++  override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (Layouts.WHOLE * ky()).toInt())
+   override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { laid = false; onWide?.invoke() }
+   var onWide: (() -> Unit)? = null
+ 
+@@ -127,11 +131,6 @@ class KeysView(context: Context, private val told: Told) : View(context) {
+       text(canvas, k.face, if (k.sign) signs else words, p.at.centerX(), p.at.centerY(), big * s, ink, p.at.width() - 3 * dp)
+       if (k.digit.isNotEmpty()) text(canvas, k.digit, words, p.at.right - 7 * dp, p.at.top + 8.5f * s * dp, 10f * s, looks.dim)
+     }
+-    if (low) {
+-      val y = (Layouts.WHOLE - 26) * ky()
+-      text(canvas, Looks.sign(Looks.SMILE), signs, left + 37 * dp * kx, y, 27f, looks.ink)
+-      text(canvas, Looks.sign(Looks.MIC), signs, left + (width - 37 * dp) * kx, y, 27f, looks.ink)
+-    }
+     if (hand != 0) text(canvas, Looks.sign(if (hand > 0) Looks.LEFT else Looks.RIGHT), signs, if (hand > 0) width * 0.1f else width * 0.9f, height * 0.45f, 28f, looks.dim)
+     if (sliding || trail.isNotEmpty()) drawTrail(canvas)
+     val p = pressed
+@@ -165,10 +164,22 @@ class KeysView(context: Context, private val told: Told) : View(context) {
+ 
+   private val grey = "\u2026"
+   private fun drawOffers(canvas: Canvas) {
++    offerAt.clear()
+     if (keys.firstOrNull()?.y ?: 50f < 40f) return
+     val y = 25 * ky()
+     var x0 = left + 10 * dp
+-    val x1 = left + width * kx - 10 * dp
++    var x1 = left + width * kx - 10 * dp
++    if (query == null) {
++      fun end(sign: Int, code: Int, size: Float) {
++        offerAt += RectF(x1 - 36 * dp, 4 * ky(), x1 + 4 * dp, 46 * ky()) to code
++        press(canvas)
++        text(canvas, Looks.sign(sign), signs, x1 - 16 * dp, y, size, looks.ink)
++        x1 -= 40 * dp
++      }
++      end(Looks.MIC, MIC, 24f)
++      if (pictures) end(Looks.PICTURES, PICTURES, 23f)
++      if (shots.isNotEmpty()) return drawShots(canvas, x0, x1)
++    }
+     query?.let {
+       signs.textAlign = Paint.Align.CENTER
+       text(canvas, Looks.sign(Looks.SEARCH), signs, x0 + 14 * dp, y, 18f, looks.dim)
+@@ -177,18 +188,17 @@ class KeysView(context: Context, private val told: Told) : View(context) {
+       words.textAlign = Paint.Align.CENTER
+       x0 += (if (it.isEmpty()) 150 else 28 + 20 + words.measureText(it).div(dp).toInt()) * dp
+     }
+-    offerAt.clear()
+     val said = phrase
+     if (said != null && query == null) {
+       // One long place for the whole sentence, and the best word beside it.
+       val one = offers.firstOrNull { !it.equals(said.trim().substringBefore(' '), true) }
+       val cut = if (one != null) x0 + (x1 - x0) * 0.68f else x1
+       offerAt += RectF(x0, 4 * ky(), cut, 46 * ky()) to PHRASE
+-      press(canvas, 0)
++      press(canvas)
+       text(canvas, grey + said.trimEnd(), words, (x0 + cut) / 2, y, 17f, looks.dim, cut - x0 - 16 * dp)
+       if (one != null) {
+         offerAt += RectF(cut, 4 * ky(), x1, 46 * ky()) to offers.indexOf(one)
+-        press(canvas, 1)
++        press(canvas)
+         divide(canvas, cut)
+         text(canvas, one, words, (cut + x1) / 2, y, 17f, looks.ink, x1 - cut - 10 * dp)
+       }
+@@ -197,7 +207,7 @@ class KeysView(context: Context, private val told: Told) : View(context) {
+     if (offers.isEmpty()) return
+     if (offers.size == 1 && offers[0].length > 3 && offers[0].all { it.isDigit() } && query == null) {
+       offerAt += RectF(x0, 4 * ky(), x1, 46 * ky()) to 0
+-      press(canvas, 0)
++      press(canvas)
+       text(canvas, "From Messages  ${offers[0]}", strong, (x0 + x1) / 2, y, 17f, looks.ink)
+       return
+     }
+@@ -210,7 +220,7 @@ class KeysView(context: Context, private val told: Told) : View(context) {
+         box.set(at.left + 2 * dp, y - 17 * dp, at.right - 2 * dp, y + 17 * dp)
+         canvas.drawRoundRect(box, 12 * dp, 12 * dp, fill)
+       } else if (i > 0 && i - 1 != fix && query == null) divide(canvas, at.left)
+-      press(canvas, i)
++      press(canvas)
+       text(canvas, if (fix >= 0 && i == 0) "\u201C$t\u201D" else t, words, at.centerX(), y, if (query == null) 17f else 27f, looks.ink, w - 10 * dp)
+     }
+   }
+@@ -220,7 +230,53 @@ class KeysView(context: Context, private val told: Told) : View(context) {
+     canvas.drawRect(x - dp / 2, 25 * ky() - 10 * dp, x + dp / 2, 25 * ky() + 10 * dp, fill)
+   }
+ 
+-  private fun press(canvas: Canvas, i: Int) {
++  /** As many as there is room for, each no higher than the words' row. */
++  private fun drawShots(canvas: Canvas, x0: Float, x1: Float) {
++    var x = x0
++    val top = 5 * ky()
++    val high = 40 * ky()
++    for ((i, s) in shots.withIndex()) {
++      val wide = high * if (s.film) 1.15f else 0.8f
++      if (x + wide > x1) break
++      box.set(x, top, x + wide, top + high)
++      offerAt += RectF(x - 4 * dp, 0f, x + wide + 4 * dp, 48 * ky()) to SHOT - i
++      if (offerAt.lastIndex == offerDown) box.inset(2 * dp, 2 * dp)
++      fill.color = looks.other
++      canvas.drawRoundRect(box, 9 * dp, 9 * dp, fill)
++      small(s)?.let { b ->
++        val by = max(box.width() / b.width, box.height() / b.height)
++        val w = box.width() / by
++        val h = box.height() / by
++        cut.set(((b.width - w) / 2).toInt(), ((b.height - h) / 2).toInt(), ((b.width + w) / 2).toInt(), ((b.height + h) / 2).toInt())
++        path.rewind()
++        path.addRoundRect(box, 9 * dp, 9 * dp, Path.Direction.CW)
++        canvas.save()
++        canvas.clipPath(path)
++        canvas.drawBitmap(b, cut, box, film)
++        canvas.restore()
++      }
++      fill.color = 0xFFFFFFFF.toInt()
++      fill.style = Paint.Style.STROKE
++      fill.strokeWidth = 1.5f * dp
++      canvas.drawRoundRect(box, 9 * dp, 9 * dp, fill)
++      fill.style = Paint.Style.FILL
++      if (s.film) {
++        val said = "▶ ${ShotsView.long(s.long)}"
++        strong.textSize = 9.5f * dp
++        val w = min(strong.measureText(said) + 8 * dp, wide - 6 * dp)
++        fill.color = 0x99000000.toInt()
++        canvas.drawRoundRect(x + 3 * dp, top + high - 17 * dp, x + 3 * dp + w, top + high - 3 * dp, 6 * dp, 6 * dp, fill)
++        text(canvas, said, strong, x + 3 * dp + w / 2, top + high - 10 * dp, 9.5f, 0xFFFFFFFF.toInt(), w - 6 * dp)
++      }
++      x += wide + 8 * dp
++    }
++  }
++  private val cut = Rect()
++  private val film = Paint(Paint.FILTER_BITMAP_FLAG)
++
++  /** The one that was just given its place in [offerAt], while a finger is on it. */
++  private fun press(canvas: Canvas) {
++    val i = offerAt.lastIndex
+     if (i != offerDown) return
+     fill.color = looks.other
+     box.set(offerAt[i].first)
+@@ -358,23 +414,19 @@ class KeysView(context: Context, private val told: Told) : View(context) {
+     else if (y < top - 3 * dp && offerAt.isNotEmpty()) {
+       special = OFFER
+       offerDown = offerAt.indexOfFirst { it.first.left <= x && x < it.first.right }
+-    } else if (low && y > (Layouts.WHOLE - 48) * ky() && x < left + width * kx * 0.3f) special = SMILE
+-    else if (low && y > (Layouts.WHOLE - 48) * ky() && x > left + width * kx * 0.7f) special = MIC
+-    else pressed = keyAt(x, y).takeIf { !low || y < (Layouts.WHOLE - 42) * ky() }
++    } else pressed = keyAt(x, y)
+     pressed?.let {
+       told.down(it.key)
+       if (it.key.id == "del") { acted = true; told.key("del"); main.postDelayed(repeat, 420) } else main.postDelayed(held, if (it.key.kind == Key.SPACE) 300 else 330)
+       way[0] = x; way[1] = y; steps = 1
+     }
+-    if (special == SMILE || special == MIC) main.postDelayed(held, 380)
+     invalidate()
+   }
+ 
+   private fun hold() {
+     if (sliding) return
+-    if (special == SMILE) { acted = true; told.smileHeld(); return }
+-    if (special == MIC) { acted = true; told.micHeld(); return }
+     val p = pressed ?: return
++    if (p.key.id == "smile") { acted = true; told.smileHeld(); return }
+     if (p.key.kind == Key.SPACE) {
+       track = true
+       acted = true
+@@ -400,6 +452,7 @@ class KeysView(context: Context, private val told: Told) : View(context) {
+     if (special == OFFER) { if (offerDown >= 0 && !offerAt[offerDown].first.let { x > it.left - 10 * dp && x < it.right + 10 * dp && y < it.bottom + 24 * dp }) { offerDown = -1; invalidate() }; return }
+     if (special != NONE) return
+     val p = pressed ?: return
++    if (p.key.id == "smile" && acted) return
+     if (p.key.id == "del") { if (hypot(x - downX, y - downY) > 60 * dp) main.removeCallbacks(repeat); return }
+     if (sliding) { trail.addLast(Triple(x, y, SystemClock.uptimeMillis())); invalidate(); return }
+     val far = hypot(x - downX, y - downY)
+@@ -442,9 +495,7 @@ class KeysView(context: Context, private val told: Told) : View(context) {
+     invalidate()
+     if (cancel) { if (track) told.cursorEnds(); track = false; sliding = false; trail.clear(); return }
+     when {
+-      was == OFFER -> if (offer >= 0 && offer < offerAt.size) told.offer(offerAt[offer].second)
+-      was == SMILE -> if (!acted) told.smile()
+-      was == MIC -> if (!acted) told.mic()
++      was == OFFER -> if (offer >= 0 && offer < offerAt.size) reach(offerAt[offer].second)
+       was == HAND -> told.bothHands()
+       track -> { track = false; told.cursorEnds() }
+       m != null -> told.key(m.list[m.on])
+@@ -453,10 +504,17 @@ class KeysView(context: Context, private val told: Told) : View(context) {
+         val n = steps
+         told.drawn(FloatArray(n) { way[it * 2] }, FloatArray(n) { way[it * 2 + 1] }, n)
+       }
+-      p != null && !(acted && p.key.id == "del") -> told.key(p.key.id)
++      p != null && !(acted && (p.key.id == "del" || p.key.id == "smile")) -> told.key(p.key.id)
+     }
+   }
+ 
++  private fun reach(code: Int) = when {
++    code == MIC -> told.mic()
++    code == PICTURES -> told.pictures()
++    code <= SHOT -> shots.getOrNull(SHOT - code)?.let(told::shot) ?: Unit
++    else -> told.offer(code)
++  }
++
+   @SuppressLint("ClickableViewAccessibility")
+   override fun onTouchEvent(e: MotionEvent): Boolean {
+     when (e.actionMasked) {
+@@ -504,8 +562,11 @@ class KeysView(context: Context, private val told: Told) : View(context) {
+     private const val FADES_MS = 430L
+     private const val NONE = 0
+     private const val OFFER = 1
+-    private const val SMILE = 2
+-    private const val MIC = 3
+-    private const val HAND = 4
++    private const val HAND = 2
++    /** What stands over the keys beside the words. */
++    private const val MIC = -3
++    private const val PICTURES = -4
++    /** The first of the screenshots; the next one is one less. */
++    private const val SHOT = -10
+   }
+ }
+diff --git a/modules/keyboard/android/src/main/java/com/phonethemes/keys/Layouts.kt b/modules/keyboard/android/src/main/java/com/phonethemes/keys/Layouts.kt
+index 7b690f3..e62d622 100644
+--- a/modules/keyboard/android/src/main/java/com/phonethemes/keys/Layouts.kt
++++ b/modules/keyboard/android/src/main/java/com/phonethemes/keys/Layouts.kt
+@@ -40,8 +40,8 @@ object Layouts {
+   const val TOP = 50f
+   const val STEP = 54f
+   const val TALL = 43f
+-  /** With the row of the smile and the microphone. */
+-  const val WHOLE = 312f
++  /** Down to the foot of the keys. */
++  const val WHOLE = 266f
+ 
+   /**
+    * [page]: "abc", "123", "#+=" or "pad"; [language]: its letters; [go]: what the return key says, "" for its arrow; [act]: it is
+@@ -80,17 +80,21 @@ object Layouts {
+     // An address needs its signs at hand; all else a comma before the space bar and a full stop after it.
+     val signs = when (want) { Want.EMAIL -> listOf("@", "."); Want.WEB -> listOf("/", "."); else -> if (marks && abc) listOf(if (language == "hi") "।" else ".") else emptyList() }
+     val comma = marks && abc && want == Want.TEXT
+-    val s = room * if (comma) 0.2f else 0.241f
++    // The smile stands beside the space bar, as the owner chose on 31 Dec (look 2): no row of its own under the keys.
++    val s = room * 0.155f
++    val smile = room * 0.12f
++    val last = room * 0.178f
+     out += Key(if (abc) "123" else "abc", if (abc) "123" else if (latin) "ABC" else if (language == "te") "అఆఇ" else "अआइ", x0, y, s, TALL, Key.OTHER)
+-    var x = x0 + s + g
+-    val end = x0 + room - s - g
+-    val sw = if (signs.isEmpty()) 0f else w * 1.12f
++    out += Key("smile", Looks.sign(Looks.SMILE), x0 + s + g, y, smile, TALL, Key.OTHER, sign = true)
++    var x = x0 + s + g + smile + g
++    val end = x0 + room - last - g
++    val sw = if (signs.isEmpty()) 0f else room * 0.086f
+     if (comma) { out += Key(",", ",", x, y, sw, TALL); x += sw + g }
+     val signsWide = signs.sumOf { ((if (it.length > 1) sw * 1.5f else sw) + g).toDouble() }.toFloat()
+     out += Key(" ", space, x, y, end - x - signsWide, TALL, Key.SPACE)
+     x = end - signsWide + g
+     for (c in signs) { val cw = if (c.length > 1) sw * 1.5f else sw; out += Key(c, c, x, y, cw, TALL); x += cw + g }
+-    out += goKey(go, act, x0 + room - s, y, s)
++    out += goKey(go, act, x0 + room - last, y, last)
+     return out
+   }
+ 
+diff --git a/modules/keyboard/android/src/main/java/com/phonethemes/keys/Looks.kt b/modules/keyboard/android/src/main/java/com/phonethemes/keys/Looks.kt
+index b18d59d..1e98a68 100644
+--- a/modules/keyboard/android/src/main/java/com/phonethemes/keys/Looks.kt
++++ b/modules/keyboard/android/src/main/java/com/phonethemes/keys/Looks.kt
+@@ -43,6 +43,7 @@ class Looks(val dark: Boolean) {
+     const val RIGHT = 0xf23b
+     const val KEYPAD = 62374
+     const val CLOSE = 62026
++    const val PICTURES = 0xf392
+     fun sign(code: Int) = String(Character.toChars(code))
+   }
+ }
+diff --git a/modules/keyboard/android/src/main/java/com/phonethemes/keys/Options.kt b/modules/keyboard/android/src/main/java/com/phonethemes/keys/Options.kt
+index c304dfc..fb23ba8 100644
+--- a/modules/keyboard/android/src/main/java/com/phonethemes/keys/Options.kt
++++ b/modules/keyboard/android/src/main/java/com/phonethemes/keys/Options.kt
+@@ -23,6 +23,8 @@ class Options(context: Context) {
+   /** The numbers on the top row's letters, for a finger that rests. */
+   val digits get() = on("digits")
+   val learns get() = on("learns")
++  /** New screenshots and recordings over the keys. */
++  val shots get() = on("shots")
+   val sound get() = on("sound", false)
+   /** "off", "soft" or "strong". */
+   val feel get() = saved.getString("feel", null) ?: "soft"
+diff --git a/modules/keyboard/android/src/main/java/com/phonethemes/keys/ShotsView.kt b/modules/keyboard/android/src/main/java/com/phonethemes/keys/ShotsView.kt
+new file mode 100644
+index 0000000..f780c67
+--- /dev/null
++++ b/modules/keyboard/android/src/main/java/com/phonethemes/keys/ShotsView.kt
+@@ -0,0 +1,99 @@
++package com.phonethemes.keys
++
++import android.annotation.SuppressLint
++import android.content.Context
++import android.graphics.Outline
++import android.graphics.drawable.GradientDrawable
++import android.view.Gravity
++import android.view.View
++import android.view.ViewGroup
++import android.view.ViewOutlineProvider
++import android.widget.FrameLayout
++import android.widget.ImageView
++import android.widget.LinearLayout
++import android.widget.ScrollView
++import android.widget.TextView
++import java.text.DateFormat
++import java.util.Calendar
++import java.util.Date
++
++/** All the newest screenshots and recordings, in place of the keys. A tap sends one. */
++@SuppressLint("ViewConstructor", "SetTextI18n")
++class ShotsView(context: Context, private val album: Album, private val chosen: (Shot) -> Unit, private val closes: () -> Unit) : LinearLayout(context) {
++  var looks = Looks(false)
++  var size = 1f
++    set(value) { field = value; requestLayout() }
++  private val dp = resources.displayMetrics.density
++  private fun px(by: Float) = (by * dp).toInt()
++  private val list = LinearLayout(context).apply { orientation = VERTICAL; setPadding(0, 0, 0, px(8f)) }
++  private val head = TextView(context).apply { text = "Screenshots and recordings"; textSize = 16f; typeface = Looks.words(600); gravity = Gravity.CENTER_VERTICAL }
++  private val close = TextView(context).apply { typeface = Looks.signs(context); text = Looks.sign(Looks.CLOSE); textSize = 21f; gravity = Gravity.CENTER; contentDescription = "Back to the keys"; setOnClickListener { closes() } }
++
++  init {
++    orientation = VERTICAL
++    addView(LinearLayout(context).apply {
++      setPadding(px(16f), 0, px(6f), 0)
++      addView(head, LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
++      addView(close, LayoutParams(px(46f), ViewGroup.LayoutParams.MATCH_PARENT))
++    }, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(44f)))
++    addView(ScrollView(context).apply { isVerticalScrollBarEnabled = false; addView(list) }, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
++  }
++
++  // As tall as the keys, so that nothing moves.
++  override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec((Layouts.WHOLE * dp * size).toInt(), MeasureSpec.EXACTLY))
++
++  fun show(shots: List<Shot>) {
++    head.setTextColor(looks.ink)
++    close.setTextColor(looks.ink)
++    list.removeAllViews()
++    if (shots.isEmpty()) {
++      list.addView(TextView(context).apply { text = "No screenshots or recordings yet"; textSize = 16f; setTextColor(looks.dim); gravity = Gravity.CENTER }, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(150f)))
++      return
++    }
++    val each = if (resources.displayMetrics.widthPixels / dp >= 600) 7 else 4
++    for (row in shots.chunked(each)) {
++      val line = LinearLayout(context).apply { setPadding(px(11f), 0, px(11f), px(6f)) }
++      for (i in 0 until each) line.addView(row.getOrNull(i)?.let(::cell) ?: View(context), LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
++      list.addView(line)
++    }
++  }
++
++  private fun cell(shot: Shot) = LinearLayout(context).apply {
++    orientation = VERTICAL
++    setPadding(px(3f), 0, px(3f), 0)
++    contentDescription = (if (shot.film) "Recording, " else "Screenshot, ") + since(shot.at)
++    setOnClickListener { chosen(shot) }
++    val picture = ImageView(context).apply {
++      scaleType = ImageView.ScaleType.CENTER_CROP
++      setBackgroundColor(looks.other)
++    }
++    fun fill() { album.small(shot, ::fill)?.let(picture::setImageBitmap) }
++    fill()
++    addView(FrameLayout(context).apply {
++      clipToOutline = true
++      outlineProvider = object : ViewOutlineProvider() { override fun getOutline(v: View, o: Outline) = o.setRoundRect(0, 0, v.width, v.height, 11 * dp) }
++      addView(picture, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
++      if (shot.film) addView(TextView(context).apply {
++        text = "▶ ${long(shot.long)}"
++        textSize = 10.5f
++        typeface = Looks.words(600)
++        setTextColor(0xFFFFFFFF.toInt())
++        setPadding(px(5f), px(1f), px(5f), px(1f))
++        background = GradientDrawable().apply { setColor(0x99000000.toInt()); cornerRadius = 7 * dp }
++      }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { leftMargin = px(4f); bottomMargin = px(4f) })
++    }, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(84f)))
++    addView(TextView(context).apply { text = since(shot.at); textSize = 11f; maxLines = 1; setTextColor(looks.dim); gravity = Gravity.CENTER; setPadding(0, px(2f), 0, 0) }, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
++  }
++
++  companion object {
++    fun long(ms: Long): String { val s = (ms + 500) / 1000; return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }
++
++    fun since(at: Long, now: Long = System.currentTimeMillis()): String {
++      val gone = now - at
++      if (gone < 60_000) return "Just now"
++      if (gone < 3600_000) return "${gone / 60_000} min ago"
++      fun day(t: Long) = Calendar.getInstance().apply { timeInMillis = t }.let { it.get(Calendar.YEAR) * 1000 + it.get(Calendar.DAY_OF_YEAR) }
++      return if (day(at) == day(now)) "Today" else if (day(at) == day(now - 24 * 3600_000L)) "Yesterday" else DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(at)).replace(Regex(",? ?\\b20\\d\\d$"), "")
++    }
++  }
++}
+diff --git a/modules/keyboard/android/src/main/java/com/phonethemes/keys/Talk.kt b/modules/keyboard/android/src/main/java/com/phonethemes/keys/Talk.kt
+index 1ed80c8..fa0be75 100644
+--- a/modules/keyboard/android/src/main/java/com/phonethemes/keys/Talk.kt
++++ b/modules/keyboard/android/src/main/java/com/phonethemes/keys/Talk.kt
+@@ -90,7 +90,6 @@ class Talk(private val context: Context, private val told: Told) : RecognitionLi
+ class TalkView(context: Context, private val ends: () -> Unit) : View(context) {
+   var looks = Looks(false)
+   var size = 1f
+-  var low = true
+   var loud = 0f
+   private var shown = 0f
+   private val dp = resources.displayMetrics.density
+@@ -99,7 +98,7 @@ class TalkView(context: Context, private val ends: () -> Unit) : View(context) {
+   private val signs = Looks.paint(Looks.signs(context))
+   private val box = RectF()
+ 
+-  override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), ((if (low) Layouts.WHOLE else 266f) * dp * size).toInt())
++  override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (Layouts.WHOLE * dp * size).toInt())
+ 
+   override fun onDraw(canvas: Canvas) {
+     shown += (loud - shown) * 0.2f

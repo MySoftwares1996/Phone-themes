@@ -7,6 +7,13 @@ The owner, 31 Dec: "If any apk is required include next build itself." The APK i
 
 Parked now: `recorder-like-wifi.patch` (compiled, not tried on a phone).
 
+**Lower keyboard, half written** (`unfinished/keyboard-lower.patch`, not compiled): the row of smile and microphone goes, and the newest
+screenshots and recordings stand over the keys (`Album.kt`, `ShotsView.kt`). The owner chose look 2, then said (31 Dec, ~7:15 pm): "i need the
+different way, give preview, You should Keep space line as previous only". Preview: `preview/keyboard-same-space`, looks 3 to 5; wait for the choice. The patch has
+the lowest row of look 2 in `Layouts.of` and the key "smile": change it to the look that is chosen. Still to write: `KeyboardService` (tray,
+strip, `commitContent`, else the app's share page, `captionBar()` hidden so that Android's two signs go), the switch in Settings, and a
+picture that goes into the open chat of our Messages (`here`). Then one APK with this and the recorder patch (already approved: "Build look 2 and APK").
+
 - **The recording was missing from the pill since 31 Dec, 4:55 pm** (the owner: "FIX THIS FIRST"). Cause, seen in the film of
   4:53 pm: "Clear" in the Notification Center hid the recorder's notification for 24 hours, as it does with all that Android does not
   let go, and Android then hides every new one of the same number. By air: a recording, a timer or the way somewhere is no longer
