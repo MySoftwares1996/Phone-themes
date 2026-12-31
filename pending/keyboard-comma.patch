@@ -1,0 +1,192 @@
+diff --git a/modules/keyboard/android/src/main/java/com/phonethemes/keys/KeyboardService.kt b/modules/keyboard/android/src/main/java/com/phonethemes/keys/KeyboardService.kt
+index 52d5cfd..4d2dd4d 100644
+--- a/modules/keyboard/android/src/main/java/com/phonethemes/keys/KeyboardService.kt
++++ b/modules/keyboard/android/src/main/java/com/phonethemes/keys/KeyboardService.kt
+@@ -214,7 +214,7 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
+     val b = board ?: return
+     b.keys.hand = if (page == "pad") 0 else options.hand
+     val go = goWords()
+-    b.keys.keys = Layouts.of(page, if (searching != null) "en" else language, if (page == "abc") shift else 0, b.keys.wideDp(), want, go.first, go.second, if (options.languages.size > 1) Layouts.NAMES[language]!! else "space")
++    b.keys.keys = Layouts.of(page, if (searching != null) "en" else language, if (page == "abc") shift else 0, b.keys.wideDp(), want, go.first, go.second, if (options.languages.size > 1) Layouts.NAMES[language]!! else "space", options.marks, options.digits)
+     b.keys.slides = options.slides && page == "abc" && !secret && searching == null && want == Want.TEXT && language == "en"
+     b.keys.locked = shift == 2
+     b.keys.query = searching
+@@ -439,7 +439,7 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
+ 
+   private fun letter(text: String) {
+     if (typesKeys && text.length == 1) { sendKeyChar(text[0]); return }
+-    val sign = text.length == 1 && text[0] in ".,?!:;)"
++    val sign = text.length == 1 && text[0] in ".,?!:;)।"
+     drew = null
+     if (sign) {
+       if (offersHere) finish()
+@@ -456,7 +456,7 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
+     if (shift == 1 && page == "abc") { shift = 0; draw() }
+     // Back to the letters after a sign that ends something.
+     if (page != "abc" && page != "pad" && text == "'") { page = "abc"; draw() }
+-    if (text.length == 1 && text[0] in ".?!") capital()
++    if (text.length == 1 && text[0] in ".?!।") capital()
+     ask()
+   }
+ 
+diff --git a/modules/keyboard/android/src/main/java/com/phonethemes/keys/KeysView.kt b/modules/keyboard/android/src/main/java/com/phonethemes/keys/KeysView.kt
+index 6d0d008..dd7156a 100644
+--- a/modules/keyboard/android/src/main/java/com/phonethemes/keys/KeysView.kt
++++ b/modules/keyboard/android/src/main/java/com/phonethemes/keys/KeysView.kt
+@@ -125,6 +125,7 @@ class KeysView(context: Context, private val told: Told) : View(context) {
+       val big = when { k.sign -> 22f; k.kind == Key.SPACE -> 15f; k.kind == Key.GO || k.id.length > 1 && k.id != k.face || k.face.length > 2 -> 16f; else -> if (k.h > 45) 26f else 23f }
+       if (k.id == "shift") { arrow(canvas, p.at.centerX(), p.at.centerY(), s, ink, keys.first { it.id == "shift" }.let { it.kind == Key.LIT }); continue }
+       text(canvas, k.face, if (k.sign) signs else words, p.at.centerX(), p.at.centerY(), big * s, ink, p.at.width() - 3 * dp)
++      if (k.digit.isNotEmpty()) text(canvas, k.digit, words, p.at.right - 7 * dp, p.at.top + 8.5f * s * dp, 10f * s, looks.dim)
+     }
+     if (low) {
+       val y = (Layouts.WHOLE - 26) * ky()
+@@ -268,7 +269,8 @@ class KeysView(context: Context, private val told: Told) : View(context) {
+   private var more: More? = null
+ 
+   private fun openMore(p: Placed): Boolean {
+-    val list = Layouts.more(p.key.id, told.language)
++    val digit = p.key.digit
++    val list = (Layouts.more(p.key.id, told.language).ifEmpty { if (digit.isEmpty()) emptyList() else listOf(p.key.id) } + digit).filter(String::isNotEmpty).toMutableList()
+     if (list.size < 2) return false
+     val each = min(38 * dp, (width - 24 * dp) / list.size)
+     val w = list.size * each + 12 * dp
+@@ -276,6 +278,8 @@ class KeysView(context: Context, private val told: Told) : View(context) {
+     val y = max(1f, p.at.top - 58 * dp)
+     more = More(list, RectF(x, y, x + w, y + 56 * dp), each, 0)
+     more!!.on = near(more!!, fingerX)
++    // The number, or the sign itself, stands under the finger, wherever there was room: held and let go, that is what is written.
++    list.add(more!!.on, list.removeAt(if (digit.isNotEmpty()) list.size - 1 else 0))
+     return true
+   }
+ 
+diff --git a/modules/keyboard/android/src/main/java/com/phonethemes/keys/Layouts.kt b/modules/keyboard/android/src/main/java/com/phonethemes/keys/Layouts.kt
+index 8ba7be4..7b690f3 100644
+--- a/modules/keyboard/android/src/main/java/com/phonethemes/keys/Layouts.kt
++++ b/modules/keyboard/android/src/main/java/com/phonethemes/keys/Layouts.kt
+@@ -1,7 +1,7 @@
+ package com.phonethemes.keys
+ 
+-/** A key: what it writes (or what it does, in words), what stands on it, and its place in dp. */
+-class Key(val id: String, val face: String, val x: Float, val y: Float, val w: Float, val h: Float, val kind: Int = LETTER, val sign: Boolean = false) {
++/** A key: what it writes (or what it does, in words), what stands on it, and its place in dp. [digit]: small in its corner, written when it is held. */
++class Key(val id: String, val face: String, val x: Float, val y: Float, val w: Float, val h: Float, val kind: Int = LETTER, val sign: Boolean = false, val digit: String = "") {
+   companion object { const val LETTER = 0; const val OTHER = 1; const val SPACE = 2; const val GO = 3; const val LIT = 4 }
+ }
+ 
+@@ -25,9 +25,9 @@ object Layouts {
+   /** What a held key offers beside its own letter. */
+   val MORE: Map<String, List<String>> = mapOf(
+     "e" to "é è ê ë ē", "a" to "á à â ä ã å ā æ", "i" to "í ì î ï ī", "o" to "ó ò ô ö õ ø ō œ", "u" to "ú ù û ü ū", "s" to "ś š ß", "n" to "ñ ń", "c" to "ç ć č",
+-    "y" to "ÿ", "z" to "ž ź ż", "l" to "ł", "0" to "°", "-" to "– — •", "/" to "\\", "₹" to "$ € £ ¥ ₩", "&" to "§", "\"" to "” “ „ » «", "." to "… .com .in .org .net", "?" to "¿", "!" to "¡", "'" to "’ ‘ `", "%" to "‰", "=" to "≠ ≈",
++    "y" to "ÿ", "z" to "ž ź ż", "l" to "ł", "0" to "°", "-" to "– — •", "/" to "\\", "₹" to "$ € £ ¥ ₩", "&" to "§", "\"" to "” “ „ » «", "," to "; : ' \" - ( )", "." to "? ! … : ; .com .in", "?" to "¿", "!" to "¡", "'" to "’ ‘ `", "%" to "‰", "=" to "≠ ≈",
+     "ో" to "ొ", "ు" to "ృ", "ం" to "ఁ", "క" to "క్ష", "స" to "శ్ర", "జ" to "జ్ఞ", "త" to "త్ర", "ो" to "ॉ", "े" to "ॅ", "क" to "क्ष", "ज" to "ज्ञ", "त" to "त्र", "स" to "श्र", "र" to "ऱ",
+-    "।" to "॥", "ु" to "ृ",
++    "।" to ". ? ! ॥", "ु" to "ृ",
+   ).mapValues { it.value.split(' ') }
+   private val DIGITS = mapOf("te" to "౧౨౩౪౫౬౭౮౯౦", "hi" to "१२३४५६७८९०")
+   fun more(id: String, language: String): List<String> {
+@@ -45,9 +45,10 @@ object Layouts {
+ 
+   /**
+    * [page]: "abc", "123", "#+=" or "pad"; [language]: its letters; [go]: what the return key says, "" for its arrow; [act]: it is
+-   * blue; [space]: the words on the space bar. Places for a board of [wide] dp.
++   * blue; [space]: the words on the space bar; [marks]: a comma and a full stop beside it; [digits]: a number on each key of the
++   * top row. Places for a board of [wide] dp.
+    */
+-  fun of(page: String, language: String, shift: Int, wide: Float, want: Want, go: String, act: Boolean, space: String): List<Key> {
++  fun of(page: String, language: String, shift: Int, wide: Float, want: Want, go: String, act: Boolean, space: String, marks: Boolean = true, digits: Boolean = true): List<Key> {
+     if (page == "pad") return pad(wide, want, go, act)
+     val out = ArrayList<Key>(40)
+     val g = 6f
+@@ -60,10 +61,10 @@ object Layouts {
+     val w = (room - g * (rows[0].size - 1)) / rows[0].size
+     for ((j, row) in rows.withIndex()) {
+       val y = TOP + j * STEP
+-      fun add(c: String, x: Float, width: Float) { val t = if (up) c.uppercase() else c; out += Key(t, if (t.length == 1 && isMark(t[0])) "◌$t" else t, x, y, width, TALL) }
++      fun add(c: String, x: Float, width: Float, digit: String = "") { val t = if (up) c.uppercase() else c; out += Key(t, if (t.length == 1 && isMark(t[0])) "◌$t" else t, x, y, width, TALL, digit = digit) }
+       if (j < 2) {
+         val off = (room - (row.size * w + (row.size - 1) * g)) / 2
+-        row.forEachIndexed { i, c -> add(c, x0 + off + i * (w + g), w) }
++        row.forEachIndexed { i, c -> add(c, x0 + off + i * (w + g), w, if (digits && abc && latin && j == 0) "${(i + 1) % 10}" else "") }
+         continue
+       }
+       val many = row.size > 7
+@@ -76,13 +77,15 @@ object Layouts {
+       out += Key("del", Looks.sign(Looks.BACK), x0 + room - side, y, side, TALL, Key.OTHER, sign = true)
+     }
+     val y = TOP + 3 * STEP
+-    val s = room * 0.241f
++    // An address needs its signs at hand; all else a comma before the space bar and a full stop after it.
++    val signs = when (want) { Want.EMAIL -> listOf("@", "."); Want.WEB -> listOf("/", "."); else -> if (marks && abc) listOf(if (language == "hi") "।" else ".") else emptyList() }
++    val comma = marks && abc && want == Want.TEXT
++    val s = room * if (comma) 0.2f else 0.241f
+     out += Key(if (abc) "123" else "abc", if (abc) "123" else if (latin) "ABC" else if (language == "te") "అఆఇ" else "अआइ", x0, y, s, TALL, Key.OTHER)
+-    // An address needs its signs at hand.
+-    val signs = when (want) { Want.EMAIL -> listOf("@", "."); Want.WEB -> listOf("/", "."); else -> emptyList() }
+     var x = x0 + s + g
+     val end = x0 + room - s - g
+     val sw = if (signs.isEmpty()) 0f else w * 1.12f
++    if (comma) { out += Key(",", ",", x, y, sw, TALL); x += sw + g }
+     val signsWide = signs.sumOf { ((if (it.length > 1) sw * 1.5f else sw) + g).toDouble() }.toFloat()
+     out += Key(" ", space, x, y, end - x - signsWide, TALL, Key.SPACE)
+     x = end - signsWide + g
+diff --git a/modules/keyboard/android/src/main/java/com/phonethemes/keys/Options.kt b/modules/keyboard/android/src/main/java/com/phonethemes/keys/Options.kt
+index 057884e..c304dfc 100644
+--- a/modules/keyboard/android/src/main/java/com/phonethemes/keys/Options.kt
++++ b/modules/keyboard/android/src/main/java/com/phonethemes/keys/Options.kt
+@@ -18,6 +18,10 @@ class Options(context: Context) {
+   val slides get() = on("slides")
+   val dots get() = on("dots")
+   val bubbles get() = on("bubbles")
++  /** A comma and a full stop beside the space bar. */
++  val marks get() = on("marks")
++  /** The numbers on the top row's letters, for a finger that rests. */
++  val digits get() = on("digits")
+   val learns get() = on("learns")
+   val sound get() = on("sound", false)
+   /** "off", "soft" or "strong". */
+diff --git a/src/components/help/keyboard.tsx b/src/components/help/keyboard.tsx
+index 504814a..1edbc48 100644
+--- a/src/components/help/keyboard.tsx
++++ b/src/components/help/keyboard.tsx
+@@ -31,7 +31,7 @@ export function KeyboardSettings() {
+     setOptions((now) => ({ ...now, ...part }));
+     saveKeyboard(part);
+   };
+-  const flag = (key: 'offers' | 'mends' | 'capitals' | 'slides' | 'dots' | 'bubbles' | 'learns' | 'sound') => ({ value: options[key], onValueChange: (on: boolean) => change({ [key]: on }) });
++  const flag = (key: 'offers' | 'mends' | 'capitals' | 'slides' | 'dots' | 'bubbles' | 'learns' | 'marks' | 'digits' | 'sound') => ({ value: options[key], onValueChange: (on: boolean) => change({ [key]: on }) });
+   const language = (l: Language, on: boolean) => {
+     const next = all(LANGUAGES).filter((o) => (o === l ? on : options.languages.includes(o)));
+     if (next.length) change({ languages: next });
+@@ -74,6 +74,8 @@ export function KeyboardSettings() {
+       <Footer>Hold the smiley on the keyboard to change the language or to type with one hand.</Footer>
+       <Heading>Typing</Heading>
+       <Card>
++        <SwitchRow title="Comma and full stop" subtitle="Beside the space bar. Hold them for ; : ? !" {...flag('marks')} />
++        <SwitchRow title="Numbers on the top row" subtitle="Hold a letter: Q is 1, W is 2" {...flag('digits')} />
+         <SwitchRow title="Next words" subtitle="Over the keys, in grey too" {...flag('offers')} />
+         <SwitchRow title="Fix typing mistakes" subtitle="Back brings your own word again" {...flag('mends')} />
+         <SwitchRow title="Slide to type" subtitle="Go from letter to letter (English)" {...flag('slides')} />
+diff --git a/src/keyboard.ts b/src/keyboard.ts
+index a7798e8..f3841f9 100644
+--- a/src/keyboard.ts
++++ b/src/keyboard.ts
+@@ -29,6 +29,8 @@ export type KeyboardOptions = {
+   dots: boolean;
+   bubbles: boolean;
+   learns: boolean;
++  marks: boolean;
++  digits: boolean;
+   sound: boolean;
+   feel: 'off' | 'soft' | 'strong';
+   look: 'phone' | 'light' | 'dark';
+@@ -37,7 +39,7 @@ export type KeyboardOptions = {
+ /** The same as in Options.kt. */
+ export const USUAL: KeyboardOptions = {
+   languages: ['en', 'te', 'hi'],
+-  offers: true, mends: true, capitals: true, slides: true, dots: true, bubbles: true, learns: true, sound: false,
++  offers: true, mends: true, capitals: true, slides: true, dots: true, bubbles: true, learns: true, marks: true, digits: true, sound: false,
+   feel: 'soft', look: 'phone', size: 'normal',
+ };
+ 
