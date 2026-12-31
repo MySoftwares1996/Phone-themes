@@ -13,6 +13,14 @@ import { layersOf } from './wallpaper/phone';
  */
 /** The built-in Dialer's place in the list (the same name as on the Android side). */
 export const DIALER_ID = 'launcherkit.dialer';
+/** The built-in Messages app's. */
+export const MESSAGES_ID = 'launcherkit.messages';
+/** Parts of this app that are apps of their own to the person: they are in no list of installed apps. */
+export const OWN_APPS = [
+  { packageName: DIALER_ID, label: 'Dialer' },
+  { packageName: MESSAGES_ID, label: 'Messages' },
+];
+export const isOwnApp = (id: string) => id === DIALER_ID || id === MESSAGES_ID;
 const CLOSED = 'recentsClosed';
 const LOCKED = 'recentsLocked';
 const HIDDEN = 'recentsHidden';

@@ -16,7 +16,8 @@ import {
   askedByPhoneNow,
   closeAllRecents,
   closeRecent,
-  DIALER_ID,
+  isOwnApp,
+  OWN_APPS,
   hideRecents,
   leaveForApp,
   lockedRecents,
@@ -105,7 +106,7 @@ function Cards({ apps, backdrop, closing, still }: Props & { closing: boolean; s
     return () => clearTimeout(later);
   }, []);
 
-  const known = [...apps, { packageName: DIALER_ID, label: 'Dialer' }];
+  const known = [...apps, ...OWN_APPS];
   const shown = listed.flatMap((p) => known.find((a) => a.packageName === p) ?? []).slice(0, most);
   const index = Math.min(at, Math.max(0, shown.length - 1));
   const current = shown[index];
@@ -115,8 +116,8 @@ function Cards({ apps, backdrop, closing, still }: Props & { closing: boolean; s
   // Out of its card.
   const open = (app: InstalledApp, card: Parameters<typeof placeOf>[0]) => {
     const from = placeOf(card);
-    if (app.packageName !== DIALER_ID) return openApp(app.packageName, { onOpened: leaveForApp, from });
-    startApp(DIALER_ID, from);
+    if (!isOwnApp(app.packageName)) return openApp(app.packageName, { onOpened: leaveForApp, from });
+    startApp(app.packageName, from);
     leaveForApp();
   };
   // Nothing left to show: back to the home screen, as the phone's own screen does. The cards go with it.
@@ -227,7 +228,7 @@ function Cards({ apps, backdrop, closing, still }: Props & { closing: boolean; s
                     })}
                   />
                   {/* A cloned or work app has no page Android will open for us. */}
-                  {!current.packageName.includes('@') && current.packageName !== DIALER_ID && (
+                  {!current.packageName.includes('@') && !isOwnApp(current.packageName) && (
                     <Choice icon="information-circle-outline" label="App info" onPress={choose(() => settingsScreen('android.settings.APPLICATION_DETAILS_SETTINGS', `package:${current.packageName}`))} />
                   )}
                   <Choice icon="list-outline" label="Manage" onPress={choose(() => settingsScreen('android.settings.APPLICATION_SETTINGS'))} />

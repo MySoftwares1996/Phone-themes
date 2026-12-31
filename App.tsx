@@ -48,6 +48,7 @@ import { isQuick } from './src/wallpaper/turns';
 import { hideRecentsForHome, showRecentsForPhone, tellRecentsGround, useRecentsOpen } from './src/recents';
 import { runBackLayer } from './src/backStack';
 import { front } from './src/dialer/native';
+import { front as messagesInFront } from './src/messages/native';
 import { steps } from './src/controlcenter/useStepBack';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { isWorkTime, useNow, useScenery } from './src/scenery';
@@ -179,7 +180,7 @@ function HomeScreen() {
     // "Manage" on the list of recent apps.
     const settingsPage = LauncherKit?.addListener('onOpenSettings', ({ page }) => {
       closeSheets();
-      if (page !== 'recents' && page !== 'keyboard') return;
+      if (page !== 'recents' && page !== 'keyboard' && page !== 'messages') return;
       setAskedPage({ page });
       setHelpOpen(true);
     });
@@ -198,7 +199,7 @@ function HomeScreen() {
     if (Platform.OS !== 'android') return;
     const back = () => {
       // One JavaScript serves every screen: the phone app's Back is its own.
-      if (front()) return false;
+      if (front() || messagesInFront()) return false;
       // Nor is it this screen's while a centre lies over it in its own window: that one came first, so it is asked next.
       if (!panel && steps.now > 0) return false;
       if (panel) {

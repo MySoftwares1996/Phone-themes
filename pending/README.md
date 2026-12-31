@@ -3,9 +3,19 @@
 Native changes need a new APK (they change the runtime fingerprint). Until the owner approves a build they are kept here as
 patches: `git apply pending/<name>.patch`, then delete the file.
 
-- `night-routine.patch` (idea 6 of `preview/six-ideas`, the owner's yes to the idea of 31 Dec, no yes to an APK yet): `NightRoutine.kt`. Do not disturb (favourites, repeated callers, alarms and media are heard), Extra dim and the theme's dark pages come on at
-  bedtime and go in the morning. Only what the routine switched on is switched off again; what the person changes at night stays. Rung by an alarm through `ControlCenterReceiver`, and looked at whenever the screen comes on. Its page (`src/components/help/night.tsx`) is in
-  the app already and stays hidden until the app has `nightChanged`. Compiled; the rule of the hours was run for two time zones; nothing tried on a phone.
+Nothing is parked now.
+
+## In the APK of 31 Dec, evening (the owner: "Send the update, build APK and give me the download link"; computer checks only, nothing tried on a phone)
+
+- *Keyboard* (`modules/keyboard`, Kotlin; `src/keyboard.ts`, `help/keyboard.tsx`): as in the film of `preview/keyboard-messages`. One switch: with the theme's service on, `putKeyboard` puts it on and chooses it; else Android's list and question.
+  The keyboard of before is kept for the way back. Words and guesses stay on the phone; nothing is learnt in password fields. Grey words stand in the bar over the keys, not in the other app's field. Telugu and Hindi are guessed, not mended.
+- *Messages* (`modules/messages`, `src/messages`): the phone's message app once Android has been told so (role SMS). Own reader and writer for picture messages (`Pdu.kt`); a group's words go as one SMS to each and stand as one bubble in the group's chat;
+  pictures, and groups that came as picture messages, go as one. "Send later" and "Remind me" are alarms (`Sending.kt`), put anew after a restart. A code goes to the keyboard's bar. Hearts and effects are kept here only. Its screen is a second
+  task of the app (`MessagesActivity`); `OwnApps.kt` tells the launcher's recent apps, pill and status bar about it, as about the Phone app.
+- *Night routine* (idea 6 of `preview/six-ideas`, `NightRoutine.kt`): Do not disturb (favourites, repeated callers, alarms and media are heard), Extra dim and the theme's dark pages from bedtime to morning. Only what it switched on is switched off again.
+- *Signs for ring, vibrate and silent*: the owner's choice 4 of the picture of 31 Dec, in the Control Center, the volume card and the pill.
+- What the computer tried: the keyboard's rules and its picture (9), the messages' store, broadcasts, codes, sending, retry, plans and picture messages (11) on a stand-in for Android; Messages' screens in a browser. Not tried: a real SIM, the phone company's
+  picture messages, ColorOS's own ideas about message apps, Android's questions.
 
 ## By air after the APK of 31 Dec, afternoon (JavaScript only, computer checks only)
 

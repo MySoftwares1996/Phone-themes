@@ -1,0 +1,151 @@
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { BarWords } from '../design/BarWords';
+import { SafeArea } from '../design/SafeArea';
+import { SoftPressable } from '../design/SoftPressable';
+import { Text } from '../design/systemFont';
+import { ErrorBoundary } from '../dialer/components/ErrorBoundary';
+import { toast } from '../dialer/toast';
+import { noted } from '../support/errorLog';
+import { Chat } from './Chat';
+import { List } from './List';
+import { Native, onNative, type Asked, type Chat as ChatOf, type Who } from './native';
+import { NewMessage } from './NewMessage';
+import { Glass, Icon, Slide } from './parts';
+import { keyOf } from './logic';
+import { look, now, useMessages } from './store';
+import { SEND, useColors, useKeptLook } from './theme';
+
+function Frame({ children, color }: { children: ReactNode; color: string }) {
+  const { bottom } = useSafeAreaInsets();
+  return (
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: color }}>
+      <View style={{ flex: 1, paddingBottom: bottom }}>{children}</View>
+    </KeyboardAvoidingView>
+  );
+}
+
+/** Until the phone gives this app its messages, there is nothing to show but how to do that. */
+export function NotYet() {
+  const c = useColors();
+  const { top } = useSafeAreaInsets();
+  const [tried, setTried] = useState(false);
+  const ask = async () => {
+    if (await Native.askDefault().catch(() => false)) look();
+    else setTried(true);
+  };
+  return (
+    <View style={[styles.first, { paddingTop: top, backgroundColor: c.page }]}>
+      <View style={styles.sign}><Icon name="chatbubble" size={56} color="#fff" /></View>
+      <Text accessibilityRole="header" style={[styles.big, { color: c.ink }]}>Messages</Text>
+      <Text style={[styles.note, { color: c.dim }]}>Your old messages come along by themselves. Android asks once.</Text>
+      <SoftPressable accessibilityRole="button" onPress={() => void ask()} style={styles.start}><Text style={{ color: '#fff', fontSize: 18, fontWeight: '600' }}>Use this app</Text></SoftPressable>
+      {tried && (
+        <View style={{ gap: 10, alignSelf: 'stretch' }}>
+          <Text style={[styles.note, { color: c.dim }]}>{Native.mayBeRestricted() ? 'Android did not ask, or said no? Open the app’s page, tap the three dots at the top, “Allow restricted settings”, then come back and tap again.' : 'Not chosen yet. It can also be chosen in Android’s list, under “SMS app”.'}</Text>
+          <Glass label="Open the app’s page" words="Open the app’s page" size={48} onPress={() => Native.openAppPage()} />
+          <Glass label="Android’s list" words="Android’s list" size={48} onPress={() => Native.openDefaults()} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+type Page = { key: number; open: boolean } & ({ of: 'new'; asked?: Asked } | { of: 'chat'; thread: number; who: Who[]; text?: string; picture?: string });
+/** Each page of its own, also the same chat opened twice. */
+let count = 0;
+
+function parse(json: string | null | undefined): Asked | null {
+  try {
+    return json ? (JSON.parse(json) as Asked) : null;
+  } catch {
+    return null;
+  }
+}
+
+function App({ asked }: { asked?: string }) {
+  const c = useColors();
+  const { ours } = useMessages();
+  const [pages, setPages] = useState<Page[]>([]);
+  useKeptLook(c.dark);
+
+  const close = useCallback((key: number) => setPages((all) => all.map((p) => (p.key === key ? { ...p, open: false } : p))), []);
+  const gone = useCallback((key: number) => setPages((all) => all.filter((p) => p.key !== key)), []);
+  const put = useCallback((page: Page) => setPages((all) => [...all.filter((p) => p.open && page.of === 'new'), page]), []);
+
+  const openChat = useCallback((chat: ChatOf) => put({ key: ++count, open: true, of: 'chat', thread: chat.id, who: chat.who }), [put]);
+  const openWith = useCallback(
+    async (who: Who[], more: Asked = {}) => {
+      try {
+        const thread = await Native.thread(who.map((w) => w.number));
+        const known = now().chats?.find((x) => x.id === thread);
+        put({ key: ++count, open: true, of: 'chat', thread, who: known?.who ?? who, text: more.text, picture: more.picture });
+      } catch (e) {
+        noted('Messages: open')(e);
+        toast('This number does not work');
+      }
+    },
+    [put],
+  );
+
+  const answer = useCallback(
+    async (what: Asked | null) => {
+      if (!what || !Native.isDefault()) return;
+      if (what.thread) {
+        const known = now().chats?.find((x) => x.id === what.thread) ?? (await Native.chats().catch(() => [])).find((x) => x.id === what.thread);
+        if (known) openChat(known);
+        return;
+      }
+      if (what.to?.length) {
+        const people = await Native.people().catch(() => []);
+        return openWith(what.to.map((number) => people.find((p) => keyOf(p.number) === keyOf(number)) ?? { number, name: null, photo: null, star: false }), what);
+      }
+      if (what.text || what.picture) put({ key: ++count, open: true, of: 'new', asked: what });
+    },
+    [openChat, openWith, put],
+  );
+  const [first] = useState(asked);
+  useEffect(() => {
+    // After this drawing: the list is there before the chat comes over it.
+    if (ours) void Promise.resolve().then(() => answer(parse(first)));
+  }, [ours, first, answer]);
+  useEffect(() => onNative('open', (json) => void answer(parse(json))), [answer]);
+
+  if (!ours) return <><BarWords of="messages" dark={!c.dark} /><NotYet /></>;
+  const front = pages.findLast((p) => p.open);
+  return (
+    <View style={{ flex: 1 }}>
+      <BarWords of="messages" dark={!c.dark} />
+      <List behind={!!front} onOpen={openChat} onNew={() => put({ key: ++count, open: true, of: 'new' })} onSettings={() => Native.openSettings()} />
+      {pages.map((p) => (
+        <Slide key={p.key} open={p.open} onGone={() => gone(p.key)}>
+          {p.of === 'new' ? <NewMessage active={p === front} onClose={() => close(p.key)} onOpen={(who) => void openWith(who, p.asked)} /> : <Chat thread={p.thread} who={p.who} text={p.text} picture={p.picture} active={p === front} onClose={() => close(p.key)} />}
+        </Slide>
+      ))}
+    </View>
+  );
+}
+
+/** MessagesActivity's screen ("Messages"). */
+export function MessagesRoot(props: { asked?: string }) {
+  const c = useColors();
+  return (
+    <SafeArea>
+      <Frame color={c.page}>
+        <ErrorBoundary safe="Your messages are safe.">
+          <App {...props} />
+        </ErrorBoundary>
+      </Frame>
+    </SafeArea>
+  );
+}
+
+const styles = StyleSheet.create({
+  first: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30, gap: 14 },
+  sign: { width: 108, height: 108, borderRadius: 32, backgroundColor: '#22C545', alignItems: 'center', justifyContent: 'center' },
+  big: { fontSize: 32, fontWeight: '700' },
+  note: { fontSize: 16, lineHeight: 22, textAlign: 'center' },
+  start: { height: 54, borderRadius: 27, backgroundColor: SEND, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', marginTop: 10 },
+});

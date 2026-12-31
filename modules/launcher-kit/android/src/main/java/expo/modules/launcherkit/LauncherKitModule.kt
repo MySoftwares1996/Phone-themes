@@ -272,7 +272,7 @@ class LauncherKitModule : Module() {
     Function("supportsLowBattery") { true }
     // The theme's keyboard for every app, without Android's lists and questions: an accessibility service may do that for a
     // keyboard of its own app. False where it can't, and the person has to.
-    Function("useKeyboard") { id: String ->
+    Function("putKeyboard") { id: String ->
       val keys = LockScreenService.instance?.softKeyboardController
       keys != null && runCatching {
         if (Build.VERSION.SDK_INT >= 33) keys.setInputMethodEnabled(id, true)
@@ -952,8 +952,8 @@ class LauncherKitModule : Module() {
           context.getSystemService(LauncherApps::class.java).getActivityList(pkg, user).firstOrNull()
             ?.getIcon(0)?.mutate() ?: return@AsyncFunction ""
         } else {
-          if (pkg == RecentsOverride.DIALER) {
-            context.packageManager.getActivityIcon(android.content.ComponentName(context.packageName, RecentsOverride.DIALER_ACTIVITY)).mutate()
+          if (OwnApps.isOne(pkg)) {
+            context.packageManager.getActivityIcon(OwnApps.page(context, pkg)!!).mutate()
           } else {
             context.packageManager.getApplicationIcon(pkg).mutate()
           }

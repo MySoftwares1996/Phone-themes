@@ -1,7 +1,9 @@
 import { Linking, Platform, ToastAndroid } from 'react-native';
 
 import { launchIntent } from './launch';
+import { Native as Messages } from './messages/native';
 import { openPhoneApp } from './phoneApp';
+import { MESSAGES_ID } from './recents';
 import { startApp, type Place } from './startApp';
 
 export type Shortcut = {
@@ -36,6 +38,8 @@ export async function openShortcut(shortcut: Shortcut, from?: Place): Promise<vo
     }
   }
   if (Platform.OS === 'android' && shortcut.key === 'phone') return openPhoneApp(from);
+  // This app's own, where the person chose it for the phone.
+  if (shortcut.key === 'messages' && Messages.isDefault()) return startApp(MESSAGES_ID, from);
   if (Platform.OS === 'android' && shortcut.intent) {
     try {
       await launchIntent(shortcut.intent);

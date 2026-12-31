@@ -170,12 +170,14 @@ class NotificationCenterService : NotificationListenerService() {
           if (blank && sbn.notification.contentIntent == null && sbn.notification.contentView == null &&
             sbn.notification.bigContentView == null
           ) return@mapNotNull null
+          // Messages is part of this package, and an app of its own.
+          val own = if (sbn.packageName == service.packageName && android.os.Build.VERSION.SDK_INT >= 26) OwnApps.ofChannel(sbn.notification.channelId) else null
           mapOf<String, Any?>(
             "key" to sbn.key,
             // A second copy of an app is an app of its own, with its own icon.
-            "packageName" to Copies.idOf(context, sbn.packageName, sbn.user),
+            "packageName" to (own ?: Copies.idOf(context, sbn.packageName, sbn.user)),
             // For apps with no home screen icon (Android's own), which the launcher's app list does not name.
-            "appName" to appLabel(context, sbn.packageName).takeIf { it != sbn.packageName },
+            "appName" to if (own != null) "Messages" else appLabel(context, sbn.packageName).takeIf { it != sbn.packageName },
             "icon" to signOf(context, sbn),
             "title" to (if (blank) appLabel(context, sbn.packageName) else (title ?: "")),
             "text" to (if (blank) "Tap to open" else (text ?: "")),

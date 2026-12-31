@@ -576,7 +576,7 @@ internal object HomeEdge {
     if (lies(own) && !RecentList.tune(own).optBoolean("lying", true)) return 0
     if (own.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true || own.getSystemService(PowerManager::class.java)?.isInteractive != true) return 0
     val front = OwnScreens.front
-    if (front != null && front.javaClass.simpleName != "DialerActivity") return 0
+    if (front != null && OwnApps.of(front) == null) return 0
     if (OwnScreens.strip?.let { it.working && it.covered } != false) return 0
     val seen = runCatching { wm(own).currentWindowMetrics.windowInsets }.getOrNull() ?: return 0
     val d = own.resources.displayMetrics.density

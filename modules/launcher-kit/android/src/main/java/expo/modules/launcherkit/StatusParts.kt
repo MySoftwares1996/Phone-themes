@@ -134,7 +134,7 @@ internal object AppIcons {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?) = size > 80
   }
 
-  /** The icon of [app] ([RecentsOverride.DIALER] for the phone app of this package), [px] wide. Null when it has none. */
+  /** The icon of [app] (or one of [OwnApps]), [px] wide. Null when it has none. */
   @Synchronized
   fun of(context: Context, app: String, px: Int): Bitmap? {
     val pm = context.packageManager
@@ -144,12 +144,12 @@ internal object AppIcons {
         runCatching { tile(page.getIcon(0).mutate(), px).also { Copies.badge(Canvas(it), px.toFloat(), 0.05f) } }.getOrNull() ?: return null
       }
     }
-    val dialer = app == RecentsOverride.DIALER
+    val own = OwnApps.page(context, app)
     // Another version of the app may have another icon.
-    val version = runCatching { pm.getPackageInfo(if (dialer) context.packageName else app, 0).lastUpdateTime }.getOrNull() ?: return null
+    val version = runCatching { pm.getPackageInfo(if (own != null) context.packageName else app, 0).lastUpdateTime }.getOrNull() ?: return null
     return kept.getOrPut("$app/$px/$version") {
       runCatching {
-        val icon = if (dialer) pm.getActivityIcon(ComponentName(context.packageName, RecentsOverride.DIALER_ACTIVITY)) else pm.getApplicationIcon(app)
+        val icon = if (own != null) pm.getActivityIcon(own) else pm.getApplicationIcon(app)
         tile(icon.mutate(), px)
       }.getOrNull() ?: return null
     }
@@ -230,7 +230,7 @@ internal object AppIcons {
 
   /** An app the person knows by its icon on the home screen. Android's own parts have none: they show the sign in their notification. */
   @Synchronized
-  fun isKnown(context: Context, app: String) = app == RecentsOverride.DIALER || app == context.packageName || app in known ||
+  fun isKnown(context: Context, app: String) = OwnApps.isOne(app) || app == context.packageName || app in known ||
     // Only a yes is kept: an app that is being updated this moment has none.
     ((if (Copies.isOne(app)) Copies.page(context, app) != null else runCatching { context.packageManager.getLaunchIntentForPackage(app) != null }.getOrDefault(false)) && known.add(app))
 

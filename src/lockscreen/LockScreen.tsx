@@ -76,6 +76,7 @@ import { WallpaperInk } from './ink';
 import { LockBackdrop, LockFront, useHang, wallpaperOf } from './LockWallpaper';
 import { clockSizeWith, clockWidthWith, LockClock, LockDate, Together, type ClockLook } from './LockClock';
 import { front } from '../dialer/native';
+import { front as messagesInFront } from '../messages/native';
 import { Crossing, SwipeHint } from './SwipeHint';
 
 /**
@@ -1540,7 +1541,7 @@ export default function LockScreenRoot() {
     return () => sub.remove();
   }, []);
   useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => !front());
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => !front() && !messagesInFront());
     return () => sub.remove();
   }, []);
   return (

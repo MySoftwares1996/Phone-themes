@@ -5,7 +5,7 @@ import { LauncherKit } from '../../../modules/launcher-kit';
 import { Text } from '../../design/systemFont';
 import { useInstalledApps } from '../../hooks/useInstalledApps';
 import { themed } from '../../pixel/md';
-import { DIALER_ID } from '../../recents';
+import { DIALER_ID, MESSAGES_ID } from '../../recents';
 import { BAR_CHOICES, BATTERY_SIZES, PILL_KINDS, PLACES, showInPill, useBarLook, usePillApps, type BarLook, type PillKind } from '../../settings/barLook';
 import { useKept } from '../../settings/kept';
 import { SmallIcon } from './AppList';
@@ -203,7 +203,7 @@ export function PillSettings() {
 export function PillApps() {
   const { seen, hidden } = usePillApps();
   const { apps } = useInstalledApps();
-  const names = useMemo(() => new Map([...apps.map((a) => [a.packageName, a.label] as const), [DIALER_ID, 'Phone']]), [apps]);
+  const names = useMemo(() => new Map([...apps.map((a) => [a.packageName, a.label] as const), [DIALER_ID, 'Phone'], [MESSAGES_ID, 'Messages']]), [apps]);
   // The one that was in it last comes first. An app that is gone from the phone has no name.
   const listed = [...new Set([...[...seen].reverse(), ...hidden])].filter((p) => names.has(p));
   if (!listed.length) return <Hero icon="apps" tint={TINTS.cyan} title="No app yet" note="Every app that has been in the pill is listed here." />;

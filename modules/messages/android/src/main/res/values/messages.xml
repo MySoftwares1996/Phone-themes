@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="messages_name">Messages</string>
+    <color name="messages_window">#FFFFFF</color>
+    <style name="MessagesTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/messages_window</item>
+    </style>
+</resources>

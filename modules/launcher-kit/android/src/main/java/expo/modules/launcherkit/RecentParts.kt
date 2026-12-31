@@ -119,13 +119,13 @@ internal object RecentList {
   private fun known(context: Context, name: String): Known? {
     val pm = context.packageManager
     if (Copies.isOne(name)) return copy(context, name)
-    val dialer = name == RecentsOverride.DIALER
-    val version = runCatching { pm.getPackageInfo(if (dialer) context.packageName else name, 0).lastUpdateTime }.getOrNull() ?: return null
+    val own = OwnApps.page(context, name)
+    val version = runCatching { pm.getPackageInfo(if (own != null) context.packageName else name, 0).lastUpdateTime }.getOrNull() ?: return null
     known[name]?.let { if (it.version == version) return it }
     // The phone's own parts have no page to open.
-    if (!dialer && pm.getLaunchIntentForPackage(name) == null) return null
+    if (own == null && pm.getLaunchIntentForPackage(name) == null) return null
     val label = runCatching {
-      if (dialer) pm.getActivityInfo(ComponentName(context.packageName, RecentsOverride.DIALER_ACTIVITY), 0).loadLabel(pm).toString()
+      if (own != null) pm.getActivityInfo(own, 0).loadLabel(pm).toString()
       else pm.getApplicationInfo(name, 0).loadLabel(pm).toString()
     }.getOrDefault(name)
     val px = (56 * context.resources.displayMetrics.density).toInt()
@@ -200,8 +200,8 @@ internal object RecentList {
 
   /** What opens one of the person's own apps: its first page, or where it was. */
   fun opener(context: Context, name: String): Intent? =
-    (if (name == RecentsOverride.DIALER) Intent().setComponent(ComponentName(context.packageName, RecentsOverride.DIALER_ACTIVITY))
-    else context.packageManager.getLaunchIntentForPackage(name))?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+    (OwnApps.page(context, name)?.let { Intent().setComponent(it) }
+      ?: context.packageManager.getLaunchIntentForPackage(name))?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
 }
 
 /** Whether what lies on the screen is really this app: the last word on a floating window or on split view. */

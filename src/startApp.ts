@@ -4,7 +4,8 @@ import type { View } from 'react-native';
 
 import { LauncherKit } from '../modules/launcher-kit';
 import { openDialer } from './dialer/native';
-import { DIALER_ID } from './recents';
+import { openMessages } from './messages/native';
+import { DIALER_ID, MESSAGES_ID } from './recents';
 import { storedOptions } from './settings/stored';
 
 /** Left, top, width and height on the screen, in dp. */
@@ -19,7 +20,7 @@ export function placeOf(view: ComponentRef<typeof View> | number | null): Place 
 }
 
 /**
- * Starts an app, a cloned or a work one ("<package>@<profile>") or the launcher's own phone app (`DIALER_ID`) too. It
+ * Starts an app, a cloned or a work one ("<package>@<profile>") or the launcher's own phone app and Messages (`DIALER_ID`, `MESSAGES_ID`) too. It
  * comes out of the place it was touched at: `from`, or where the finger came down. Throws when there is no such app.
  */
 export function startApp(id: string, from?: Place) {
@@ -27,6 +28,7 @@ export function startApp(id: string, from?: Place) {
   if (LauncherKit?.openAppFrom && way !== 'phone') {
     if (!LauncherKit.openAppFrom(id, from ?? [], way)) throw new Error('there is no such app now');
   } else if (id === DIALER_ID) openDialer();
+  else if (id === MESSAGES_ID) openMessages();
   else if (id.includes('@')) {
     // It opens in its own profile.
     if (LauncherKit?.launchProfileApp(id) === false) throw new Error('the profile has no such app now');

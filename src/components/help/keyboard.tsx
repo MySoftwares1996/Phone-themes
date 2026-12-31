@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { AppState, TextInput, ToastAndroid } from 'react-native';
+import { AppState, ToastAndroid } from 'react-native';
 
+import { TextInput } from '../../design/systemFont';
 import { Keyboard, LANGUAGES, readKeyboard, saveKeyboard, turnOff, turnOn, type KeyboardOptions, type Language } from '../../keyboard';
 import { Choice } from './choice';
 import { Card, DIM, FILL, Footer, Heading, INK, Row, SwitchRow, TINTS } from './ui';

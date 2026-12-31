@@ -70,7 +70,7 @@ export function turnOn(): 'done' | 'asked' {
   if (!Keyboard) return 'asked';
   const now = LauncherKit?.keyboardInUse?.() ?? '';
   if (now && now !== Keyboard.id()) setKept(BEFORE, now);
-  if (LauncherKit?.useKeyboard?.(Keyboard.id())) return 'done';
+  if (LauncherKit?.putKeyboard?.(Keyboard.id())) return 'done';
   if (Keyboard.state() === 'off') Keyboard.openList();
   else Keyboard.choose();
   return 'asked';
@@ -79,7 +79,7 @@ export function turnOn(): 'done' | 'asked' {
 /** Back to the keyboard of before. */
 export function turnOff(): 'done' | 'asked' {
   const before = readKept(BEFORE);
-  if (before && LauncherKit?.useKeyboard?.(before)) return 'done';
+  if (before && LauncherKit?.putKeyboard?.(before)) return 'done';
   Keyboard?.choose();
   return 'asked';
 }

@@ -7,6 +7,7 @@ import { useCallPermission } from '../../emergency';
 import type { useOtaUpdates } from '../../hooks/useOtaUpdates';
 import { setThemeMode, THEME_MODES, themeMode, type ThemeMode } from '../../pixel/scheme';
 import { Keyboard } from '../../keyboard';
+import { hasMessages, Native as Messages } from '../../messages/native';
 import { useKept } from '../../settings/kept';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { THEMES } from '../../settings/themes';
@@ -83,6 +84,7 @@ export function FirstPage({ updates }: { updates: ReturnType<typeof useOtaUpdate
       )}
       <Arrives order={4} up><Card icons>
         <Go page="calls" title="Phone calls" icon="call" tint={TINTS.green} />
+        {hasMessages && <Go page="messages" title="Messages" value={onOff(Messages.isDefault())} icon="chatbubble" tint={TINTS.green} />}
         {Keyboard && <Go page="keyboard" title="Keyboard" value={onOff(Keyboard.state() === 'chosen')} icon="keypad" tint={TINTS.blue} />}
         {lock && <Go page="charging" title="Charging" icon="flash" tint={TINTS.yellow} />}
         {lock && <BankSwitch />}

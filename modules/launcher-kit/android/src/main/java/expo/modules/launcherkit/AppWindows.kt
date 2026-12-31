@@ -176,7 +176,7 @@ internal object AppWindows {
     return false
   }
 
-  private fun packageOf(service: AccessibilityService, app: Recent) = if (app.name == RecentsOverride.DIALER) service.packageName else Copies.packageOf(app.name)
+  private fun packageOf(service: AccessibilityService, app: Recent) = if (OwnApps.isOne(app.name)) service.packageName else Copies.packageOf(app.name)
 
   fun float(service: LockScreenService, app: Recent, beneath: Boolean, at: Int, done: (Boolean) -> Unit) = PhoneList.run {
     patience(service)

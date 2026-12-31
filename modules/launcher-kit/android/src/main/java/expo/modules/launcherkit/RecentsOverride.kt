@@ -299,8 +299,7 @@ object RecentsOverride {
       if (event.eventType != 1) continue
       val name = when {
         event.packageName != context.packageName -> event.packageName
-        event.className == DIALER_ACTIVITY -> DIALER
-        else -> continue
+        else -> OwnApps.ofClass(event.className) ?: continue
       }
       if (event.timeStamp > (seen[name] ?: 0L)) seen[name] = event.timeStamp
     }

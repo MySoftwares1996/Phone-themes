@@ -14,7 +14,7 @@ import { useInstalledApps } from '../../hooks/useInstalledApps';
 import { launchIntent } from '../../launch';
 import { hasNight, readNight } from '../../night';
 import { themed } from '../../pixel/md';
-import { DIALER_ID, hiddenRecents, lockedRecents, toggleHiddenRecent, toggleLocked } from '../../recents';
+import { hiddenRecents, lockedRecents, OWN_APPS, toggleHiddenRecent, toggleLocked } from '../../recents';
 import { backdropOf } from '../../scenery';
 import {
   CORNER, DOCK_SLOTS, DRAWER_VIEWS, FONT_CHOICES, GRID_COLUMNS, GRID_ROWS, GROUP_COLUMNS, ICON_DP, ICON_SHAPES, ICON_SIZES,
@@ -261,7 +261,7 @@ export function HiddenApps() {
 /** Apps with a mark on the list of recent apps, to take it off again. */
 function Marked({ note, list, word, onPress }: { note: string; list: readonly string[]; word: string; onPress: (packageName: string) => void }) {
   const { apps } = useInstalledApps();
-  const known = list.flatMap((p) => (p === DIALER_ID ? [{ packageName: p, label: 'Dialer' }] : (apps.find((a) => a.packageName === p) ?? [])));
+  const known = list.flatMap((p) => [...apps, ...OWN_APPS].find((a) => a.packageName === p) ?? []);
   if (!known.length) return null;
   return (
     <>

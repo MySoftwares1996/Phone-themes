@@ -25,4 +25,6 @@ AppRegistry.registerComponent('lockscreen', () => guarded(LockScreen, 'Lock scre
 AppRegistry.registerComponent('panel', () => guarded(require('./src/controlcenter/PanelRoot').PanelRoot, 'Panel', lockFallback));
 // The phone app has its own two screens (DialerActivity and InCallActivity), loaded only when one of them opens.
 AppRegistry.registerComponent('Dialer', () => require('./src/dialer/root').DialerRoot);
+// Messages (MessagesActivity), likewise.
+AppRegistry.registerComponent('Messages', () => require('./src/messages/root').MessagesRoot);
 AppRegistry.registerComponent('InCall', () => require('./src/dialer/root').CallRoot);

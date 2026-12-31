@@ -28,13 +28,13 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * The launcher's own screens (home, lock screen, centres, phone app) and which of them is in front. While the launcher
+ * The launcher's own screens (home, lock screen, centres, phone app, Messages) and which of them is in front. While the launcher
  * draws the status bar, each of them puts Android's away, so that the page itself is seen behind the bar. Not the
  * centres: they are see-through, and the bar covers Android's over them.
  */
 object OwnScreens : Application.ActivityLifecycleCallbacks {
   /** Screens drawn by this app, up to the very top. Others in its package (a photo cropper) are like any other app's. */
-  private val NAMES = setOf("MainActivity", "LockScreenActivity", "PanelActivity", "DialerActivity", "InCallActivity")
+  private val NAMES = setOf("MainActivity", "LockScreenActivity", "PanelActivity", "DialerActivity", "InCallActivity", "MessagesActivity")
   /** Android's bar slides away in a third of a second. */
   private const val SLIDE_MS = 600L
   /** Later than this the home screen was long in coming. */
@@ -252,7 +252,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
 
   override fun onActivityPaused(activity: Activity) {
     if (front !== activity) return
-    if (activity.javaClass.simpleName == "DialerActivity") pictureOwn(activity)
+    OwnApps.of(activity)?.let { pictureOwn(activity, it) }
     left(activity)
     if (activity.javaClass.simpleName == "MainActivity") runCatching { RecentApps.homeLeft(activity) }
     HomeEdge.soon()

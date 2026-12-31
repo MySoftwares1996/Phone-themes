@@ -7,7 +7,8 @@ import {Text} from '../../design/systemFont';
 import {Icon, IconName} from './Icon';
 
 export interface SwipeAction {
-  icon: IconName;
+  /** A sign of the phone app's own set, or drawn by whoever asks. */
+  icon: IconName | React.ReactElement;
   label: string;
   color: string;
   onPress: () => void;
@@ -23,9 +24,11 @@ let openRow: {close: () => void} | null = null;
  * 40% of the row) and runs once the row has slid open. A mostly vertical drag is left to the list to scroll.
  */
 export function SwipeRow({
-  children, enabled = true, start, end, radius = 0,
+  children, enabled = true, start, end, radius = 0, round = false,
 }: {
   children: React.ReactNode; enabled?: boolean; start?: SwipeAction; end?: SwipeAction[]; radius?: number;
+  /** The buttons as pills of their own, without words. */
+  round?: boolean;
 }) {
   const {width} = useWindowDimensions();
   const x = useRef(new Animated.Value(0)).current;
@@ -109,7 +112,7 @@ export function SwipeRow({
             opacity: x.interpolate({inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp'}),
           }}>
           <Animated.View style={{flexDirection: 'row', alignItems: 'center', transform: [{scale: x.interpolate({inputRange: [0, 90, 160], outputRange: [0.6, 1, 1.12], extrapolate: 'clamp'})}]}}>
-            <Icon name={start.icon} size={24} color="#fff" />
+            {typeof start.icon === 'string' ? <Icon name={start.icon} size={24} color="#fff" /> : start.icon}
             <Text style={{color: '#fff', fontWeight: '700', fontSize: 15, marginLeft: 8}}>{start.label}</Text>
           </Animated.View>
         </Animated.View>
@@ -129,9 +132,9 @@ export function SwipeRow({
                 row.current!.close();
                 a.onPress();
               }}
-              style={{flex: 1, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center'}}>
-              <Icon name={a.icon} size={22} color="#fff" />
-              <Text style={{color: '#fff', fontSize: 13, fontWeight: '600', marginTop: 3}}>{a.label}</Text>
+              style={[{flex: 1, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center'}, round && {marginVertical: 12, marginHorizontal: 5, borderRadius: 27, maxHeight: 54, alignSelf: 'center'}]}>
+              {typeof a.icon === 'string' ? <Icon name={a.icon} size={round ? 24 : 22} color="#fff" /> : a.icon}
+              {round ? null : <Text style={{color: '#fff', fontSize: 13, fontWeight: '600', marginTop: 3}}>{a.label}</Text>}
             </Pressable>
           ))}
         </Animated.View>

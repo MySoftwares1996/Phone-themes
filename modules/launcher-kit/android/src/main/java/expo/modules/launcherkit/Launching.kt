@@ -19,8 +19,6 @@ import kotlin.math.roundToInt
 
 /** Opens an app out of the icon that was touched: its window grows from there, as on an iPhone, and does not just appear. */
 object Launching {
-  /** The launcher's own phone app, by the name it has in JavaScript (src/recents.ts). */
-  private const val OWN_PHONE = "launcherkit.dialer"
   /** An icon's size in dp, where only the finger's place is known. */
   private const val ICON = 60f
   /** The room beside a card, in dp. */
@@ -99,7 +97,7 @@ object Launching {
 
   private fun there(context: Context, name: String, user: UserHandle?): Boolean = when {
     user != null -> runCatching { context.getSystemService(LauncherApps::class.java).getActivityList(name, user).isNotEmpty() }.getOrDefault(false)
-    name == OWN_PHONE -> true
+    OwnApps.isOne(name) -> true
     else -> context.packageManager.getLaunchIntentForPackage(name) != null
   }
 
@@ -108,7 +106,7 @@ object Launching {
     val icon = page?.let { from(it, place) }
     if (way == "icon" && screen != null && icon != null && OwnScreens.front === screen && screen.javaClass.simpleName == "MainActivity") {
       // Its place on the page is its place on the screen: that page reaches from edge to edge.
-      RecentApps.grow(screen, Copies.idOf(context, name, user), name == OWN_PHONE, icon) {
+      RecentApps.grow(screen, Copies.idOf(context, name, user), OwnApps.isOne(name), icon) {
         start(context, screen, name, user, icon, whole(page).toBundle())
       }?.let { return it }
     }
@@ -116,7 +114,7 @@ object Launching {
   }
 
   private fun start(context: Context, screen: Activity?, name: String, user: UserHandle?, icon: Rect?, options: android.os.Bundle?): Boolean {
-    if (name != OWN_PHONE) OwnScreens.strip?.opens(name)
+    if (!OwnApps.isOne(name)) OwnScreens.strip?.opens(name)
     Copies.opens(Copies.idOf(context, name, user))
     if (user != null) {
       val apps = context.getSystemService(LauncherApps::class.java)
@@ -124,8 +122,8 @@ object Launching {
       apps.startMainActivity(first.componentName, user, icon, options)
       return true
     }
-    val intent = if (name == OWN_PHONE) Intent().setClassName(context, "com.mysoftwares.dialer.DialerActivity")
-    else context.packageManager.getLaunchIntentForPackage(name) ?: return false
+    val intent = OwnApps.page(context, name)?.let { Intent().setComponent(it) }
+      ?: context.packageManager.getLaunchIntentForPackage(name) ?: return false
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
     intent.sourceBounds = icon
     (screen ?: context).startActivity(intent, options)

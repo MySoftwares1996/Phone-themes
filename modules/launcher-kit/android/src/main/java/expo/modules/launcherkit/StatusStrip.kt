@@ -482,13 +482,13 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     val name = Copies.packageOf(id)
     curtain = false
     // Its own colour from the first moment, also when it was in front before the list: not the last one that was seen.
-    (if (name == RecentsOverride.DIALER) tops["DialerActivity"] else looks[name])?.let { if (mode == Mode.SOLID) dress(it, true) else latest = it }
+    (OwnApps.screen(name)?.let(tops::get) ?: looks[name])?.let { if (mode == Mode.SOLID) dress(it, true) else latest = it }
     landsUntil = SystemClock.uptimeMillis() + LANDS_MS
     main.postDelayed(refreshing, LANDS_MS + 20)
-    if (name != RecentsOverride.DIALER) return came(name, screen)
+    val own = OwnApps.screen(name) ?: return came(name, screen)
     app = null
     refresh()
-    tops["DialerActivity"]?.let { dress(it, true) }
+    tops[own]?.let { dress(it, true) }
   }
 
   /** This app is in front, and was pictured since it came there: it still looks like that, or nearly. */
@@ -507,7 +507,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   val lifted get() = curtain
 
   /** How this app looks at its top, when it was seen before. */
-  fun colourOf(name: String): Int? = if (name == RecentsOverride.DIALER) tops["DialerActivity"]?.colour else looks[Copies.packageOf(name)]?.colour
+  fun colourOf(name: String): Int? = if (OwnApps.isOne(name)) tops[OwnApps.screen(name)]?.colour else looks[Copies.packageOf(name)]?.colour
 
   /** It did not come after all. */
   fun landsNot() {

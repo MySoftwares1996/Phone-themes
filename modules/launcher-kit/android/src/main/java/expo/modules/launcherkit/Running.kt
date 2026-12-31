@@ -203,6 +203,7 @@ internal class Running(private val context: Context, private val told: Told) {
     if (sbn.packageName != context.packageName) return Copies.idOf(context, sbn.packageName, sbn.user)
     val n = sbn.notification
     val channel = channelOf(n)
+    OwnApps.ofChannel(channel)?.let { return it }
     val calls = n.category == Notification.CATEGORY_CALL || n.category == "missed_call" || channel in DIALER_CHANNELS || channel.contains("call")
     return if (calls) RecentsOverride.DIALER else sbn.packageName
   }
@@ -483,7 +484,7 @@ internal class Running(private val context: Context, private val told: Told) {
     return (icon as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: AppIcons.tile(icon, bigSize)
   }
 
-  private fun label(app: String) = if (app == RecentsOverride.DIALER) "Phone" else
+  private fun label(app: String) = if (app == RecentsOverride.DIALER) "Phone" else if (app == OwnApps.MESSAGES) "Messages" else
     runCatching { pm.getApplicationLabel(pm.getApplicationInfo(Copies.packageOf(app), 0)).toString() }.getOrDefault("")
 
   // ---- Its buttons ----

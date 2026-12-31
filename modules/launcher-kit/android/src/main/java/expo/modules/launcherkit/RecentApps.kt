@@ -415,7 +415,7 @@ internal object RecentApps : RecentsView.Owner {
     whole = null
     shownAt = 0L
     val screen = OwnScreens.front
-    over = if (screen?.javaClass?.simpleName == "DialerActivity") RecentsOverride.DIALER else if (screen != null) null else Copies.inFront(OwnScreens.strip?.takeIf { it.working }?.inFront ?: last)
+    over = if (screen != null) OwnApps.of(screen) else Copies.inFront(OwnScreens.strip?.takeIf { it.working }?.inFront ?: last)
     view?.page = over?.let { OwnScreens.strip?.colourOf(it) } ?: 0
     recalls(own, at)
     // A centre is see-through: with what lies behind it.
@@ -1061,7 +1061,7 @@ internal object RecentApps : RecentsView.Owner {
         if (at != turn || state != State.PEEK || !signed) return@post
         val since = SystemClock.uptimeMillis() - began
         val again = { main.postDelayed({ looks(own, at, most) }, 40); Unit }
-        val here = if (fromHome || over == null || over == RecentsOverride.DIALER) own.packageName else over?.let(Copies::packageOf)
+        val here = if (fromHome || over == null || OwnApps.isOne(over)) own.packageName else over?.let(Copies::packageOf)
         when {
           seen.name != null && isPhones(seen.name, own) -> if (since > settles(own)) phoneOpened(own) else again()
           // Another app: the phone went along its line.
@@ -1097,7 +1097,7 @@ internal object RecentApps : RecentsView.Owner {
         return
       }
     } else {
-      if (!tune(own).optBoolean("windows", true) || OwnScreens.front.let { it != null && it.javaClass.simpleName != "DialerActivity" }) return
+      if (!tune(own).optBoolean("windows", true) || OwnScreens.front.let { it != null && OwnApps.of(it) == null }) return
       val what = android.view.accessibility.AccessibilityEvent.WINDOWS_CHANGE_ADDED or android.view.accessibility.AccessibilityEvent.WINDOWS_CHANGE_ACTIVE or
         android.view.accessibility.AccessibilityEvent.WINDOWS_CHANGE_FOCUSED or android.view.accessibility.AccessibilityEvent.WINDOWS_CHANGE_LAYER
       if (Build.VERSION.SDK_INT >= 28 && changes and what == 0) return
@@ -1439,7 +1439,7 @@ internal object RecentApps : RecentsView.Owner {
       val at = turn
       // Drawn is not yet seen: out of an app the home screen needs a few pictures more, and is black until then.
       whenDrawn(screen) { if (fromHome) { if (at == turn) clear() } else main.postDelayed({ if (at == turn) clear() }, slowly(screen, 50)) }
-    } else if (state == State.LEAVES && expected == RecentsOverride.DIALER && screen.javaClass.simpleName == "DialerActivity") {
+    } else if (state == State.LEAVES && expected != null && expected == OwnApps.of(screen)) {
       val at = turn
       whenDrawn(screen) { if (at == turn) filledIn(screen, at) }
     } else if (growing && atHome()) fade(140) // back already, before the app was there
@@ -1768,7 +1768,7 @@ internal object RecentApps : RecentsView.Owner {
         phones { PhoneList.menu(own, app.label, if (app.hidden) "Hide content" else "Show content", place(app)) }
       }
       Deed.INFO -> if (Copies.isOne(app.name)) page { Copies.details(own, app.name, it) }
-        else page(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", if (app.name == RecentsOverride.DIALER) own.packageName else app.name, null)))
+        else page(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", if (OwnApps.isOne(app.name)) own.packageName else app.name, null)))
       Deed.MANAGE -> leaveTo("recents")
       Deed.FLOAT -> float(own, app)
       Deed.SPLIT -> split(app)
@@ -1876,15 +1876,15 @@ internal object RecentApps : RecentsView.Owner {
   private val KEEP = 620L..1700L
 }
 
-/** Whole pictures of the launcher's own phone app, for its card: it has just been left. */
-internal fun pictureOwn(activity: Activity) {
+/** Whole pictures of the launcher's own phone app or Messages ([name]), for its card: it has just been left. */
+internal fun pictureOwn(activity: Activity, name: String) {
   if (Build.VERSION.SDK_INT < 26) return
   val window = activity.window ?: return
   val page = window.peekDecorView() ?: return
-  if (page.width <= 0 || !page.isAttachedToWindow || RecentList.isHidden(activity, RecentsOverride.DIALER)) return
+  if (page.width <= 0 || !page.isAttachedToWindow || RecentList.isHidden(activity, name)) return
   val (w, h) = AppPictures.size(page.width, page.height)
   runCatching {
     val copy = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-    PixelCopy.request(window, Rect(0, 0, page.width, page.height), copy, { if (it == PixelCopy.SUCCESS) AppPictures.put(RecentsOverride.DIALER, copy) }, Handler(Looper.getMainLooper()))
+    PixelCopy.request(window, Rect(0, 0, page.width, page.height), copy, { if (it == PixelCopy.SUCCESS) AppPictures.put(name, copy) }, Handler(Looper.getMainLooper()))
   }
 }

@@ -1,4 +1,4 @@
-# A keyboard and a Messages app of the theme's own (previews as films, 31 Dec; wait for the owner's yes)
+# A keyboard and a Messages app of the theme's own (previews as films, 31 Dec; the owner's yes the same day, in the code since: `pending/README.md`)
 
 The owner, 31 Dec: "Also implement the keyboard in the theme itself. Once user enable it should set this as a default keyboard for entire mobile. This keyboard should looks like a iphone 18 pro max iOS 27 styles should follow. You should implement same effects,
 features and ui and ux same iphone 18 pro max iOS 27 styles. First give the preview with live video preview only." And: "I need to create a new message app, it should also same follow the keyboard rules." So nothing of either is in the app before the yes, and both need an APK.

@@ -1,0 +1,25 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+// The theme's own Messages app (SMS and MMS): its Android side.
+group = 'com.phonethemes'
+version = '1.0.0'
+
+android {
+  namespace "com.phonethemes.messages"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+dependencies {
+  implementation 'com.facebook.react:react-android'
+  implementation 'androidx.core:core-ktx:1.15.0'
+  implementation 'androidx.appcompat:appcompat:1.7.0'
+}

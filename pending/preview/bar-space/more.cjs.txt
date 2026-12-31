@@ -1,0 +1,30 @@
+const fs = require('fs'); const { chromium } = require('playwright');
+const dir = '../ionsvg/package/dist/svg/'; const svg = (n, c, s = 15) => fs.readFileSync(dir + n + '.svg', 'utf8').replace('<svg ', `<svg width="${s}" height="${s}" fill="${c}" stroke="${c}" stroke-width="0" `);
+const Y = '#FFD60A', G = '#30D158', O = '#FF9F0A', B = '#64D2FF', R = '#FF453A';
+const has = [['Charging', 'flash', G, '48 min'], ['Alarm is near', 'alarm', O, '6:30'], ['Rain is coming', 'rainy', B, '3 PM'], ['Else: weather', 'partly-sunny', Y, '29°']];
+const more = [
+  ['1', 'Next event', 'One hour before it', 'calendar', R, '4:00'],
+  ['2', 'Missed call', 'Until you have seen it', 'call', R, '2'],
+  ['3', 'No internet', 'Wi-Fi is on, but nothing loads', 'cloud-offline', O, 'Offline'],
+  ['4', 'Phone is hot', 'Time to let it rest', 'thermometer', R, 'Hot'],
+  ['5', 'Earbuds low', 'Under 20%', 'headset', O, '15%'],
+  ['6', 'Data used today', 'Only while on mobile data', 'swap-vertical', B, '1.2 GB'],
+  ['7', 'Steps', 'When your day’s goal is reached', 'footsteps', G, '8,000'],
+  ['8', 'Storage nearly full', 'Under 2 GB free', 'server', O, '1.4 GB'],
+];
+const app = (n, c) => `<b class="app" style="background:${c}">${svg(n, '#fff', 9)}</b>`;
+const bar = (n, c, t) => `<div class="bar"><span class="t">12:11</span><span class="cap">${app('chatbubble', '#34C759')}${app('mail', '#0A7CFF')}${app('cart', '#FF9500')}${app('musical-notes', '#AF52DE')}<em>+4</em></span><u class="cam"></u><span class="r"><span class="it">${svg(n, c)}${t}</span><span class="sp">1.3<br>KB/s</span>${`<svg width="17" height="13" viewBox="0 0 17 13" fill="#fff"><rect y="7" width="3.2" height="5" rx="1"/><rect x="4.6" y="5" width="3.2" height="7" rx="1"/><rect x="9.200" y="2.500" width="3.2" height="9.500" rx="1"/><rect x="13.800" width="3.2" height="12" rx="1"/></svg>`}${svg('wifi', '#fff', 18)}<span class="bt"><s></s><q>27</q></span></span></div>`;
+const html = `<meta charset="utf-8"><style>${[300, 400, 500, 600, 700].map((w) => `@font-face{font-family:R;font-weight:${w};src:url(r${w}.woff2)}`).join('')}
+*{margin:0;box-sizing:border-box}body{width:400px;padding:22px 14px 16px;font-family:R;color:#fff;background:linear-gradient(160deg,#3a4152,#566077 50%,#2f4657)}h1{font-size:24px;letter-spacing:-.3px}h1+p{font-size:14.5px;opacity:.85;margin:3px 0 14px}
+.bar{position:relative;height:38px;width:372px;border-radius:19px;background:rgba(10,14,24,.45);white-space:nowrap}.t{position:absolute;left:14px;top:9px;font-weight:600;font-size:16.5px}
+.cap{position:absolute;left:62px;top:8.500px;display:flex;align-items:center;gap:2.4px;height:21px;padding:0 5px;border-radius:11px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.16)}.cap em{font:700 10.5px R}.app{width:13px;height:13px;border-radius:3.700px;display:flex;align-items:center;justify-content:center}
+.cam{position:absolute;left:175px;top:8px;width:22px;height:22px;border-radius:11px;background:#000;box-shadow:inset 0 0 0 5px #000,inset 0 0 0 11px #14202f}
+.r{position:absolute;right:12px;left:203px;top:0;height:38px;display:flex;align-items:center;justify-content:space-between}.it{display:inline-flex;align-items:center;gap:2.5px;font-size:12.5px;font-weight:600}.sp{font-size:7.1px;line-height:8.500px;font-weight:600;text-align:center}
+.bt{position:relative;width:28px;height:14px;border-radius:5px;background:rgba(255,255,255,.6);overflow:hidden}.bt s{position:absolute;inset:0 72% 0 0;background:#34C759}.bt q{position:absolute;inset:0;font:700 10.8px/14px R;color:#0b0d10;text-align:center;quotes:none}
+section{margin-bottom:11px}h2{font-size:16.5px;margin:0 4px 5px;display:flex;align-items:baseline;gap:7px}h2 small{font-weight:400;font-size:13.5px;opacity:.8}.best{border-radius:26px;background:rgba(10,124,255,.28);box-shadow:inset 0 0 0 1.5px #5aa9ff;padding:12px 0 4px;margin-bottom:18px}.best h3{font-size:16.5px;margin:0 14px 8px}.best h4{font-size:13px;opacity:.85;margin:0 14px 3px}.best .bar{margin-bottom:9px;transform:scale(.97)}.n{font-size:20px;margin:0 4px 10px}.foot{font-size:14px;line-height:19px;opacity:.9;margin:14px 4px 0}</style>
+<h1>8. Automatic, with more</h1><p>One at a time: the most important one shows.</p>
+<div class="best"><h3>Already in it</h3>${has.map(([h, n, c, t]) => `<h4>${h}</h4>${bar(n, c, t)}`).join('')}</div>
+<h2 class="n">New: which ones do you want?</h2>
+${more.map(([k, h, s, n, c, t]) => `<section><h2>${k}. ${h}<small>${s}</small></h2>${bar(n, c, t)}</section>`).join('')}
+<p class="foot">Each one gets its own switch in Settings. A tap opens it. It stands beside the front camera, never behind it.</p>`;
+(async () => { fs.writeFileSync('more.html', html); const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 400, height: 900 }, deviceScaleFactor: 2 }); await p.goto('file://' + process.cwd() + '/more.html'); await p.evaluate(() => document.fonts.ready); await p.screenshot({ path: 'automatic-more-preview.png', fullPage: true }); await b.close(); })();
