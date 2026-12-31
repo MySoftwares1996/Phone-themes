@@ -78,7 +78,8 @@ function Glass({ shape, low = 0, ...look }: { shape: Shape; low?: number } & Omi
       top={PAD}
       tall={shape.high}
       still={still}
-      style={{ width: shape.wide + 2 * PAD, height: shape.high + low + 2 * PAD, marginHorizontal: -PAD, marginTop: -PAD, marginBottom: -PAD - low }}
+      // `top` is a name of React Native's own too, and moved the glass down by as much: a view that stands still takes no place from it.
+      style={{ position: 'static', width: shape.wide + 2 * PAD, height: shape.high + low + 2 * PAD, marginHorizontal: -PAD, marginTop: -PAD, marginBottom: -PAD - low }}
     />
   );
 }

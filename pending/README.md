@@ -13,6 +13,7 @@ Parked now:
 Tried on the computer only (Kotlin compiles, Robolectric, `scripts/check.sh`), nothing of it on a phone.
 
 - **No clock in the Notification Center** (the owner, 1 Jan: "Delete the notification center clock.", look 1 of the preview: no date either). JavaScript only, sent by air to the newest APK. The switch "Large clock" went with it: off, it had only made the clock another size. What was saved for that clock is passed over.
+- **Not sent yet: the glass clock and date stood 14 dp too low** (`src/lockscreen/LiquidGlass.tsx`): the native prop `top` (from where the colours flow) is a layout name of React Native's too, so Yoga moved the view by it. `position: 'static'` takes no insets. Never name a native prop top, left, start, width, flex and the like. To be seen again on a virtual phone.
 - **Not sent yet: the small Suggestions widget** (`src/widgets/parts/device.tsx`): on some widths its icons stood in one column, over the word above and cut off below. Seen on a virtual phone on 1 Jan; mended in JavaScript, to be seen again there.
 - **Liquid Glass clock** (`LiquidGlass.kt`: the view, its shader and the light; `GlassField.kt`: the shape as distances; `src/lockscreen/LiquidGlass.tsx`, `figures.ts`). The approved look of `preview/liquid-clock/ios.html`, written over as AGSL.
   The view draws what lies behind it once more (a view named by its `nativeID`), blurs it and looks at it through the shader. From Android 13 on; below that, in samples and where nothing is named (`GlassOver`) the drawn glass of before stays.
