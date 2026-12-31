@@ -875,7 +875,8 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
   /** The home screen goes back a little and melts into the soft picture of its wallpaper. */
   private fun drawHome(canvas: Canvas, picture: Bitmap) {
     val b = part(back.x)
-    val a = 1 - part((b - 0.12f) / 0.74f)
+    // Gone before the cards are fully there: the two were seen through each other for a fifth of a second.
+    val a = 1 - part((b - 0.06f) / 0.46f)
     paint.shader = null
     paint.color = Color.BLACK
     paint.alpha = (255 * a * a * (3 - 2 * a)).toInt()

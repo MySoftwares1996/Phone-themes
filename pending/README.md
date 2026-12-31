@@ -5,6 +5,19 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 Parked now: nothing. The owner, 31 Dec: "If any apk is required include next build itself." The APK is still started only when the owner says so.
 
+## In the APK of 31 Dec after the film of 3:47 pm (owner: "Send update, build APK")
+
+The App Library fix went by air to the APK e8bbd645 first. In this APK (nothing tried on a phone):
+
+- Android's own recent apps screen flashed as our open list was left.
+- On the way home, a blurred screen with a fading card where the kept home picture was not opened yet (likely cause).
+- A picture of the App Library came forward on the way home, then jumped to the home screen.
+- The battery widget jumped back a step as a finger rested on the home screen.
+- Home screen and cards were seen through each other as recent apps opened and closed (shorter now).
+- Dark empty screen on the way home with wallpapers that take turns: the phone's own wallpaper is the real picture again,
+  and "Every unlock" is told in time. With a timed pace the one before may show for a moment after a change; the dark
+  stand-in (b09f02c) was there to avoid that, so ask the owner which they want if it bothers them.
+
 ## By air to the APK e8bbd645 (sent 31 Dec, run 52945175874, group 49282f08)
 
 - *Softer Messages* (the owner: "Also Improve the Message app User interface with Smoot & Soft", then "Yes, make it softer" to the film "now / softer"): chats as rounded cards with a count for new ones, softer colours and faces, soft bubbles, the list steps back as a chat glides over it, rows and bubbles come in gently. JavaScript only. Seen in a browser with made-up chats, not on a phone. Unlike the film, older bubbles step up at once.
