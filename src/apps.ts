@@ -1,4 +1,4 @@
-import { Linking, Platform } from 'react-native';
+import { Linking, Platform, ToastAndroid } from 'react-native';
 
 import { launchIntent } from './launch';
 import { openPhoneApp } from './phoneApp';
@@ -48,7 +48,8 @@ export async function openShortcut(shortcut: Shortcut, from?: Place): Promise<vo
     try {
       await Linking.openURL(shortcut.url);
     } catch {
-      // Nothing can handle this URL on the device; ignore.
+      // Nothing on the phone can: a tap that does nothing at all would look like a fault.
+      if (Platform.OS === 'android') ToastAndroid.show(`This phone has no app for ${shortcut.label}`, ToastAndroid.SHORT);
     }
   }
 }

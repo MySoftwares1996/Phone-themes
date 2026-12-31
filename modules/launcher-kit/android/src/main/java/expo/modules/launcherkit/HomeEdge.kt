@@ -267,7 +267,7 @@ internal object HomeEdge {
    * the service listen to the screen itself: every touch goes to it alone then, and neither a window nor the phone's launcher hears
    * more of it. So only for the rest of this one finger, and never for long. It can only be switched over in the middle of a finger
    * if the service listens already: to a kind of thing that no phone has ([LockScreenService.hear]), from the first time on that a
-   * finger was taken away on this phone.
+   * finger was taken away on this phone, and from the start where the phones of that maker are known for it.
    */
   @Volatile var listens = false
     private set
@@ -296,7 +296,7 @@ internal object HomeEdge {
 
   /** The service is there, or may be needed: it listens to nothing, but is ready to. */
   fun prepare(own: LockScreenService) {
-    val wanted = ears(own) && may(own) && (Build.VERSION.SDK_INT == 34 || RecentList.tune(own).optBoolean("ears", false) || kept(own).getBoolean("ears", false))
+    val wanted = ears(own) && may(own) && (Build.VERSION.SDK_INT == 34 || RecentList.tune(own).optBoolean("ears", RecentList.OPPO) || kept(own).getBoolean("ears", false))
     if (wanted == ready || listens) return
     ready = wanted
     own.hear(false, ready)

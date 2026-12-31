@@ -175,10 +175,9 @@ internal object AppWindows {
     fun small() = windowsOf(service, name).any { it.width() in 1..(screen.widthPixels * 92 / 100) || it.height() in 1..(screen.heightPixels * 88 / 100) }
     val w = (screen.widthPixels * 0.62f).toInt()
     val place = Rect((screen.widthPixels - w) / 2, screen.heightPixels / 6, (screen.widthPixels + w) / 2, screen.heightPixels / 6 + (w * 1.6f).toInt())
-    val oplus = Build.MANUFACTURER.lowercase() in setOf("oppo", "oneplus", "realme", "oplus")
     val ways = listOfNotNull<Pair<String, () -> Boolean>>(
       if (beneath) "the phone's own menu" to { PhoneList.menu(service, app.label, "Floating window") } else null,
-      if (oplus) "mode $OPLUS" to { start(service, app, OPLUS, null) } else null,
+      if (RecentList.OPPO) "mode $OPLUS" to { start(service, app, OPLUS, null) } else null,
       "mode $FREE" to { start(service, app, FREE, place) },
     )
     val way = ways.firstOrNull { (_, go) -> go() && until(1800, ::small) }

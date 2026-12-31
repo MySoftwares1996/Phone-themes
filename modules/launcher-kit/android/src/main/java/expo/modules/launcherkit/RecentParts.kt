@@ -94,6 +94,8 @@ internal object RecentList {
   /** As many as a phone's own list keeps. */
   const val MOST = 20
   private const val FORGET_MS = 2 * 24 * 3600_000L
+  /** OPPO, OnePlus and realme share one Android of their own (ColorOS): it keeps the finger at the foot, the side bar and the small windows to itself. */
+  val OPPO = Regex("oppo|oplus|oneplus|realme", RegexOption.IGNORE_CASE).containsMatchIn(Build.MANUFACTURER + " " + Build.BRAND)
 
   private fun prefs(context: Context) = context.getSharedPreferences("launcher_kit", Context.MODE_PRIVATE)
   private fun text(context: Context, key: String) = prefs(context).getString("setting:$key", null)
@@ -137,8 +139,8 @@ internal object RecentList {
     return known(context, name)?.let { Recent(name, it.label, it.icon, if (hidden) null else AppPictures.of(name), locked = false, hidden = false) }
   }
 
-  /** The newest first. Away from the main thread. */
-  fun read(context: Context, most: Int = MOST): List<Recent> {
+  /** The newest first. Away from the main thread. [front]: the app on the screen, first of all, whether Android has noted it yet or not. */
+  fun read(context: Context, most: Int = MOST, front: String? = null): List<Recent> {
     val used = RecentsOverride.usedApps(context)
     val away = runCatching { JSONObject(text(context, "recentsClosedAt") ?: "{}") }.getOrDefault(JSONObject())
     // Without "Usage access" only what was opened from the launcher itself is known.
@@ -147,7 +149,7 @@ internal object RecentList {
     val hiddenApps = options(context).optJSONArray("hidden")?.let { a -> List(a.length()) { a.optString(it) } }.orEmpty().toSet()
     val locked = names(context, "recentsLocked").toSet()
     val hidden = names(context, "recentsHidden").toSet()
-    return all.asSequence().filter { it !in hiddenApps }.mapNotNull { name ->
+    return (if (front == null) all else listOf(front) + (all - front)).asSequence().filter { it !in hiddenApps }.mapNotNull { name ->
       known(context, name)?.let { Recent(name, it.label, it.icon, if (name in hidden) null else AppPictures.of(name), name in locked, name in hidden) }
     }.take(most).toList()
   }

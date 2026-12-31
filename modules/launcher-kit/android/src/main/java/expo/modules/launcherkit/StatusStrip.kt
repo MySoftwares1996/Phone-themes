@@ -411,8 +411,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
 
   /**
    * The app in front, whole and as sharp as it is, for the moment a finger pushes it up into recent apps. [then] on the main
-   * thread, with no picture where Android gives none. Two halves of a screen, what is see-through ([all]), and older phones: the
-   * screen as it is, with everything on it.
+   * thread, with no picture where Android gives none, or where the phone's own list of recent apps would be on it: it was quicker.
+   * Two halves of a screen, what is see-through ([all]), and older phones: the screen as it is, with everything on it.
    */
   fun whole(then: (Bitmap?) -> Unit, tries: Int = 0, all: Boolean = false) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return then(null)
@@ -421,12 +421,13 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
       service.windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.sortedByDescending { it.layer }.firstOrNull {
         it.getBoundsInScreen(at)
         at.top <= 0 && at.width() >= size.wide * 0.9 && at.height() >= size.tall * 0.9
-      }?.id
+      }
     }.getOrNull()
     val shot = object : AccessibilityService.TakeScreenshotCallback {
       override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
         val picture = runCatching { result.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, result.colorSpace) } }.getOrNull()
-        main.post { then(picture) }
+        val late = runCatching { RecentApps.isPhonesPage(service, window ?: service.windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.maxByOrNull { it.layer }) }.getOrDefault(false)
+        main.post { then(picture.takeUnless { late }) }
       }
 
       override fun onFailure(error: Int) {
@@ -436,7 +437,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
       }
     }
     runCatching {
-      if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) service.takeScreenshotOfWindow(window, worker, shot)
+      if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) service.takeScreenshotOfWindow(window.id, worker, shot)
       else service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, shot)
     }.onFailure { then(null) }
   }

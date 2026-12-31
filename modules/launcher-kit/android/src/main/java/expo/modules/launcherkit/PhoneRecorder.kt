@@ -242,8 +242,7 @@ internal object PhoneRecorder {
 
   private val SIDE = Regex("side_?bar|edge_?panel", RegexOption.IGNORE_CASE)
   /** The makers whose phones have ColorOS, under this name or another. An air update can say "sideBar" for a phone of another one. */
-  private val OPPO = Regex("oppo|oplus|oneplus|realme", RegexOption.IGNORE_CASE).containsMatchIn(Build.MANUFACTURER + " " + Build.BRAND)
-  private fun hasBar(context: Context) = RecentList.tune(context).optBoolean("sideBar", OPPO)
+  private fun hasBar(context: Context) = RecentList.tune(context).optBoolean("sideBar", RecentList.OPPO)
 
   /** The screen as it is now, for finding by its look what tells nothing of itself. */
   private fun look(service: AccessibilityService): SideLook? {

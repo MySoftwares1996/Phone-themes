@@ -717,11 +717,11 @@ internal object RecentApps : RecentsView.Owner {
     }
   }
 
-  private fun read(own: Context, at: Int) = worker.execute {
+  private fun read(own: Context, at: Int, front: String? = over) = worker.execute {
     // Those in sight first; the older ones follow while the first come in.
-    val few = runCatching { RecentList.read(own, 4) }.onFailure { Log.w(TAG, "recents: no list (${it.javaClass.simpleName})") }.getOrDefault(emptyList())
+    val few = runCatching { RecentList.read(own, 4, front) }.onFailure { Log.w(TAG, "recents: no list (${it.javaClass.simpleName})") }.getOrDefault(emptyList())
     main.post { if (at == turn) { list = few; if (waiting) { waiting = false; rise() } } }
-    val all = runCatching { RecentList.read(own) }.getOrDefault(few)
+    val all = runCatching { RecentList.read(own, front = front) }.getOrDefault(few)
     main.post { if (at == turn) { list = all; if (state == State.OPEN) view?.more(all) } }
   }
 
@@ -963,6 +963,14 @@ internal object RecentApps : RecentsView.Owner {
     if (sure) view?.let { if (!it.hasHome) it.hides() } else if (told) moves(own)
   }
 
+  /** Whose window that is, as far as it was looked at before: an app that is busy takes its time to answer. */
+  private val whose = java.util.concurrent.ConcurrentHashMap<Int, String>()
+  /** Away from the main thread: a page of the phone's own launcher, its list of recent apps among them. */
+  fun isPhonesPage(own: Context, window: AccessibilityWindowInfo?): Boolean {
+    val name = window?.let { whose[it.id] ?: it.root?.packageName?.toString() } ?: return false
+    return isPhones(name, own)
+  }
+
   /** The phone's own launcher, of which the list of recent apps is a part. */
   private fun isPhones(name: String, own: Context) = name != own.packageName && (name == PhoneList.name || name == PhoneList.known || PhoneList.known == null && (name.contains("launcher") || name.contains("recents")))
 
@@ -978,6 +986,7 @@ internal object RecentApps : RecentsView.Owner {
     if (app != null && app.id == except) return Seen(null, except, list = false, panel = false, aside = false)
     val root = app?.root
     val name = root?.packageName?.toString()
+    if (app != null && name != null) { if (whose.size > 80) whose.clear(); whose[app.id] = name }
     val at = Rect().also { app?.getBoundsInScreen(it) }
     val screen = Rect().also { if (Build.VERSION.SDK_INT >= 30) it.set(own.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds) }
     val list = root != null && name != null && isPhones(name, own) && (LISTS.any { root.findAccessibilityNodeInfosByViewId("$name:id/$it").isNotEmpty() } ||
@@ -1101,11 +1110,9 @@ internal object RecentApps : RecentsView.Owner {
     Log.w(TAG, "recents: ${if (home) "asked for on the home screen" else "over the phone's own list"}; ${HomeEdge.says(own)}")
     if (home) OwnScreens.strip?.curtain(true) else {
       recalls(own, at)
-      // Quickly over the phone's own cards, which are in the same places.
-      v.alpha = 0f
+      // At once over the phone's own cards, which are in the same places. The bar comes above it after that first picture.
       main.postDelayed({ if (at == turn && isUp) OwnScreens.strip?.curtain(true) }, 50)
       v.hides()
-      v.animate().alpha(1f).setDuration(QUICKLY).start()
       fresh?.let { apps ->
         state = State.OPEN
         list = apps
@@ -1753,7 +1760,6 @@ internal object RecentApps : RecentsView.Owner {
   private const val LATE = 110L
   /** How long Android takes from being asked for an app until that is on the screen, in ms. */
   private const val STAYS = 430L
-  private const val QUICKLY = 60L
   /** A finger that the phone took at once: so long nothing is known of it, and the screen lies over everything as it is. */
   private const val LOST_MS = 1200L
   /** The phone's launcher follows one: so long it takes at most until something has come of it. */
