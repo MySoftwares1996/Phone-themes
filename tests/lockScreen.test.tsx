@@ -113,6 +113,23 @@ test('of what cannot be swiped away only an alarm that rings is on the lock scre
   }
 });
 
+test('a ringing alarm has its own card with Stop on it, however notifications are shown', async () => {
+  const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
+  const before = kit.getNotifications;
+  const actions = [{ index: 0, title: 'Snooze', reply: false }, { index: 1, title: 'Stop', reply: false }];
+  kit.getNotifications = () => [...before(), { key: 'ring', packageName: 'r', appName: 'To do', title: 'Water the plants', text: '', postTime: 0, clearable: false, rings: true, actions }];
+  try {
+    for (const [notes, privacy] of [['stack', 'hide'], ['count', 'none']] as const) {
+      const tree = await draw(createElement(LockScreen, { config: { ...DEFAULT_LOCK, notes, privacy } }));
+      expect(button(tree, 'Stop')).toBeTruthy();
+      expect(button(tree, 'Snooze')).toBeTruthy();
+      expect(text(tree)).not.toContain('Water the plants');
+    }
+  } finally {
+    kit.getNotifications = before;
+  }
+});
+
 test('notification text stays hidden unless chosen, and secret ones never show', async () => {
   const hidden = await draw(createElement(LockScreen, { config: DEFAULT_LOCK }));
   expect(text(hidden)).toContain('Chat');

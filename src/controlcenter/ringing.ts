@@ -16,9 +16,12 @@ export function mayRing(n: AppNotification): boolean {
   return ringsNow(n) || [n.packageName, n.appName, n.title].some((w) => !!w && REMINDS.test(w));
 }
 
-/** Presses the alarm's own button that stops it; false when it has none. */
+/** The alarm's own button that stops it, where it has one. */
+export const endButton = (n: AppNotification) => n.actions?.find((a) => !a.reply && ENDS.test(a.title.trim()));
+
+/** Presses it; false when there is none. */
 export function endRinging(n: AppNotification): boolean {
-  const end = n.actions?.find((a) => !a.reply && ENDS.test(a.title.trim()));
+  const end = endButton(n);
   return !!end && !!controlCenter?.notificationAction?.(n.key, end.index, '');
 }
 

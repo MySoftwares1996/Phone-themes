@@ -36,7 +36,7 @@ import { stage } from '../takeOff';
 import { usePowerSave } from '../hooks/powerSave';
 
 import { useMutedApps } from '../controlcenter/muted';
-import { endRinging, ringsNow } from '../controlcenter/ringing';
+import { endButton, endRinging, ringsNow } from '../controlcenter/ringing';
 import { controlCenter } from '../controlcenter/native';
 import { LauncherKit, type AppNotification, type CalendarEvent, type InstalledApp } from '../../modules/launcher-kit';
 import { Grip, Minus } from '../components/editParts';
@@ -800,7 +800,11 @@ function Notes({
   // Remembered by key and post time: the same chat posting a new message again comes back as a new card.
   const stamp = (n: Waiting) => `${n.key}|${n.postTime}`;
   const [all, swept] = useLeftovers(listed);
-  const items = useMemo(() => all.filter((n) => !cleared.has(stamp(n))), [all, cleared]);
+  const left = useMemo(() => all.filter((n) => !cleared.has(stamp(n))), [all, cleared]);
+  // What rings has its own card with its own buttons, above the others: folded into its app's stack there was no
+  // button to stop it with (the owner's screenshot of 31 Dec).
+  const ringing = useMemo(() => left.filter(ringsNow), [left]);
+  const items = useMemo(() => left.filter((n) => !ringsNow(n)), [left]);
   const clearKeys = useCallback((those: Waiting[]) => {
     // An alarm goes with its own button; one without any stays, for as long as it rings.
     const list = those.filter((n) => n.clearable !== false || endRinging(n));
@@ -814,7 +818,7 @@ function Notes({
       }
     }
   }, [swept]);
-  if (config.privacy === 'none' || items.length === 0) return null;
+  if (ringing.length === 0 && (config.privacy === 'none' || items.length === 0)) return null;
   const clears = !preview && !!LauncherKit?.supportsNotificationActions?.();
   // Unlocks, then opens that notification. Android's side asks for the unlock itself.
   const open = (n?: Waiting) => {
@@ -828,7 +832,56 @@ function Notes({
     }
     if (!opened) unlock();
   };
-  const hidden = config.privacy === 'hide';
+  const hidden = config.privacy !== 'show';
+  // Presses one of the alarm's own buttons, without unlocking.
+  const press = (n: Waiting, index: number) => {
+    if (preview) return;
+    tap();
+    let done = false;
+    try {
+      done = !!controlCenter?.notificationAction?.(n.key, index, '');
+    } catch (e) {
+      noted('LockScreen')(e);
+    }
+    if (done) setCleared((prev) => new Set([...prev, stamp(n)]));
+    else open(n);
+  };
+  const rings = ringing.map((n) => {
+    const end = endButton(n);
+    const others = (n.actions ?? []).filter((a) => !a.reply && a !== end).slice(0, 2);
+    return (
+      <Card key={n.key} dark={config.shade} style={styles.ringCard}>
+        <Press onPress={() => open(n)} style={styles.ringTop} accessibilityLabel={`${n.appLabel} is ringing`}>
+          <AppBadge packageName={n.packageName} sign={n.icon} size={36} corner={0.24} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.noteTitle} numberOfLines={1}>
+              {n.appLabel}
+            </Text>
+            <Text style={styles.noteSub} numberOfLines={1}>
+              {(!hidden && n.title) || 'Ringing'}
+            </Text>
+          </View>
+        </Press>
+        <View style={styles.ringKeys}>
+          {others.map((a) => (
+            <Pressable key={a.index} style={styles.ringKey} onPress={() => press(n, a.index)} accessibilityRole="button" accessibilityLabel={a.title}>
+              <Text style={styles.ringKeyText} numberOfLines={1}>
+                {a.title}
+              </Text>
+            </Pressable>
+          ))}
+          {end && (
+            <Pressable style={[styles.ringKey, styles.ringStop]} onPress={() => press(n, end.index)} accessibilityRole="button" accessibilityLabel={end.title}>
+              <Text style={styles.ringKeyText} numberOfLines={1}>
+                {end.title}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      </Card>
+    );
+  });
+  if (config.privacy === 'none' || items.length === 0) return <View style={styles.notes}>{rings}</View>;
   const stacks = stacksOf(items);
   const header = clears && (
     <View style={styles.noteHead}>
@@ -854,6 +907,8 @@ function Notes({
 
   if (config.notes === 'count' && !expanded) {
     return (
+      <View style={styles.notes}>
+      {rings}
       <Pressable
         onPress={() => {
           tap();
@@ -870,12 +925,14 @@ function Notes({
           </Text>
         </Card>
       </Pressable>
+      </View>
     );
   }
 
   if (config.notes === 'list') {
     return (
       <View style={styles.notes}>
+        {rings}
         {header}
         <CardList
           finger={finger}
@@ -945,6 +1002,7 @@ function Notes({
   }
   return (
     <View style={styles.notes}>
+      {rings}
       {header}
       <CardList finger={finger} onMore={onMore} cards={cards} />
     </View>
@@ -1081,7 +1139,8 @@ function LockPage({
   const minute = useMinute();
   const now = minute;
   const steps = useSteps(config.widgets.includes('steps'));
-  const items = useWaiting(config.privacy !== 'none' || config.widgets.includes('unread'));
+  // Read even with notifications off: an alarm that rings is shown all the same.
+  const items = useWaiting(true);
   const status = useLockStatus();
   // The phone's own answer, so the button is right however the torch was last switched.
   const [torch, setTorch] = useState(readTorch);
@@ -1651,6 +1710,12 @@ const styles = StyleSheet.create({
   glance: { color: 'rgba(255,255,255,0.9)', fontSize: 13, textAlign: 'center', marginTop: 8, marginBottom: 12 },
   // A little shade in the glass: the words must read where a bright line of the wallpaper runs behind them.
   note: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: 'rgba(38,20,30,0.3)' },
+  ringCard: { gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 24, backgroundColor: 'rgba(38,20,30,0.3)' },
+  ringTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  ringKeys: { flexDirection: 'row', gap: 8 },
+  ringKey: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: 22, ...CRYSTAL },
+  ringStop: { backgroundColor: '#E5383B' },
+  ringKeyText: { color: '#fff', fontSize: 15, fontWeight: '600', ...LIFT },
   noteTop: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   noteTitle: { flex: 1, color: '#fff', fontSize: 15, fontWeight: '600', ...LIFT },
   noteSub: { color: 'rgba(240,244,252,0.96)', fontSize: 13.5, marginTop: 1, ...LIFT },
