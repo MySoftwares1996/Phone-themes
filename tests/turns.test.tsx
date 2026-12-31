@@ -1,13 +1,13 @@
-import { Text } from 'react-native';
+import { AppState, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { DEFAULT_LOCK, normalizeLock } from '../src/lockscreen/config';
 import { wallpaperOf } from '../src/lockscreen/LockWallpaper';
-import { backdropOf } from '../src/scenery';
+import { backdropOf, useScenery } from '../src/scenery';
 import { readHomeOptions } from '../src/settings/homeOptions';
 import { tellPhoneWallpaper } from '../src/wallpaper/phone';
 import { Swap, useReady } from '../src/wallpaper/Swap';
-import { changeTurns, countUnlock, NO_TURNS, PACES, readTurns, stepOf, turnOf, type Turns } from '../src/wallpaper/turns';
+import { changeTurns, countUnlock, isOften, NO_TURNS, PACES, readTurns, stepOf, turnOf, type Turns } from '../src/wallpaper/turns';
 import { wallpaperById } from '../src/wallpaper/wallpapers';
 
 const mockSaved: Record<string, string> = {};
@@ -105,21 +105,36 @@ test('what was saved is made good: nothing unknown, nothing twice, and none at a
   expect(readHomeOptions({ wallpaper: 'petals-rose', several: { ids: ['glass-copper'] } })).toMatchObject({ wallpaper: 'petals-rose', several: { ids: ['glass-copper'] } });
 });
 
-test('the phone’s own wallpaper follows quick turns once an hour at most, and a new choice at once', () => {
-  const clock = jest.spyOn(Date, 'now').mockReturnValue(5_000_000);
-  const tell = (id: string, quick: string) => tellPhoneWallpaper({ picture: wallpaperById(id)!, photo: '' }, { width: 360, height: 791 }, quick);
-  tell('glass-copper', 'a');
-  tell('petals-ocean', 'a');
-  expect(mockTell).toHaveBeenCalledTimes(1);
-  tell('petals-fern', 'b');
-  expect(mockTell).toHaveBeenCalledTimes(2);
-  clock.mockReturnValue(5_000_000 + 3_600_000);
-  tell('petals-ocean', 'b');
-  expect(mockTell).toHaveBeenCalledTimes(3);
-  tell('glass-copper', '');
-  tell('petals-ocean', '');
-  expect(mockTell).toHaveBeenCalledTimes(5);
-  clock.mockRestore();
+test('the phone’s own wallpaper is a quiet one behind quick turns, never one whose turn is over; it follows slow ones', () => {
+  const tell = (id: string, often: boolean) => tellPhoneWallpaper({ picture: wallpaperById(id)!, photo: '' }, { width: 360, height: 791 }, often);
+  tell('glass-copper', true);
+  tell('petals-ocean', true);
+  expect(mockTell.mock.calls[0]).toEqual(mockTell.mock.calls[1]);
+  expect(mockTell.mock.calls[0][0]).toBe('quiet|360|791');
+  tell('petals-ocean', false);
+  expect(mockTell.mock.calls[2][0]).toBe('petals-ocean|360|791');
+  expect(PACES.filter(isOften)).toEqual(['unlock', '15m', '30m', '1h']);
+});
+
+test('on a festival the turns go on, with its greeting; one picture makes way for the day’s', () => {
+  jest.useFakeTimers({ now: new Date(2027, 0, 1, 9) });
+  AppState.currentState = 'active';
+  const seen: ReturnType<typeof useScenery>[] = [];
+  function Look(home: Parameters<typeof useScenery>[0]) {
+    seen.push(useScenery(home, new Date()));
+    return null;
+  }
+  const several = changeTurns(of({ ids: ['glass-copper'] }), { ids: ['glass-copper', 'petals-ocean'] }, new Date());
+  const home = { photo: '', several, festivals: true, theme: 'original' as const };
+  let r!: ReactTestRenderer;
+  act(() => void (r = create(<Look {...home} wallpaper="several" />)));
+  expect([seen.at(-1)!.picture.id, seen.at(-1)!.greeting]).toEqual(['glass-copper', 'Happy New Year']);
+  act(() => void jest.advanceTimersByTime(3_600_100));
+  expect(seen.at(-1)!.picture.id).toBe('petals-ocean');
+  act(() => r.update(<Look {...home} wallpaper="glass-copper" />));
+  expect(seen.at(-1)!.picture.id).toBe('petals-violet');
+  act(() => r.unmount());
+  jest.useRealTimers();
 });
 
 test('the next wallpaper waits until it has been read, and the one before goes only after it has come', () => {

@@ -1240,7 +1240,11 @@ function LockPage({
   const own = !preview && !edit && width < height;
   useEffect(() => {
     if (!own) return;
-    const id = setTimeout(() => tellLockPicture({ picture, photo }, place, Math.min(0.7, dim)), 1200);
+    const tell = () => tellLockPicture({ picture, photo }, place, Math.min(0.7, dim));
+    // One whose turn has come is told at once: made in the dark, this page may rest until the phone is woken, and the one before
+    // would be seen first.
+    if (config.wallpaper === 'several') tell();
+    const id = setTimeout(tell, 1200);
     return () => clearTimeout(id);
     // The place is made anew with each drawing.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -109,5 +109,6 @@ export function useScenery(settings: Pick<HomeOptions, 'wallpaper' | 'photo' | '
   const turn = useTurnTime(several ? settings.several.pace : null);
   useUnlocks();
   const { picture, photo } = backdropOf(settings, several ? turn : now);
-  return { picture: (festival && wallpaperById(festival.picture)) || picture, photo, greeting: festival?.greeting };
+  // Wallpapers chosen to take turns go on with that on a festival too, as on the lock screen; the greeting comes all the same.
+  return { picture: (!several && festival && wallpaperById(festival.picture)) || picture, photo, greeting: festival?.greeting };
 }

@@ -19,8 +19,8 @@ export const PACE_NAMES: Record<Pace, string> = {
   '6h': 'Every 6 hours',
   '1d': 'Every day',
 };
-/** Faster than each hour. */
-export const isQuick = (pace: Pace) => pace === 'unlock' || pace === '15m' || pace === '30m';
+/** Another one each hour at least: over again while the phone is in use. */
+export const isOften = (pace: Pace) => pace === 'unlock' || pace === '15m' || pace === '30m' || pace === '1h';
 const LASTS: Record<Exclude<Pace, 'unlock'>, number> = { '15m': 15 * MINUTE, '30m': 30 * MINUTE, '1h': HOUR, '3h': 3 * HOUR, '6h': 6 * HOUR, '1d': 24 * HOUR };
 
 /**

@@ -44,7 +44,7 @@ import { Recents } from './src/components/Recents';
 import { makeDialerReady } from './src/dialer/ready';
 import { watchPhoneRecents } from './src/phoneRecents';
 import { tellPhoneWallpaper } from './src/wallpaper/phone';
-import { isQuick } from './src/wallpaper/turns';
+import { isOften } from './src/wallpaper/turns';
 import { hideRecentsForHome, showRecentsForPhone, tellRecentsGround, useRecentsOpen } from './src/recents';
 import { setRecentsInPlace } from './src/recentsInPlace';
 import { runBackLayer } from './src/backStack';
@@ -132,8 +132,8 @@ function HomeScreen() {
   }, [settings.replaceRecents]);
   useEffect(() => watchPhoneRecents(settings.replaceRecents), [settings.replaceRecents]);
   useEffect(() => tellRecentsGround({ picture, photo }, Dimensions.get('window')), [picture, photo]);
-  const quick = settings.wallpaper === 'several' && isQuick(settings.several.pace) ? JSON.stringify(settings.several) : '';
-  useEffect(() => tellPhoneWallpaper(settings.phoneWallpaper ? { picture, photo } : null, Dimensions.get('window'), quick), [picture, photo, settings.phoneWallpaper, quick]);
+  const often = settings.wallpaper === 'shuffle' || (settings.wallpaper === 'several' && isOften(settings.several.pace));
+  useEffect(() => tellPhoneWallpaper(settings.phoneWallpaper ? { picture, photo } : null, Dimensions.get('window'), often), [picture, photo, settings.phoneWallpaper, often]);
   const { homeHandlers, drawer } = useHomeSheets({
     onPanel: openPanel,
     drawerOn: settings.appDrawer,
