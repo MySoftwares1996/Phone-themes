@@ -71,6 +71,7 @@ class NotificationCenterService : NotificationListenerService() {
   override fun onNotificationRemoved(sbn: StatusBarNotification?) {
     if (sbn != null) CallIsland.removed(this, sbn)
     if (sbn != null) Running.current?.removed(sbn)
+    if (sbn != null) DrawnButtons.gone(sbn.key)
     version++
     changed()
   }
@@ -182,15 +183,23 @@ class NotificationCenterService : NotificationListenerService() {
             "secret" to isSecret(service, sbn),
             "clearable" to sbn.isClearable,
             "rings" to (sbn.key in rings),
-            // The sending app's own buttons; "reply" marks one that takes typed text.
-            "actions" to (sbn.notification.actions?.mapIndexedNotNull { i, a ->
-              val label = a.title?.toString()
-              if (label.isNullOrBlank()) null
-              else mapOf("index" to i, "title" to label, "reply" to (a.remoteInputs?.any { it.allowFreeFormInput } == true))
-            } ?: emptyList<Map<String, Any>>()),
+            "actions" to buttons(service, sbn),
           )
         }
         .sortedByDescending { it["postTime"] as Double }
+    }
+
+    /** The sending app's own buttons, those it only draws too; "reply" marks one that takes typed text. */
+    private fun buttons(service: NotificationCenterService, sbn: StatusBarNotification): List<Map<String, Any>> {
+      val told = sbn.notification.actions.orEmpty().mapIndexedNotNull { i, a ->
+        val label = a.title?.toString()
+        if (label.isNullOrBlank()) null
+        else mapOf("index" to i, "title" to label, "reply" to (a.remoteInputs?.any { it.allowFreeFormInput } == true))
+      }
+      val names = told.map { it["title"].toString().lowercase() }.toSet()
+      return told + DrawnButtons.of(service, sbn, ::again).mapIndexedNotNull { i, title ->
+        if (title.lowercase() in names) null else mapOf("index" to DrawnButtons.FROM + i, "title" to title, "reply" to false)
+      }
     }
 
     /** An alarm sounds, and nothing on the phone says whose it is. */
@@ -221,6 +230,7 @@ class NotificationCenterService : NotificationListenerService() {
       if (key == Ringing.KEY) return true.also { Ringing.stop(context) }
       val service = instance ?: return false
       val sbn = runCatching { service.activeNotifications.firstOrNull { it.key == key } }.getOrNull() ?: return false
+      if (index >= DrawnButtons.FROM) return DrawnButtons.press(context, sbn, index)
       val action = sbn.notification.actions?.getOrNull(index) ?: return false
       val inputs = action.remoteInputs
       val input = inputs?.firstOrNull { it.allowFreeFormInput }

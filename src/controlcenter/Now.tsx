@@ -26,6 +26,7 @@ import { controlCenter, readSaved } from './native';
 import { Button, local } from './parts';
 import { endRinging, mayRing, ringsFirst } from './ringing';
 import { turning } from './row';
+import { mayWait } from './snooze';
 import { Soft } from './Soft';
 import { SoftList, type Going, type SoftEntry } from './SoftList';
 import { SwipeAway } from './SwipeAway';
@@ -41,8 +42,13 @@ export function byApp(items: AppNotification[]): AppNotification[][] {
   return [...groups.values()];
 }
 
-/** The sending app's own buttons and an answer typed here where it allows one, and snooze. A swipe clears it. */
-export function Actions({ n, onSnoozed, onOpen, onClear }: { n: AppNotification; onSnoozed: () => void; onOpen?: () => void; onClear?: () => void }) {
+const ownOf = (n: AppNotification) => (controlCenter?.notificationAction ? (n.actions ?? []) : []);
+const waits = (n: AppNotification) => n.clearable && mayWait(n) && !!controlCenter?.snoozeNotification;
+/** Whether there is a button for it. Without one it has no arrow: a tap opens it, a swipe clears it. */
+const hasButtons = (n: AppNotification) => ownOf(n).length > 0 || waits(n);
+
+/** The sending app's own buttons, an answer typed here where it allows one, and snooze for an app one comes back to. */
+export function Actions({ n, onSnoozed }: { n: AppNotification; onSnoozed: () => void }) {
   const [replying, setReplying] = useState<number | null>(null);
   const [text, setText] = useState('');
   const [result, setResult] = useState('');
@@ -61,22 +67,11 @@ export function Actions({ n, onSnoozed, onOpen, onClear }: { n: AppNotification;
       <Text numberOfLines={1} style={[styles.actionText, main && styles.mainText]}>{title}</Text>
     </Pressable>
   );
-  const own = cc?.notificationAction ? (n.actions ?? []) : [];
-  const snooze = n.clearable && !!cc?.snoozeNotification;
-  // One that runs on and has no button of its own: the arrow would open nothing.
-  if (!own.length && !snooze) {
-    return onOpen && onClear ? (
-      <View style={local.actions}>
-        {chip('open', 'Open', onOpen, true)}
-        {chip('clear', 'Clear', onClear)}
-      </View>
-    ) : null;
-  }
   return (
     <>
       <View style={local.actions}>
-        {own.map((a, i) => chip(a.index, a.title, () => (a.reply ? setReplying(a.index) : press(a.index, '')), i === 0))}
-        {snooze && chip('snooze', 'Snooze 1 hour', () => cc!.snoozeNotification(n.key, 60) && onSnoozed())}
+        {ownOf(n).map((a, i) => chip(a.index, a.title, () => (a.reply ? setReplying(a.index) : press(a.index, '')), i === 0))}
+        {waits(n) && chip('snooze', 'Snooze 1 hour', () => cc!.snoozeNotification(n.key, 60) && onSnoozed())}
       </View>
       {replying !== null && (
         <>
@@ -96,6 +91,17 @@ export function Actions({ n, onSnoozed, onOpen, onClear }: { n: AppNotification;
  * next alarm of that app would ring with nothing on the screen to stop it.
  */
 const PUT_AWAY_MINUTES = 24 * 60;
+
+/** Takes them off the phone. Returns those that have gone; the others leave when the phone says so: if it refuses, they stay on show. */
+export function takeOff(those: AppNotification[]): AppNotification[] {
+  for (const n of those) {
+    if (n.clearable) LauncherKit?.dismissNotification?.(n.key);
+    // An alarm is stopped instead, with its own button. One without any stays where it is.
+    else if (mayRing(n)) endRinging(n);
+    else controlCenter?.snoozeNotification?.(n.key, PUT_AWAY_MINUTES);
+  }
+  return those.filter((n) => n.clearable);
+}
 
 /** What belongs to an app's stack, by name: the edges under it, and the line above it once it is open. */
 const edgeOf = (app: string) => `edges of ${app}`;
@@ -159,19 +165,12 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
   const [held, setHeld] = useState<{ n: AppNotification; list: AppNotification[] } | 'blocked' | null>(null);
   const gone = (those: AppNotification[]) => setCleared((before) => [...before, ...those.map(id)]);
   const clear = (those: AppNotification[], way: Going = 'swept') => {
-    const removable = those.filter((n) => n.clearable);
     // What belongs to an app's stack goes with the last of it.
     const whole = byApp(shown).filter((group) => group.every((n) => those.includes(n))).map(([n]) => n.packageName);
     setWays(new Map([...those.map((n) => n.key), ...(way === 'swept' ? whole.flatMap((app) => [edgeOf(app), headOf(app)]) : [])].map((key) => [key, way])));
-    removable.forEach((n) => LauncherKit?.dismissNotification?.(n.key));
+    const removable = takeOff(those);
     swept(removable);
     gone(removable);
-    // These leave the list when the phone says they have gone: if it refuses, they stay on show.
-    those.filter((n) => !n.clearable).forEach((n) => {
-      // An alarm is stopped instead, with its own button. One without any stays where it is.
-      if (mayRing(n)) endRinging(n);
-      else controlCenter?.snoozeNotification?.(n.key, PUT_AWAY_MINUTES);
-    });
   };
 
   // An opened stack has the page to itself, as on an iPhone; Back shuts it, and the page is where it was.
@@ -224,10 +223,10 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
     const stack = behind.length > 0;
     // Words hidden for this app, until the notification is opened in the app itself.
     const hidden = nc.hidden.includes(n.packageName);
+    const arrow = !stack && hasButtons(n);
     // The arrow turns it over: an alarm that rings begins with its buttons in sight, everything else without.
-    const open = !stack && (!hidden || !!n.rings) && detailed.includes(n.key) !== !!n.rings;
+    const open = arrow && detailed.includes(n.key) !== !!n.rings;
     const toggle = () => {
-      if (stack) return openStack(n.packageName);
       setDetailed(detailed.includes(n.key) ? detailed.filter((k) => k !== n.key) : [...detailed, n.key]);
     };
     return (
@@ -240,7 +239,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
             accessibilityHint={stack ? 'Opens the stack. Touch and hold for more' : 'Touch and hold for more'}
             accessibilityActions={[{ name: 'clear', label: 'Clear' }]}
             onAccessibilityAction={(e) => e.nativeEvent.actionName === 'clear' && clear([n, ...behind])}
-            style={[styles.row, styles.press]}
+            style={[styles.row, styles.press, !arrow && styles.whole]}
             onPress={() => {
               if (stack) openStack(n.packageName);
               else if (LauncherKit?.openNotification?.(n.key)) onOpened();
@@ -264,15 +263,17 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
               {n.text && !hidden ? <Text style={styles.text} numberOfLines={open ? undefined : 2}>{open ? n.text : n.text.replace(/\s*\n\s*/g, ' ')}</Text> : null}
             </View>
           </Plain>
-          {/* The arrow opens the stack, or the whole message and its buttons. */}
-          <Soft accessibilityRole="button" accessibilityLabel={stack ? `Show all ${behind.length + 1} from ${name}` : `${open ? 'Hide' : 'Show'} details of ${n.title || name}`} accessibilityState={{ expanded: open }} hitSlop={10} onPress={toggle} style={styles.arrow}>
+          {/* The arrow opens the whole message and its buttons. A stack is opened by a tap anywhere on it. */}
+          {arrow && (
+          <Soft accessibilityRole="button" accessibilityLabel={`${open ? 'Hide' : 'Show'} details of ${hidden ? name : n.title || name}`} accessibilityState={{ expanded: open }} hitSlop={10} onPress={toggle} style={styles.arrow}>
             <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={19} color={'#FFFFFF'} />
           </Soft>
+          )}
         </View>
         {/* As on an iPhone, the buttons stay out of sight until the notification is opened by its arrow. */}
         {open && (
           <Rising style={styles.below}>
-            <Actions n={n} onSnoozed={() => gone([n])} onOpen={() => LauncherKit?.openNotification?.(n.key) && onOpened()} onClear={() => clear([n])} />
+            <Actions n={n} onSnoozed={() => gone([n])} />
           </Rising>
         )}
       </View>
@@ -344,6 +345,8 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
       </HoldPopup>
     ) : held ? (
       <HoldPopup title={(!nc.hidden.includes(held.n.packageName) && held.n.title) || held.n.appName || 'Notification'} onClose={() => setHeld(null)}>
+        {/* Without an arrow this is where all its words are. */}
+        {!hasButtons(held.n) && !!held.n.text && !nc.hidden.includes(held.n.packageName) && <PopupLabel>{held.n.text}</PopupLabel>}
         <PopupLink
           title={held.list.length > 1 ? `Clear all ${held.list.length}` : 'Clear'}
           onPress={() => {
@@ -351,7 +354,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
             setHeld(null);
           }}
         />
-        {held.n.clearable && !!controlCenter?.snoozeNotification && (
+        {waits(held.n) && (
           <PopupLink
             title="Snooze 1 hour"
             onPress={() => {
@@ -449,6 +452,7 @@ const styles = themed(() => ({
   below: { marginTop: space.xs - space.md, paddingHorizontal: space.md, paddingBottom: space.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   press: { flex: 1, minWidth: 0, paddingVertical: space.lg - 1, paddingLeft: space.lg - 1 },
+  whole: { paddingRight: space.lg },
   arrow: { marginRight: space.md, width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
   words: { flex: 1, minWidth: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

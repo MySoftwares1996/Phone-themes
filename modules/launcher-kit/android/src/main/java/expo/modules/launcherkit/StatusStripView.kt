@@ -486,14 +486,10 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     // It goes only where a wide pill or the round one takes its room; sizes the person chose make all of them a little smaller.
     numbered.go(if (number > 0 && (roomNumber - 4 * (count - 1)) / (least + number) >= 0.74f) 1f else 0f)
     val signs = least + batteryWide * (look.battery - 1) + number * numbered.goal
-    // Where the speed goes: beside the time as long as every app's icon fits there too, else beside the signal.
-    val room = (cx - soon - 4.2f) / k - margin - clock
-    val icons = when (look.apps) { "capsule" -> min(apps.size, MOST); "stacked" -> min(apps.size, STACKED); else -> 0 }
+    // Where the speed goes: beside the signal; beside the time only while that side is full. Once there it waits for a little
+    // more than just enough, or it would go to and fro.
     var moves = false
-    fun need(n: Int) = if (look.apps == "count" && many > 0) 5.5f + countWide() else if (n == 0) 0f else 5.5f + if (look.apps == "stacked") BEHIND + 8.6f * (n - 1) else capsuleWide(n, 0)
-    val left = !hasSpeed || (upright && island.besideSoon) || need(icons) == 0f ||
-      5.5f + SPEED + need(if (icons > 0 && side.goal == 1f) icons + 1 else icons) <= room + 0.2f ||
-      (roomRight - 4 * count) / (signs + SPEED) < 0.8f
+    val left = !hasSpeed || (upright && island.besideSoon) || (roomRight - 4 * count) / (signs + SPEED) < if (side.goal == 1f) 0.86f else 0.9f
     val goal = if (left) 0f else 1f
     if (!sideKnown) {
       side.put(goal)

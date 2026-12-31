@@ -35,7 +35,7 @@ const back = (x: Animated.Value, at = 0, speed = 0) => {
 };
 
 /** The gesture itself: moves `x` with the finger, and calls `off` as it is let go to go off the side. */
-function swiping(x: Animated.Value, width: number, off: () => void) {
+function swiping(x: Animated.Value, width: number, off: () => void, toRight: boolean) {
   let down = { x: 0, at: 0 };
   let side = 1;
   let movedAt = 0;
@@ -54,7 +54,7 @@ function swiping(x: Animated.Value, width: number, off: () => void) {
     },
     // Not while an answer is being typed: a finger that moves the cursor must not clear what was written.
     onMoveShouldSetPanResponder: (_, g) => {
-      if (!isAcross(g.dx, g.dy) || TextInput.State.currentlyFocusedInput()) return false;
+      if (!isAcross(g.dx, g.dy) || (toRight && g.dx < 0) || TextInput.State.currentlyFocusedInput()) return false;
       side = Math.sign(g.dx);
       return true;
     },
@@ -98,8 +98,8 @@ function swiping(x: Animated.Value, width: number, off: () => void) {
   });
 }
 
-/** Slides with the finger and, pushed far or fast enough, off the side: `onClear` is called as it is let go. */
-export function SwipeAway({ children, onClear }: { children: ReactNode; onClear: () => void }) {
+/** Slides with the finger and, pushed far or fast enough, off the side: `onClear` is called as it is let go. `toRight`: not to the left. */
+export function SwipeAway({ children, onClear, toRight = false }: { children: ReactNode; onClear: () => void; toRight?: boolean }) {
   const width = columnOf(useWindowDimensions().width);
   const [x] = useState(() => new Animated.Value(0));
   // Counts the times it was thrown off, so that one the phone would not let go comes back into view: one that is still in
@@ -116,7 +116,7 @@ export function SwipeAway({ children, onClear }: { children: ReactNode; onClear:
     onClear();
     setThrown((n) => n + 1);
   });
-  const pan = useMemo(() => swiping(x, width, off), [x, width, off]);
+  const pan = useMemo(() => swiping(x, width, off, toRight), [x, width, off, toRight]);
   const look = useMemo(
     () => ({ opacity: x.interpolate({ inputRange: [-width * 0.9, -width * 0.12, width * 0.12, width * 0.9], outputRange: [0, 1, 1, 0], extrapolate: 'clamp' }), transform: [{ translateX: x }] }),
     [x, width],

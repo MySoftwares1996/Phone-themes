@@ -1295,10 +1295,12 @@ function LockPage({
       {edit && config[side] !== 'none' && <Minus label={`${side} button`} onPress={() => edit.onRemoveButton(side)} />}
     </View>
   );
-  // Without the two buttons their room is the notifications', but for the words at the foot. "2 more" stands over those:
-  // its room is kept from the fourth card on, whether it shows or not, so that the list never jumps under the finger.
+  // Without the two buttons their room is the notifications', but for the words at the foot. "2 more" stands at the
+  // right, over that button or in its place: its room is kept from the fourth card on, whether it shows or not, so that the list never jumps under the finger.
   const long = !preview && config.privacy !== 'none' && items.length > 3;
-  const foot = long ? MORE_HEIGHT : edit || config.left !== 'none' || config.right !== 'none' ? BUTTONS_HEIGHT : HINT_HEIGHT;
+  const buttons = edit || config.left !== 'none' || config.right !== 'none';
+  const moreAt = config.right === 'none' ? 14 : BUTTONS_HEIGHT - 4;
+  const foot = long && config.right !== 'none' ? moreAt + MORE_HEIGHT : buttons ? BUTTONS_HEIGHT : HINT_HEIGHT;
 
   return (
     <Arrival value={preview ? null : arrival}>
@@ -1422,10 +1424,10 @@ function LockPage({
         </Region>
       </View>
       {!preview && more > 0 && (
-        <Animated.View pointerEvents="box-none" style={[styles.atFoot, { bottom: Math.max(insets.bottom, 12) + HINT_TOP, opacity: fade }]}>
-          <Press onPress={() => finger.next()} accessibilityLabel={`${more} more ${more === 1 ? 'notification' : 'notifications'}. Show them`} style={styles.moreLine}>
-            <Text style={styles.moreText}>{more} more</Text>
-            <Ionicons name="chevron-down" size={15} color="#fff" style={styles.moreText} />
+        <Animated.View pointerEvents="box-none" style={[styles.moreAt, { bottom: Math.max(insets.bottom, 12) + moreAt, opacity: fade }]}>
+          <Press onPress={() => finger.next()} accessibilityLabel={`${more} more ${more === 1 ? 'notification' : 'notifications'}. Show them`} style={[styles.clearChip, styles.moreChip]}>
+            <Text style={styles.clearChipText}>{more} more</Text>
+            <Ionicons name="chevron-down" size={16} color="#fff" style={styles.moreText} />
           </Press>
         </Animated.View>
       )}
@@ -1480,10 +1482,10 @@ export const lockFallback = () => (
 
 /** The corner buttons with the space round them, which the page stays clear of. */
 const BUTTONS_HEIGHT = 80;
-/** The same without the buttons: room for "Swipe up to unlock", which ends HINT_TOP over the foot, and for "2 more" on it. */
+/** The same without the buttons: room for "Swipe up to unlock". */
 const HINT_HEIGHT = 62;
-const HINT_TOP = 52;
-const MORE_HEIGHT = 88;
+/** "2 more" over the right button, with a hair of space above it: a card more has room so. */
+const MORE_HEIGHT = 24;
 /** The editor’s four buttons, over the round ones: the widgets at the foot stay clear of them. */
 const EDIT_BAR_HEIGHT = 84;
 
@@ -1584,8 +1586,10 @@ const styles = StyleSheet.create({
   more: { color: 'rgba(255,255,255,0.75)', fontSize: 13, textAlign: 'center' },
   countPill: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20 },
   countText: { color: '#fff', fontSize: 14, fontWeight: '600' },
-  moreLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 18, paddingVertical: 10 },
-  moreText: { color: '#fff', fontSize: 13, fontWeight: '600', ...LIFT },
+  // In line with "Clear all".
+  moreAt: { position: 'absolute', right: 20 },
+  moreChip: { minHeight: 32 },
+  moreText: { color: '#fff', ...LIFT },
   dark: { backgroundColor: '#000000' },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
   corners: { alignSelf: 'stretch', marginHorizontal: 26, marginBottom: 10 },

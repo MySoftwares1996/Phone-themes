@@ -117,7 +117,7 @@ export function StatusBarSettings() {
               />
             )}
             <Choice title="Notification icons" icon="notifications" tint={TINTS.red} options={BAR_CHOICES.apps} value={look.apps} name={(a) => APPS[a]} picture={(a) => <IconsPicture look={a} />} onChange={(apps) => change({ apps })} />
-            <SwitchRow title="Internet speed" subtitle="KB/s beside the time" icon="speedometer" tint={TINTS.blue} value={look.speed} onValueChange={(speed) => change({ speed })} />
+            <SwitchRow title="Internet speed" subtitle="KB/s beside the signal" icon="speedometer" tint={TINTS.blue} value={look.speed} onValueChange={(speed) => change({ speed })} />
             {!!LauncherKit?.supportsBluetoothBattery?.() && (
               <SwitchRow title="Bluetooth battery" subtitle="Shows while connected" icon="bluetooth" tint={TINTS.blue} value={look.bluetooth} onValueChange={(bluetooth) => change({ bluetooth })} />
             )}

@@ -15,8 +15,10 @@ import { AppBadge } from './AppBadge';
 import { ago } from './logic';
 import { useMutedApps } from './muted';
 import { loadNc } from './NcLook';
-import { byApp } from './Now';
+import { byApp, takeOff } from './Now';
 import { Soft } from './Soft';
+import { SoftList, type Going } from './SoftList';
+import { SwipeAway } from './SwipeAway';
 import type { IconName } from './tiles';
 import { useStepBack } from './useStepBack';
 
@@ -70,7 +72,7 @@ function useBreath(ms: number, on = true) {
   return breath;
 }
 
-type Shown = { items: AppNotification[]; now: number; hidden: string[]; open: (n: AppNotification) => void };
+type Shown = { items: AppNotification[]; now: number; hidden: string[]; open: (n: AppNotification) => void; clear: (n: AppNotification) => void; ways: ReadonlyMap<string, Going> };
 
 /** A live dot on the newest one. */
 function Newest() {
@@ -83,7 +85,7 @@ function Newest() {
   );
 }
 
-function Line({ n, i, newest, now, hidden, open }: { n: AppNotification; i: number; newest: boolean; now: number; hidden: boolean; open: Shown['open'] }) {
+function Line({ n, i, newest, now, hidden, open, clear }: { n: AppNotification; i: number; newest: boolean; now: number; hidden: boolean; open: Shown['open']; clear: Shown['clear'] }) {
   const come = useComes(i);
   const [look] = useState(() => ({
     opacity: come.interpolate({ inputRange: [0, 0.6], outputRange: [0, 1], extrapolate: 'clamp' }),
@@ -93,7 +95,7 @@ function Line({ n, i, newest, now, hidden, open }: { n: AppNotification; i: numb
   const title = hidden ? nameOf(n) : n.title || nameOf(n);
   return (
     <Animated.View style={look}>
-      <Soft accessibilityRole="button" accessibilityLabel={`${title}. ${hidden ? '' : n.text}`} onPress={() => open(n)} style={styles.line}>
+      <Soft accessibilityRole="button" accessibilityLabel={`${title}. ${hidden ? '' : n.text}`} accessibilityActions={[{ name: 'clear', label: 'Clear' }]} onAccessibilityAction={(e) => e.nativeEvent.actionName === 'clear' && clear(n)} onPress={() => open(n)} style={styles.line}>
         <Animated.View style={badge}>
           <AppBadge packageName={n.packageName} sign={n.icon} size={42} />
         </Animated.View>
@@ -110,13 +112,20 @@ function Line({ n, i, newest, now, hidden, open }: { n: AppNotification; i: numb
   );
 }
 
-function Lines({ items, now, hidden, open }: Shown) {
+/** One under another. A swipe to the right clears one, and those below it move up. */
+function Lines({ items, now, hidden, open, clear, ways }: Shown) {
   const newest = Math.max(...items.map((n) => n.postTime));
+  const entries = items.map((n, i) => ({
+    key: n.key,
+    node: (
+      <SwipeAway toRight onClear={() => clear(n)}>
+        <Line n={n} i={i} newest={items.length > 1 && n.postTime === newest} now={now} hidden={hidden.includes(n.packageName)} open={open} clear={clear} />
+      </SwipeAway>
+    ),
+  }));
   return (
     <ScrollView {...SOFT_SCROLL} style={styles.scroll} contentContainerStyle={styles.list}>
-      {items.map((n, i) => (
-        <Line key={n.key} n={n} i={i} newest={items.length > 1 && n.postTime === newest} now={now} hidden={hidden.includes(n.packageName)} open={open} />
-      ))}
+      <SoftList entries={entries} ways={ways} gap={2} />
     </ScrollView>
   );
 }
@@ -230,7 +239,7 @@ function AppIcon({ list, i, chosen, onPress }: { list: AppNotification[]; i: num
   );
 }
 
-function Apps({ items, now, hidden, open }: Shown) {
+function Apps({ items, ...shown }: Shown) {
   const apps = useMemo(() => byApp(items), [items]);
   const [of, setOf] = useState(apps[0]?.[0].packageName);
   const list = apps.find((a) => a[0].packageName === of) ?? apps[0] ?? [];
@@ -241,7 +250,7 @@ function Apps({ items, now, hidden, open }: Shown) {
           <AppIcon key={a[0].packageName} list={a} i={i} chosen={a === list} onPress={() => setOf(a[0].packageName)} />
         ))}
       </ScrollView>
-      {list.length > 0 && <Lines key={list[0].packageName} items={list} now={now} hidden={hidden} open={open} />}
+      {list.length > 0 && <Lines key={list[0].packageName} {...shown} items={list} />}
     </View>
   );
 }
@@ -265,14 +274,22 @@ function Ways({ view, onChange }: { view: ViewKind; onChange: (view: ViewKind) =
 
 /**
  * Opened with a tap on the apps' icons in the status bar: a small window that grows out of them, with what those apps
- * have to say. A tap on one opens it; beside the window, or Back, closes it.
+ * have to say. A tap on one opens it, a swipe to the right clears it; beside the window, or Back, closes it.
  */
 export function IconsPopup({ onClose }: { onClose: () => void }) {
   const all = useNotifications(true);
   const muted = useMutedApps();
   const [hidden] = useState(() => loadNc().hidden);
   const [now] = useState(() => Date.now());
-  const items = useMemo(() => inOrder(all.filter((n) => !muted.some((m) => m.packageName === n.packageName))), [all, muted]);
+  // Cleared here: gone at once, without waiting for the phone to say so.
+  const [cleared, setCleared] = useState<string[]>([]);
+  const items = useMemo(() => inOrder(all.filter((n) => !cleared.includes(`${n.key} ${n.postTime}`) && !muted.some((m) => m.packageName === n.packageName))), [all, muted, cleared]);
+  const [ways, setWays] = useState<ReadonlyMap<string, Going>>(new Map());
+  const clear = (n: AppNotification) => {
+    setWays(new Map([[n.key, 'thrown']]));
+    const gone = takeOff([n]).map((g) => `${g.key} ${g.postTime}`);
+    setCleared((before) => [...before, ...gone]);
+  };
   const kept = useKept(VIEW);
   const view = VIEWS.find((v) => v.id === kept)?.id ?? 'list';
   const { width, height } = useWindowDimensions();
@@ -308,7 +325,7 @@ export function IconsPopup({ onClose }: { onClose: () => void }) {
     late.current = setTimeout(() => AppState.currentState === 'active' && leave(), NOTHING_CAME_MS);
   };
 
-  const shown = { items, now, hidden, open };
+  const shown = { items, now, hidden, open, clear, ways };
   const look = useMemo(() => {
     const small = 0.24;
     const from = (first: number) => come.interpolate({ inputRange: [0, 1], outputRange: [first, 0] });
@@ -353,7 +370,7 @@ const styles = StyleSheet.create({
   all: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.14)' },
   allText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
   scroll: { flexGrow: 0, flexShrink: 1 },
-  list: { paddingHorizontal: 8, paddingTop: 6, paddingBottom: 12, gap: 2 },
+  list: { paddingHorizontal: 8, paddingTop: 6, paddingBottom: 12 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 24 },
   words: { flex: 1, minWidth: 0 },
   first: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },

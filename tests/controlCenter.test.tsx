@@ -858,6 +858,9 @@ test('a switch pressed in one centre is right in the other at once', async () =>
   Object.assign(cc, { getState, set });
 });
 
+/** A stack is opened by a tap on it: it has no arrow of its own. */
+const openStack = () => act(async () => r!.root.findAll((n) => String(n.props?.accessibilityHint).startsWith('Opens the stack') && !!n.props.onPress)[0].props.onPress());
+
 test('one app\u2019s notifications can be cleared from its card', async () => {
   const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
   const gone: string[] = [];
@@ -870,7 +873,7 @@ test('one app\u2019s notifications can be cleared from its card', async () => {
   expect(r!.root.findAll((x) => x.props?.accessibilityLabel === 'Water, 2').length).toBeGreaterThan(0);
   expect(shows('three')).toBe(true);
   expect(shows('two')).toBe(false);
-  await press('Show all 2 from Water');
+  await openStack();
   await settle(1200);
   expect(shows('two')).toBe(true);
   // The opened stack has the page to itself.
@@ -879,7 +882,7 @@ test('one app\u2019s notifications can be cleared from its card', async () => {
   await press('Show less from Water');
   await settle(1200);
   expect([shows('two'), shows('three')]).toEqual([false, true]);
-  await press('Show all 2 from Water');
+  await openStack();
   await settle(1200);
   await press('Clear Water');
   expect(gone).toEqual(['one', 'two']);
@@ -887,7 +890,7 @@ test('one app\u2019s notifications can be cleared from its card', async () => {
   expect([shows('"one"'), shows('"two"'), shows('"three"')]).toEqual([false, false, true]);
 });
 
-test('one notification is cleared by touch and hold, a closed stack all at once, and behind the arrow is no Clear', async () => {
+test('one notification is cleared by touch and hold, a closed stack all at once, and one without buttons has no arrow', async () => {
   const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
   const gone: string[] = [];
   const n = (key: string, packageName = key) => ({ key, packageName, appName: packageName, title: key, text: '', postTime: 1, secret: false, clearable: true });
@@ -904,9 +907,8 @@ test('one notification is cleared by touch and hold, a closed stack all at once,
   await act(async () => cards()[0].props.onLongPress());
   await press('Clear');
   expect(gone).toEqual(['one']);
-  await press('Show details of two');
-  expect(shows('Snooze 1 hour')).toBe(true);
-  expect(r!.root.findAll((x) => typeof x.type === 'string' && x.props.children === 'Clear')).toEqual([]);
+  // "two" is of no app one comes back to, and brought no button: no arrow and no Snooze. "Chat" is one, but lies in a stack.
+  expect(r!.root.findAll((x) => /^Show (details|all)/.test(String(x.props?.accessibilityLabel)))).toEqual([]);
   await act(async () => cards()[0].props.onLongPress());
   await press('Clear');
   expect(gone).toEqual(['one', 'two']);
@@ -1192,7 +1194,7 @@ test('the hotspot’s button says how it stands, where the phone tells', async (
   }
 });
 
-test('the arrow on something that runs on, with no button of its own, shows its whole name, Open and Clear', async () => {
+test('something that runs on, with no button of its own, has no arrow: a tap opens it, touch and hold clears it', async () => {
   const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
   const opened = jest.fn(() => true);
   const was = kit.openNotification;
@@ -1202,16 +1204,31 @@ test('the arrow on something that runs on, with no button of its own, shows its 
   await act(async () => {
     r = create(<Now items={[{ key: 'k', packageName: 'a.recorder', appName: 'Recorder', title: long, text: 'Recording…', postTime: 1, secret: false, clearable: false }]} onOpened={left} />);
   });
-  const lines = () => r!.root.findAll((n) => typeof n.type === 'string' && n.props.children === long)[0].props.numberOfLines;
-  expect(lines()).toBe(1);
-  await press(`Show details of ${long}`);
-  expect(lines()).toBeUndefined();
-  await press('Open');
+  expect(r!.root.findAll((n) => String(n.props?.accessibilityLabel).startsWith('Show details'))).toEqual([]);
+  const card = () => r!.root.findAll((n) => !!n.props?.onLongPress && !!n.props.onAccessibilityAction && typeof n.type !== 'string', { deep: false })[0].props;
+  await act(async () => card().onPress());
   expect(opened).toHaveBeenCalledWith('k');
   expect(left).toHaveBeenCalled();
+  await act(async () => card().onLongPress());
+  expect(shows('Snooze 1 hour')).toBe(false);
   await press('Clear');
   expect(mockCalls).toContainEqual(['snooze', 'k', 1440]);
   kit.openNotification = was;
+});
+
+test('Snooze and the app’s own buttons are behind the arrow of a chat, and only its own behind that of a shop', async () => {
+  const cc = controlCenter as unknown as { notificationAction?: () => boolean };
+  cc.notificationAction = () => true;
+  const n = (key: string, packageName: string, actions?: { index: number; title: string; reply: boolean }[]) => ({ key, packageName, appName: key, title: key, text: '', postTime: 1, secret: false, clearable: true, actions });
+  await act(async () => {
+    r = create(<Now items={[n('mum', 'com.whatsapp@10', [{ index: 0, title: 'Reply', reply: true }]), n('sale', 'a.shop', [{ index: 1000, title: 'Order now', reply: false }]), n('news', 'a.paper')]} onOpened={() => {}} />);
+  });
+  expect(r!.root.findAll((x) => x.props?.accessibilityLabel === 'Show details of news')).toEqual([]);
+  await press('Show details of sale');
+  expect([shows('Order now'), shows('Snooze 1 hour')]).toEqual([true, false]);
+  await press('Show details of mum');
+  expect([shows('Reply'), shows('Snooze 1 hour')]).toEqual([true, true]);
+  delete cc.notificationAction;
 });
 
 test('where the phone side darkens what is behind a centre, the page does not do it a second time', async () => {
