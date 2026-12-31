@@ -1,0 +1,17 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+index c2876e6..1c85d26 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+@@ -1021,7 +1021,11 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+       // Not what was asked for, or no picture to be had: something may still be on its way there or off again, and once it
+       // rests nothing tells of it.
+       if (look?.light != asks && again < LOOKS.size) main.postDelayed(gazing, LOOKS[again++])
+-      if (look == null) return@pageOf
++      if (look == null) {
++        // Never to be had: an older picture says nothing of what is there now. What the page asked for stands.
++        if (again >= LOOKS.size) { behind = null; view?.dark = !curtain && asks }
++        return@pageOf
++      }
+       // Where the bar has to be solid again (Android's comes back under a pop-up), it begins with this, not with an older page.
+       latest = look
+       val now = asks to look.light

@@ -32,7 +32,9 @@ const FACES: Record<ClockFont, () => unknown> = {
  * 1 heavy, where the face has both. Two of the faces have figures only, and take their letters from another.
  */
 export function outline(face: ClockFont, text: string, w = 0.5): { d: string[]; wide: number } | null {
-  const glyphs = FACES[face]() as Record<string, Glyph>;
+  // The tall face's figures are made for the clock: a "31" of them beside round letters looked like a mistake.
+  const words = face === 'sleek' && /\p{L}/u.test(text);
+  const glyphs = FACES[words ? 'soft' : face]() as Record<string, Glyph>;
   const d: string[] = [];
   let x = 0;
   for (const ch of text) {

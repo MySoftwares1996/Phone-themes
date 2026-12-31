@@ -1161,16 +1161,20 @@ function LockPage({
   const items = useWaiting(true);
   const status = useLockStatus();
   // The phone's own answer, so the button is right however the torch was last switched.
-  const [torch, setTorch] = useState(readTorch);
+  // Asking takes the phone a moment, and it is asked for all it knows: only where the button is there to show it, and never for
+  // the small pictures of this page in Settings.
+  const hasTorch = !preview && (config.left === 'torch' || config.right === 'torch');
+  const [torch, setTorch] = useState(() => hasTorch && readTorch());
   useEffect(() => {
-    // Android sends the app no word when the torch changes (from Control Center, say): look each second, as Control Center does.
-    const id = setInterval(() => AppState.currentState !== 'background' && setTorch(readTorch()), 1000);
+    if (!hasTorch) return;
+    // Android sends the app no word when the torch changes (from Control Center, say): it is looked at now and then.
+    const id = setInterval(() => AppState.currentState !== 'background' && setTorch(readTorch()), 3000);
     const sub = AppState.addEventListener('change', (s) => s === 'active' && setTorch(readTorch()));
     return () => {
       clearInterval(id);
       sub.remove();
     };
-  }, []);
+  }, [hasTorch]);
   const weatherState = useWeather(config.info === 'weather' || config.widgets.includes('weather')).state;
   const weather = weatherState.kind === 'ready' ? weatherState.weather : null;
   const next = useNextEvent(config.info === 'event' || config.widgets.includes('event'));
@@ -1644,13 +1648,6 @@ export default function LockScreenRoot() {
   );
 }
 
-/** If the design cannot be drawn, never stand in the way: a plain screen that opens the phone. */
-export const lockFallback = () => (
-  <Pressable accessibilityRole="button" onPress={unlock} style={[styles.fill, styles.broken]}>
-    <Text style={styles.hintText}>Tap to open</Text>
-  </Pressable>
-);
-
 /** The corner buttons with the space round them, which the page stays clear of. */
 const BUTTONS_HEIGHT = 80;
 /** The same without the buttons: room for "Swipe up to unlock". */
@@ -1666,7 +1663,6 @@ const LIFT = { textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 4 };
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: '#000000' },
-  broken: { alignItems: 'center', justifyContent: 'center' },
   page: { flex: 1, paddingHorizontal: 14 },
   rest: { flex: 1 },
   // Clear of the widgets: "Clear all" touched the one above it.

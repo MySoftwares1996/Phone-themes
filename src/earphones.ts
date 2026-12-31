@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { LauncherKit } from '../modules/launcher-kit';
 import { controlCenter } from './controlcenter/native';
 import { whenCalm } from './design/calm';
 import { noted } from './support/errorLog';
@@ -12,6 +13,8 @@ export type Earphones = { name: string; battery: number | null };
 /** A look further back than this does not tell when something was connected. */
 const LONG_AGO = 10 * 60_000;
 const LOOK_MS = 5000;
+/** Every so many looks, and whenever the battery of what is connected is another one, the phone is asked for all it knows. */
+const WHOLE = 3;
 const SHOWN_MS = 12_000;
 /** These connect as well, and play nothing. */
 const NO_SOUND = /watch|band|\bfit|gear|mouse|keyboard|pencil|printer|laptop|macbook/i;
@@ -28,8 +31,19 @@ export function useEarphones(active: boolean) {
   const hide = useCallback(() => setHere(null), []);
   useEffect(() => {
     if (!active || !controlCenter) return;
+    let battery: number | undefined;
+    let looks = 0;
+    // The name comes only with everything else the phone knows, which takes it long enough for a movement to stumble. Most
+    // looks ask for the earphones' battery alone.
+    const glance = () => {
+      if (AppState.currentState !== 'active') return;
+      const now = LauncherKit?.getBudsBattery?.();
+      if (now !== battery || ++looks >= WHOLE) look();
+      battery = now;
+    };
     const look = () => {
       if (AppState.currentState !== 'active') return;
+      looks = 0;
       try {
         const { bluetooth, bluetoothName, bluetoothBattery } = controlCenter!.getState();
         const name = (bluetooth && bluetoothName) || null;
@@ -43,7 +57,7 @@ export function useEarphones(active: boolean) {
     };
     // Not in the way of what is moving: the phone takes a moment to answer.
     let stop: (() => void) | undefined = whenCalm(look);
-    const timer = setInterval(look, LOOK_MS);
+    const timer = setInterval(glance, LOOK_MS);
     const sub = AppState.addEventListener('change', (s) => {
       if (s !== 'active') return;
       stop?.();

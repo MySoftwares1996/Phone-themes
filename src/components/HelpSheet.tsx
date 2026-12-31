@@ -194,7 +194,8 @@ export function HelpSheet({ visible, asked = null, updates, onAddWidgets }: { vi
   // Touch and hold on the lock screen: straight to its page, which opens the editor.
   if (visible && !pages.length && editorAsked()) setPages([{ key: 'asked', page: 'lock', at: 0 }]);
   // A page asked for from outside, over whatever is open.
-  const [answered, setAnswered] = useState(asked);
+  // (Nothing answered at first: it may be what this was drawn for.)
+  const [answered, setAnswered] = useState<typeof asked>(null);
   if (asked !== answered) {
     setAnswered(asked);
     if (asked) setPages((now) => [...now.filter((p) => !p.leaving), { key: `asked-${now.length}-${asked.page}`, page: asked.page, at: 0 }]);

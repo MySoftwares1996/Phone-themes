@@ -66,3 +66,8 @@ test('a date in letters no face has is written in the phone’s own', async () =
     Date.prototype.toLocaleDateString = real;
   }
 });
+
+test('a date in the tall face has the figures of its letters’ face; the clock keeps its own', () => {
+  expect(outline('sleek', 'Fri, 31 Jan')).toEqual(outline('soft', 'Fri, 31 Jan'));
+  expect(outline('sleek', '10:31')).not.toEqual(outline('soft', '10:31'));
+});

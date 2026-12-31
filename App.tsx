@@ -13,16 +13,14 @@ import { editorAsked, editorPending } from './src/lockscreen/config';
 import { AppDrawer } from './src/components/AppDrawer';
 import { Dock } from './src/components/Dock';
 import { EarCard } from './src/components/EarCard';
-import { EasyHome } from './src/components/EasyHome';
-import { HelpSheet } from './src/components/HelpSheet';
 import type { SettingsPage } from './src/components/help/nav';
 import { HomeBackdrop } from './src/components/HomeBackdrop';
 import { requestWidgets } from './src/widgets/widgetLayout';
 import { SearchBar } from './src/components/SearchBar';
-import { SearchScreen } from './src/components/SearchScreen';
 import { SetupCard, SwipeOffCard } from './src/components/SetupCard';
 import { Comes, useComing } from './src/design/Comes';
 import { noteTouch } from './src/design/lastTouch';
+import { later, loadTheRest } from './src/design/later';
 import { TakeOff } from './src/components/TakeOff';
 import { stepped } from './src/takeOff';
 import { UpdateCard } from './src/components/UpdateCard';
@@ -39,9 +37,8 @@ import { AppMenu } from './src/components/AppMenu';
 import { CallIsland } from './src/components/CallIsland';
 import { ConfirmDialog } from './src/components/ConfirmDialog';
 import { closeConfirm } from './src/confirm';
-import { Panel, type PanelKind } from './src/controlcenter/Panel';
+import type { PanelKind } from './src/controlcenter/Panel';
 import { closeAppMenu } from './src/appMenu';
-import { Recents } from './src/components/Recents';
 import { makeDialerReady } from './src/dialer/ready';
 import { watchPhoneRecents } from './src/phoneRecents';
 import { tellPhoneWallpaper } from './src/wallpaper/phone';
@@ -54,6 +51,13 @@ import { steps } from './src/controlcenter/useStepBack';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { isWorkTime, useNow, useScenery } from './src/scenery';
 import { glowOf, PHOTO_GLOW } from './src/wallpaper/wallpapers';
+
+// Not there as the home screen comes up: loaded a while later, in this order, or as they are asked for.
+const Recents = later(() => (require('./src/components/Recents') as typeof import('./src/components/Recents')).Recents);
+const SearchScreen = later(() => (require('./src/components/SearchScreen') as typeof import('./src/components/SearchScreen')).SearchScreen);
+const Panel = later(() => (require('./src/controlcenter/Panel') as typeof import('./src/controlcenter/Panel')).Panel);
+const HelpSheet = later(() => (require('./src/components/HelpSheet') as typeof import('./src/components/HelpSheet')).HelpSheet);
+const EasyHome = later(() => (require('./src/components/EasyHome') as typeof import('./src/components/EasyHome')).EasyHome);
 
 /** All that is on the home screen: one picture for the phone while the app drawer comes over it, or goes. */
 function StepsBack({ sheet, ...props }: ComponentProps<typeof Animated.View> & { sheet: SheetController }) {
@@ -100,6 +104,8 @@ function HomeScreen() {
   useEffect(makeDialerReady, []);
   useEffect(keepMissedOnce, []);
   useEffect(easeNight, []);
+  // The lock screen and the pulled-down centres too: they are screens of their own in the same JavaScript.
+  useEffect(() => loadTheRest([() => require('./src/lockscreen/LockScreen'), () => require('./src/controlcenter/PanelRoot')]), []);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const search = useComing(searchOpen);
@@ -321,10 +327,11 @@ function HomeScreen() {
       {settings.earCard && <EarCard active={widgetsShown && !helpOpen && !searchOpen && !panel && !recentsOpen} apps={shownApps} />}
       <TakeOff />
       {panel && <Panel key={panel} kind={panel} onClose={closePanel} />}
-      <Recents apps={shownApps} backdrop={backdrop} />
+      <Recents shown={recentsOpen} apps={shownApps} backdrop={backdrop} />
       <AppMenu />
       <ConfirmDialog />
       <HelpSheet
+        shown={helpOpen}
         visible={helpOpen}
         asked={askedPage}
         updates={updates}

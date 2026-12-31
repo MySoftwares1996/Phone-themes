@@ -1,0 +1,36 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LiquidGlass.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LiquidGlass.kt
+index 1f4181b..588183b 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LiquidGlass.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LiquidGlass.kt
+@@ -334,7 +334,11 @@ class LiquidGlassView(context: Context, appContext: AppContext) : ExpoView(conte
+     if (dragged) {
+       make(list, wide, high, 1, job)
+       postDelayed({ if (job == asked) make(list, wide, high, FINE, job) }, 220)
+-    } else make(list, wide, high, FINE, job)
++    } else {
++      // Nothing on show yet: a coarse one is there in a quarter of the time, and the fine one takes its place.
++      if (now == null) make(list, wide, high, 1, job)
++      make(list, wide, high, FINE, job)
++    }
+   }
+ 
+   private fun make(list: List<String>, wide: Float, high: Float, dots: Int, job: Int) {
+@@ -470,6 +474,8 @@ class LiquidGlassView(context: Context, appContext: AppContext) : ExpoView(conte
+     val found = runCatching { ReactFindViewUtil.findView(rootView, behind) }.getOrNull() ?: return null
+     under = WeakReference(found)
+     recorded = false
++    placed = false
++    invalidate()
+     return found
+   }
+ 
+@@ -488,7 +494,8 @@ class LiquidGlassView(context: Context, appContext: AppContext) : ExpoView(conte
+     way.getValues(wayNow)
+     var children = 0
+     if (target is ViewGroup) for (i in 0 until target.childCount) children = children * 31 + System.identityHashCode(target.getChildAt(i))
+-    if (recorded && children == childrenWas && wayNow.indices.all { abs(wayNow[it] - wayWas[it]) < if (it == 2 || it == 5) 0.2f else 0.0005f }) return true
++    // (Not by `recorded`: while the figures are still flat nothing is, and each picture asked for the next one without end.)
++    if (placed && children == childrenWas && wayNow.indices.all { abs(wayNow[it] - wayWas[it]) < if (it == 2 || it == 5) 0.2f else 0.0005f }) return true
+     wayNow.copyInto(wayWas)
+     childrenWas = children
+     placed = true
