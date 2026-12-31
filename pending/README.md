@@ -26,6 +26,10 @@ Then the owner: "Liquid glass original iOS 27 should be same as ios". So the pag
 at any height (Apple's own font may not be used here; no font file is needed, the same lines can be drawn by an Android `Path`). Clear glass, flat in the middle, bent at the rim, light along the edge. Glass or Solid, opacity, weight, size by the
 corner (small to full), colours; the picture's front stands before the foot of the figures and moves down for a tall clock. What Apple's looks like was taken from articles found by a search and Apple's talk on the material
 (WWDC25, 219), not from a picture beside it. To build: `python3 build.py OUT.html ios.html`.
+Then the owner (1 Jan, just after midnight): "This liquid glass is not meted as per iOS 27 version. I need fully liquid glass." `ios.html` is rebuilt after Apple's own press pictures and film of this clock (www.apple.com, newsroom
+June 2025; no Apple picture is in this repository or on the page). Measured there: the body is flat and glows in the picture's own colour, about `.39 + .62 x + .32 (x - brightness)`; one line of light, 2 points wide, on every
+edge, about `.74 + .25 x + 1.1 (x - brightness)`; next to no shadow; figures 0.20 of the screen's width, pen 0.27 of a figure, up to 0.82 of the width tall, flat ends, sharp corners; the date in the same light. Added: Clear to
+Tinted, the round buttons and the card in the same glass, gel under the finger, a light sample picture, the visitor's own photo. No yes to the code or to an APK yet.
 
 **The APK the owner has**: run 53008907835, artifact 18348486460, fingerprint cf710d0a (valid to 30 Jan 2027): the call screen goes into the pill and comes out of its bar. Air updates
 from here reach only this one.
