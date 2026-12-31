@@ -120,6 +120,16 @@ export class SheetController {
     if (!this.isOpen) this.translateY.setValue(height);
   }
 
+  /** Away at once, without a movement: for when nothing of this screen is seen (see `whenLeft`). */
+  shut() {
+    if (!this.isOpen) return;
+    this.isOpen = false;
+    this.translateY.stopAnimation();
+    this.translateY.setValue(this.height);
+    this.onChange(false);
+    this.rest(false);
+  }
+
   settle(open: boolean, velocity = 0) {
     this.isOpen = open;
     // "Remove animations": the sheet jumps to its place instead of sliding.

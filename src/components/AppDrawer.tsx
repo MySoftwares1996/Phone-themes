@@ -29,6 +29,7 @@ import { usePowerSave } from '../hooks/powerSave';
 import { byUse, suggestedNow } from '../openedApps';
 import { recentlyAdded } from '../recentlyAdded';
 import type { SheetController } from '../hooks/useHomeSheets';
+import { whenLeft } from '../whenLeft';
 import { LIP, useUnfold } from '../hooks/useUnfold';
 import { md, ink } from '../pixel/md';
 import { useLightScheme } from '../pixel/scheme';
@@ -280,19 +281,21 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
     rowHeight: showGroups ? groupCell(width || window.width) : rowHeight,
     top: insets.top + (searchOnTop ? SEARCH_ROOM : space.md),
   });
+  // Once the app covers the screen: slid away at once, the home screen showed around the app while it was still growing.
+  const opened = useCallback(() => whenLeft(() => controller.shut(), onClose), [controller, onClose]);
   const renderItem = useCallback(
     ({ item, index }: { item: Entry; index: number }) =>
       'packageName' in item ? (
         <Animated.View style={[{ width: `${100 / columns}%`, height: rowHeight }, unfold.cell(index)]}>
           {/* Opening an app hides the drawer, so Home returns to the home screen. */}
-          <InstalledAppIcon app={item} width="100%" tileSize={tile} onOpened={onClose} />
+          <InstalledAppIcon app={item} width="100%" tileSize={tile} onOpened={opened} />
         </Animated.View>
       ) : (
         <Animated.View style={[styles.half, unfold.cell(index)]}>
-          <GroupCard group={item} onOpenGroup={openGroup} onOpened={onClose} />
+          <GroupCard group={item} onOpenGroup={openGroup} onOpened={opened} />
         </Animated.View>
       ),
-    [columns, rowHeight, tile, onClose, openGroup, unfold],
+    [columns, rowHeight, tile, opened, openGroup, unfold],
   );
   useBackLayer(open && !!group, () => goTo(null));
   useEffect(() => topGesture.setOnLeftTop(() => setAtTop(false)), [topGesture]);
@@ -379,7 +382,7 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
                   {drawn && (
                     // Its names are white, also over the light sheet.
                     <ThemeProvider value={baseTheme}>
-                      <GroupPopup inset={seamless ? insets : undefined} shade={light} group={drawn} onClose={() => goTo(null)} onOpened={onClose} onScrolled={onScrollSettled} />
+                      <GroupPopup inset={seamless ? insets : undefined} shade={light} group={drawn} onClose={() => goTo(null)} onOpened={opened} onScrolled={onScrollSettled} />
                     </ThemeProvider>
                   )}
                 </Comes>
