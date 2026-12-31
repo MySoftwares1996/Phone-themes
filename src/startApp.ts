@@ -5,7 +5,7 @@ import type { View } from 'react-native';
 import { LauncherKit } from '../modules/launcher-kit';
 import { openDialer } from './dialer/native';
 import { openMessages } from './messages/native';
-import { DIALER_ID, MESSAGES_ID } from './recents';
+import { DIALER_ID, MESSAGES_ID, pictureAside } from './recents';
 import { storedOptions } from './settings/stored';
 
 /** Left, top, width and height on the screen, in dp. */
@@ -26,6 +26,7 @@ export function placeOf(view: ComponentRef<typeof View> | number | null): Place 
 export function startApp(id: string, from?: Place) {
   const way = storedOptions().appsOpen;
   if (LauncherKit?.openAppFrom && way !== 'phone') {
+    if (id === DIALER_ID) pictureAside(id);
     if (!LauncherKit.openAppFrom(id, from ?? [], way)) throw new Error('there is no such app now');
   } else if (id === DIALER_ID) openDialer();
   else if (id === MESSAGES_ID) openMessages();

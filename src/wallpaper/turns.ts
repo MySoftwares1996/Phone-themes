@@ -107,11 +107,29 @@ export function changeTurns(t: Turns, patch: Partial<Turns>, now: Date): Turns {
   return { ...next, from: step };
 }
 
-/** A time within the turn that is on: another one only as the next begins, and as the launcher comes back to the front. */
-export function useTurnTime(pace: Pace | null): Date {
+/**
+ * A time within the turn that is on: another one only as the next begins, and as the launcher comes back to the front.
+ *
+ * `held`: nothing changes while the screen is on. The next turn is taken up as the lock screen comes up in the dark. For a
+ * picture that is the phone's own wallpaper too: Android's can only be changed then, and until then it would be seen, as the
+ * turn before, on each way home. `of`: what the turns are; changed, it is looked at anew.
+ */
+export function useTurnTime(pace: Pace | null, held = false, of?: unknown): Date {
   const [at, setAt] = useState(() => new Date());
+  const unlocks = useUnlocks();
+  const dark = held ? unlocks : 0;
   useEffect(() => {
     if (!pace || pace === 'unlock') return;
+    if (held) {
+      const take = (missed: number) => {
+        const now = new Date();
+        setAt((was) => (stepOf(pace, now) - stepOf(pace, was) > missed || stepOf(pace, now) < stepOf(pace, was) ? now : was));
+      };
+      take(0);
+      // Two turns behind, no lock screen has come all that while: the pictures must not stand still for good.
+      const back = AppState.addEventListener('change', (s) => s === 'active' && take(1));
+      return () => back.remove();
+    }
     const lasts = LASTS[pace];
     let timer: ReturnType<typeof setTimeout> | undefined;
     const look = () => {
@@ -126,6 +144,6 @@ export function useTurnTime(pace: Pace | null): Date {
       clearTimeout(timer);
       sub.remove();
     };
-  }, [pace]);
+  }, [pace, held, dark, of]);
   return at;
 }

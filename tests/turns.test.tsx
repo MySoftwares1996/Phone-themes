@@ -133,6 +133,43 @@ test('on a festival the turns go on, with its greeting; one picture makes way fo
   jest.useRealTimers();
 });
 
+test('also the phone’s own wallpaper: nothing changes on the home screen until the lock screen has come up in the dark', async () => {
+  jest.useFakeTimers({ now: new Date(2027, 2, 5, 9) });
+  AppState.currentState = 'active';
+  mockSaved.lockScreenOn = 'on';
+  let back: ((state: string) => void) | undefined;
+  const listen = jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, hear: (state: string) => void) => {
+    back = hear;
+    return { remove: () => {} };
+  }) as never);
+  const seen: ReturnType<typeof useScenery>[] = [];
+  function Look(home: Parameters<typeof useScenery>[0]) {
+    seen.push(useScenery(home, new Date()));
+    return null;
+  }
+  const several = changeTurns(of({ ids: ['glass-copper'] }), { ids: ['glass-copper', 'petals-ocean', 'petals-fern', 'glass-burgundy'] }, new Date());
+  const home = { photo: '', several, festivals: false, phoneWallpaper: true, theme: 'original' as const, wallpaper: 'several' as const };
+  const up = () => seen.at(-1)!.picture.id;
+  let r!: ReactTestRenderer;
+  act(() => void (r = create(<Look {...home} />)));
+  // Its time is over while the screen is on, and after another app.
+  act(() => void jest.advanceTimersByTime(3_600_100));
+  act(() => back!('active'));
+  act(() => r.update(<Look {...home} />));
+  expect(up()).toBe('glass-copper');
+  // Those who draw hear of it a moment later.
+  await act(async () => countUnlock());
+  expect(up()).toBe('petals-ocean');
+  // No lock screen for two turns: the pictures do not stand still for good.
+  act(() => void jest.advanceTimersByTime(2 * 3_600_000));
+  act(() => back!('active'));
+  expect(up()).toBe('glass-burgundy');
+  act(() => r.unmount());
+  listen.mockRestore();
+  delete mockSaved.lockScreenOn;
+  jest.useRealTimers();
+});
+
 test('the next wallpaper waits until it has been read, and the one before goes only after it has come', () => {
   jest.useFakeTimers();
   const ready: Record<string, (() => void) | undefined> = {};

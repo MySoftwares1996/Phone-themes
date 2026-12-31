@@ -7,6 +7,7 @@ import { THEMES, type ThemeId } from './settings/themes';
 import { noted } from './support/errorLog';
 import { isPhoto, NO_TURNS, turnOf, useTurnTime, useUnlocks, type Turns } from './wallpaper/turns';
 import { pictureOf, wallpaperById, type Wallpaper } from './wallpaper/wallpapers';
+import { isLockOn } from './lockscreen/config';
 
 type Festival = {
   greeting: string;
@@ -94,7 +95,7 @@ export function backdropOf(s: { theme: ThemeId; wallpaper: string; photo: string
 }
 
 /** The home screen's backdrop now, and on a festival its greeting. */
-export function useScenery(settings: Pick<HomeOptions, 'wallpaper' | 'photo' | 'several' | 'festivals'> & { theme: ThemeId }, now: Date): Backdrop & { greeting?: string } {
+export function useScenery(settings: Pick<HomeOptions, 'wallpaper' | 'photo' | 'several' | 'festivals'> & { theme: ThemeId; phoneWallpaper?: boolean }, now: Date): Backdrop & { greeting?: string } {
   const [event, setEvent] = useState<CalendarEvent | null>(null);
   const hour = now.getHours();
   const date = now.toDateString();
@@ -106,9 +107,11 @@ export function useScenery(settings: Pick<HomeOptions, 'wallpaper' | 'photo' | '
   }, [settings.festivals, date, hour]);
   const festival = settings.festivals ? festivalOn(now, event) : undefined;
   const several = settings.wallpaper === 'several';
-  const turn = useTurnTime(several ? settings.several.pace : null);
+  const pace = several ? settings.several.pace : settings.wallpaper === 'shuffle' ? '1h' : null;
+  // Also the phone's own wallpaper: the next one comes with the next lock, and never one on the way home and another there.
+  const turn = useTurnTime(pace, !!settings.phoneWallpaper && isLockOn(), settings.several);
   useUnlocks();
-  const { picture, photo } = backdropOf(settings, several ? turn : now);
+  const { picture, photo } = backdropOf(settings, pace ? turn : now);
   // Wallpapers chosen to take turns go on with that on a festival too, as on the lock screen; the greeting comes all the same.
   return { picture: (!several && festival && wallpaperById(festival.picture)) || picture, photo, greeting: festival?.greeting };
 }

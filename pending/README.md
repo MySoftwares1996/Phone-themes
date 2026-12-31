@@ -3,7 +3,14 @@
 Native changes need a new APK (they change the runtime fingerprint). Until the owner approves a build they are kept here as
 patches: `git apply pending/<name>.patch`, then delete the file.
 
-Parked now: nothing. The owner, 31 Dec: "If any apk is required include next build itself." The APK is still started only when the owner says so.
+The owner, 31 Dec: "If any apk is required include next build itself." The APK is still started only when the owner says so.
+
+Parked now: `status-bar-flash.patch`. In the owner's film of 5:11 pm Android's own status bar showed for one frame on the way home: the
+theme's bar faded out for a moment and came back. It now leaves only if it is still meant to be gone 0.3 s later. Kotlin compiled
+here; nothing tried on a phone, and the cause is read from the film, not seen on a phone.
+
+Still open from that film: the pill did not show the screen recording (the same code showed it at 4:53 pm). A problem report made
+while a recording runs has the `Pill:` lines that say how the recorder's notification was read.
 
 ## In the APK of 31 Dec after the film of 3:47 pm (owner: "Send update, build APK")
 

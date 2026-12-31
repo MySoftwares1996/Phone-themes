@@ -128,6 +128,28 @@ test('an app comes out of the icon it was touched at, in the way chosen', () => 
   expect(() => startApp('com.gone')).toThrow('there is no such app now');
 });
 
+test('the Phone app opens with its icon: its kept picture, which can be an empty one, is put aside for that moment', () => {
+  jest.useFakeTimers();
+  const hidden = () => JSON.parse(mockFake.store.get('recentsHidden') || '[]');
+  const seen: string[][] = [];
+  mockKit.openAppFrom = jest.fn(() => {
+    seen.push(hidden());
+    return true;
+  });
+  mockFake.store.set('recentsHidden', JSON.stringify(['com.bank']));
+  startApp(DIALER_ID);
+  startApp('com.chat');
+  expect(seen).toEqual([['com.bank', DIALER_ID], ['com.bank', DIALER_ID]]);
+  act(() => void jest.advanceTimersByTime(1100));
+  expect(hidden()).toEqual(['com.bank']);
+  // Hidden by the person: it stays so.
+  mockFake.store.set('recentsHidden', JSON.stringify([DIALER_ID]));
+  startApp(DIALER_ID);
+  act(() => void jest.advanceTimersByTime(1100));
+  expect(hidden()).toEqual([DIALER_ID]);
+  jest.useRealTimers();
+});
+
 test('as the phone does it, or in an app built before that: the old way', () => {
   const profile = jest.fn();
   mockKit.launchProfileApp = profile;

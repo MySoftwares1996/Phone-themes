@@ -95,6 +95,23 @@ function toggle(key: string, packageName: string) {
 export const toggleLocked = (packageName: string) => toggle(LOCKED, packageName);
 export const toggleHiddenRecent = (packageName: string) => toggle(HIDDEN, packageName);
 
+/** The one whose picture is put aside just now: should the launcher end meanwhile, it is not taken for the person's choice. */
+const ASIDE = 'recentsAside';
+
+/**
+ * For a moment the app has no picture: the card that grows out of its icon as it opens shows the icon. For the launcher's own
+ * phone app, whose kept picture can be an empty white one.
+ */
+export function pictureAside(packageName: string) {
+  if (read(HIDDEN).includes(packageName) && LauncherKit?.getSetting(ASIDE) !== packageName) return;
+  LauncherKit?.setSetting(ASIDE, packageName);
+  write(HIDDEN, [...read(HIDDEN).filter((p) => p !== packageName), packageName]);
+  setTimeout(() => {
+    write(HIDDEN, read(HIDDEN).filter((p) => p !== packageName));
+    LauncherKit?.setSetting(ASIDE, '');
+  }, 1000);
+}
+
 /** An app opened again is back on the list. */
 export function reopenRecent(packageName: string) {
   const closed = read(CLOSED);
