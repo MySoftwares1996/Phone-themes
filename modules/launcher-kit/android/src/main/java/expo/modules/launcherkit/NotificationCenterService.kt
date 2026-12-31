@@ -139,7 +139,7 @@ class NotificationCenterService : NotificationListenerService() {
       // A "group summary" is hidden only when its own notifications are shown instead.
       val groupsWithChildren = active
         .filter { it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
-        .map { it.packageName + "|" + it.notification.group }
+        .map { "${it.user.hashCode()}|${it.packageName}|${it.notification.group}" }
         .toSet()
       val rings = active.filter { Ringing.isIt(it) }.map { it.key }.toSet()
       val unseen = if (rings.isEmpty() && Ringing.on && Ringing.alone) listOf(unseen(context)) else emptyList()
@@ -147,7 +147,7 @@ class NotificationCenterService : NotificationListenerService() {
         .filter { sbn ->
           val n = sbn.notification
           val summaryShown = n.flags and Notification.FLAG_GROUP_SUMMARY != 0 &&
-            (sbn.packageName + "|" + n.group) in groupsWithChildren
+            "${sbn.user.hashCode()}|${sbn.packageName}|${n.group}" in groupsWithChildren
           // The launcher's own too (reminders, missed calls), or its icon sits in the status bar with nothing to show
           // for it. Not the ongoing ones, such as a call or a screen recording.
           !summaryShown && (sbn.packageName != service.packageName || !sbn.isOngoing)
@@ -171,7 +171,8 @@ class NotificationCenterService : NotificationListenerService() {
           ) return@mapNotNull null
           mapOf<String, Any?>(
             "key" to sbn.key,
-            "packageName" to sbn.packageName,
+            // A second copy of an app is an app of its own, with its own icon.
+            "packageName" to Copies.idOf(context, sbn.packageName, sbn.user),
             // For apps with no home screen icon (Android's own), which the launcher's app list does not name.
             "appName" to appLabel(context, sbn.packageName).takeIf { it != sbn.packageName },
             "icon" to signOf(context, sbn),
@@ -251,12 +252,14 @@ class NotificationCenterService : NotificationListenerService() {
       val service = instance ?: return null
       val sbn = runCatching { service.activeNotifications.firstOrNull { it.key == key } }.getOrNull() ?: return null
       val tap = sbn.notification.contentIntent
-      val app = context.packageManager.getLaunchIntentForPackage(sbn.packageName)
-      if (tap == null && app == null) return null
+      val id = Copies.idOf(context, sbn.packageName, sbn.user)
+      if (tap == null && !RecentList.door(context, id).first) return null
       return { from ->
         runCatching {
+          Copies.opens(id)
           if (tap == null) {
-            from.startActivity(app!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), Launching.soft(true)?.toBundle())
+            if (Copies.isOne(id)) Copies.start(from, id, Launching.soft(true)?.toBundle())
+            else from.startActivity(from.packageManager.getLaunchIntentForPackage(id)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), Launching.soft(true)?.toBundle())
           } else if (android.os.Build.VERSION.SDK_INT >= 34) {
             tap.send(from, 0, null, null, null, null, mayOpenScreen(Launching.soft(true)))
           } else {

@@ -38,6 +38,8 @@ type Choices = { [K in keyof typeof BAR_CHOICES]: (typeof BAR_CHOICES)[K][number
 export type BarLook = Choices & {
   /** How fast the internet goes. */
   speed: boolean;
+  /** The Bluetooth device's battery, while one is connected. */
+  bluetooth: boolean;
   /** The other SIM's signal. */
   second: boolean;
   down: number;
@@ -47,7 +49,7 @@ export type BarLook = Choices & {
 
 const DEFAULTS: BarLook = {
   ground: 'screen', percent: 'off', size: 'normal', battery: 'normal', apps: 'capsule', pill: 'always', length: 'normal', edge: 'thin', tap: 'card',
-  speed: true, second: true, down: 0, hides: [],
+  speed: true, bluetooth: true, second: true, down: 0, hides: [],
 };
 
 const KEY = 'barLook';
@@ -65,7 +67,7 @@ export function readBarLook(text: string): BarLook {
   }
   const look: Record<string, unknown> = { ...DEFAULTS };
   for (const [name, all] of Object.entries(BAR_CHOICES)) if ((all as readonly unknown[]).includes(said[name])) look[name] = said[name];
-  for (const name of ['speed', 'second']) if (typeof said[name] === 'boolean') look[name] = said[name];
+  for (const name of ['speed', 'bluetooth', 'second']) if (typeof said[name] === 'boolean') look[name] = said[name];
   if ((PLACES as readonly unknown[]).includes(said.down)) look.down = said.down;
   if (Array.isArray(said.hides)) look.hides = PILL_KINDS.filter((k) => (said.hides as unknown[]).includes(k));
   return look as BarLook;

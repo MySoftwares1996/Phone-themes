@@ -264,6 +264,7 @@ class LauncherKitModule : Module() {
     Function("supportsChargingAnimation") { true }
     Function("supportsChargeReminder") { true }
     Function("supportsBatterySize") { true }
+    Function("supportsBluetoothBattery") { true }
     Function("supportsBlackBar") { true }
     Function("supportsVolumeKeys") { true }
     // How tall the status bar is, in dp. Pages keep this much room when the launcher draws it and Android's is away.
@@ -871,38 +872,21 @@ class LauncherKitModule : Module() {
      * "<package>@<profile serial>" so JS can tell them apart.
      */
     AsyncFunction("getInstalledAppsAsync") {
-      val launcherApps = context.getSystemService(LauncherApps::class.java)
-      val userManager = context.getSystemService(UserManager::class.java)
-      val me = Process.myUserHandle()
-      val profiles = try { launcherApps.profiles } catch (e: Exception) { listOf(me) }
-      profiles.flatMap { user ->
-        val other = user != me
-        val serial = if (other) userManager.getSerialNumberForUser(user) else 0L
-        try {
-          launcherApps.getActivityList(null, user)
-        } catch (e: Exception) {
-          emptyList()
-        }
-          .filter { other || it.componentName.packageName != context.packageName }
-          .map {
-            val pkg = it.componentName.packageName
-            mapOf(
-              "packageName" to if (other) "$pkg@$serial" else pkg,
-              "label" to it.label.toString()
-            )
-          }
-          .distinctBy { it["packageName"] }
+      val own = runCatching { context.getSystemService(LauncherApps::class.java).getActivityList(null, Process.myUserHandle()) }.getOrNull().orEmpty()
+        .filter { it.componentName.packageName != context.packageName }.map { it.componentName.packageName to it }.distinctBy { it.first }
+      (own + Copies.all(context)).map { (id, page) ->
+        mapOf("packageName" to id, "label" to page.label.toString())
       }.sortedWith(compareBy({ (it["label"] as String).lowercase() }, { "@" in (it["packageName"] as String) }))
     }
 
     /** Opens a cloned or work app ("<package>@<profile serial>") in its own profile. */
     Function("launchProfileApp") { id: String ->
-      val (pkg, user) = splitAppId(id)
-      if (user == null) return@Function false
-      val launcherApps = context.getSystemService(LauncherApps::class.java)
-      val activity = launcherApps.getActivityList(pkg, user).firstOrNull() ?: return@Function false
-      launcherApps.startMainActivity(activity.componentName, user, null, null)
-      true
+      Copies.start(context, id, null)
+    }
+
+    /** Android's own page about a cloned or work app. */
+    Function("openAppDetails") { id: String ->
+      runCatching { Copies.details(appContext.currentActivity ?: context, id, null) }.getOrDefault(false)
     }
 
     /**
@@ -970,7 +954,7 @@ class LauncherKitModule : Module() {
       icon.draw(canvas)
       // Android shapes adaptive icons itself; old square icons get the same rounded corners.
       if (icon !is AdaptiveIconDrawable) clearOutsideRoundRect(canvas, cornerRatio.toFloat())
-      if (user != null) drawCloneBadge(canvas)
+      if (user != null) Copies.badge(canvas, ICON_SIZE.toFloat())
       val out = ByteArrayOutputStream()
       bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
       bitmap.recycle()
@@ -1015,24 +999,6 @@ class LauncherKitModule : Module() {
     val serial = id.substring(at + 1).toLongOrNull() ?: return id to null
     val user = context.getSystemService(UserManager::class.java).getUserForSerialNumber(serial)
     return id.substring(0, at) to user
-  }
-
-  /** A small blue "2" badge in the corner, marking a cloned app. */
-  private fun drawCloneBadge(canvas: Canvas) {
-    val size = ICON_SIZE.toFloat()
-    val r = size * 0.17f
-    val cx = size - r - size * 0.02f
-    val cy = size - r - size * 0.02f
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    paint.color = android.graphics.Color.WHITE
-    canvas.drawCircle(cx, cy, r, paint)
-    paint.color = android.graphics.Color.parseColor("#0A84FF")
-    canvas.drawCircle(cx, cy, r * 0.84f, paint)
-    paint.color = android.graphics.Color.WHITE
-    paint.textAlign = Paint.Align.CENTER
-    paint.textSize = r * 1.15f
-    paint.isFakeBoldText = true
-    canvas.drawText("2", cx, cy - (paint.descent() + paint.ascent()) / 2, paint)
   }
 
   /**

@@ -497,6 +497,7 @@ class ControlCenterModule : Module() {
     val (key, packageName) = ControlCenterStore.of(context).source(id) ?: return false
     ControlCenterStore.of(context).change("read", id, true)
     val from = appContext.currentActivity ?: context
+    Copies.opens(packageName)
     ControlCenterStore.tap(key)?.let { tap ->
       val sent = runCatching {
         if (Build.VERSION.SDK_INT >= 34) {
@@ -507,6 +508,7 @@ class ControlCenterModule : Module() {
       }
       if (sent.isSuccess) return true
     }
+    if (Copies.isOne(packageName)) return runCatching { Copies.start(from, packageName, Launching.soft()?.toBundle()) }.getOrDefault(false)
     val launch = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
     return open(listOf(launch))
   }

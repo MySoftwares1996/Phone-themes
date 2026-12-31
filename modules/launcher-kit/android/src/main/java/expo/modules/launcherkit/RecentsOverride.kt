@@ -230,21 +230,71 @@ object RecentsOverride {
   /** When each app was last in front, and up to when that was asked for: a whole day of it takes a phone a while. */
   private val seen = HashMap<String, Long>()
   private var seenUpTo = 0L
+  /** The pages that are in front now ("app/page"), each with the time it came. */
+  private val open = HashMap<String, Long>()
+  /** When each second copy of an app was last in front (Copies.kt): Android tells only of the person's own apps. */
+  private var copies: HashMap<String, Long>? = null
+  private const val COPIES = "copiesUsed"
+  private fun kept(context: Context) = context.getSharedPreferences("launcherkit_recents", Context.MODE_PRIVATE)
+
+  private fun copies(context: Context): HashMap<String, Long> = copies ?: HashMap<String, Long>().also { all ->
+    runCatching { org.json.JSONObject(kept(context).getString(COPIES, null) ?: "{}").let { o -> o.keys().forEach { all[it] = o.getLong(it) } } }
+    copies = all
+  }
+
+  /** A second copy is in front. */
+  @Synchronized
+  fun used(context: Context, id: String) {
+    val now = System.currentTimeMillis()
+    val all = copies(context)
+    if (now - (all[id] ?: 0L) in 0..2000) return
+    all.values.removeAll { it < now - DAY }
+    all[id] = now
+    kept(context).edit().putString(COPIES, org.json.JSONObject(all as Map<*, *>).toString()).apply()
+  }
+
+  /**
+   * Since when a page of the person's own app [name] is in front; 0 when none of any of their own apps is, -1 when it is
+   * another one, and null where Android does not say. Away from the main thread.
+   */
+  @Synchronized
+  fun inFrontSince(context: Context, name: String): Long? {
+    if (!looks(context)) return null
+    return open.filterKeys { it.substringBefore('/') == name }.values.maxOrNull() ?: if (open.isEmpty()) 0L else -1L
+  }
 
   /** Apps shown on screen in the last day, newest first. */
   @Synchronized
   fun usedApps(context: Context): List<Map<String, Any>> {
-    if (!hasUsageAccess(context)) return emptyList()
-    val usage = context.getSystemService(UsageStatsManager::class.java) ?: return emptyList()
+    if (!looks(context)) return emptyList()
+    val since = System.currentTimeMillis() - DAY
+    // More than are shown: the phone's own screens and uninstalled apps among them are left out later.
+    return (seen.entries.map { it.key to it.value } + copies(context).entries.filter { it.value > since }.map { it.key to it.value })
+      .sortedByDescending { it.second }.take(80).map { mapOf("packageName" to it.first, "at" to it.second.toDouble()) }
+  }
+
+  /** Reads what is new. False where Android does not tell. */
+  private fun looks(context: Context): Boolean {
+    if (!hasUsageAccess(context)) return false
+    val usage = context.getSystemService(UsageStatsManager::class.java) ?: return false
     val now = System.currentTimeMillis()
     // Only what is new since the last time; all of it again where the clock was set back.
-    val from = if (seenUpTo in (now - DAY)..now) seenUpTo - 20_000 else (now - DAY).also { seen.clear() }
-    val events = usage.queryEvents(from, now) ?: return emptyList()
+    val from = if (seenUpTo in (now - DAY)..now) seenUpTo - 20_000 else (now - DAY).also { seen.clear(); open.clear() }
+    val events = usage.queryEvents(from, now) ?: return false
     seenUpTo = now
     seen.values.removeAll { it < now - DAY }
     val event = UsageEvents.Event()
     while (events.getNextEvent(event)) {
-      // 1 is "came to the front" on every Android version.
+      val page = "${event.packageName}/${event.className}"
+      when (event.eventType) {
+        // 1 is "came to the front" on every Android version, and 2 "went".
+        1 -> open[page] = event.timeStamp
+        2 -> open.remove(page)
+        // Ended (24), of an app that broke down, say. Not that of an earlier one of the same kind.
+        24 -> if (event.timeStamp - (open[page] ?: event.timeStamp) > 15_000) open.remove(page)
+        // The phone was switched off, or on.
+        26, 27 -> open.clear()
+      }
       if (event.eventType != 1) continue
       val name = when {
         event.packageName != context.packageName -> event.packageName
@@ -253,9 +303,7 @@ object RecentsOverride {
       }
       if (event.timeStamp > (seen[name] ?: 0L)) seen[name] = event.timeStamp
     }
-    // More than are shown: the phone's own screens and uninstalled apps among them are left out later.
-    return seen.entries.sortedByDescending { it.value }.take(80)
-      .map { mapOf("packageName" to it.key, "at" to it.value.toDouble()) }
+    return true
   }
 
   fun onEvent(context: LockScreenService, event: AccessibilityEvent) {

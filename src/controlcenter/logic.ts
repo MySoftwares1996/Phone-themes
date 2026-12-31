@@ -61,13 +61,15 @@ const SECURITY = /new (sign[- ]?in|log[- ]?in|device)|password (was |has been )?
 
 export function categoryOf(n: HistoryItem): Category {
   const words = `${n.title}\n${n.text}`;
+  // A second copy of an app goes by "<package>@<profile>".
+  const app = n.packageName.split('@')[0];
   // Before security: a bank's code message often warns of fraud too, and is still a code to type in.
   if (n.kind === 'otp') return 'otp';
   if (SECURITY.test(words)) return 'security';
   if (n.kind === 'bill') return 'bills';
-  if (UPI_APPS.includes(n.packageName) || /\bUPI\b/.test(words)) return 'upi';
-  if (PLAY_APPS.includes(n.packageName)) return 'entertainment';
-  if (n.kind === 'missed_call' || CALL_APPS.includes(n.packageName)) return 'communication';
+  if (UPI_APPS.includes(app) || /\bUPI\b/.test(words)) return 'upi';
+  if (PLAY_APPS.includes(app)) return 'entertainment';
+  if (n.kind === 'missed_call' || CALL_APPS.includes(app)) return 'communication';
   return n.category;
 }
 

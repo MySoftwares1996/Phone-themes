@@ -106,6 +106,7 @@ class LockScreenService : AccessibilityService() {
     instance = this
     isDark = !LockScreenActivity.awake(this)
     HomeEdge.born()
+    runCatching { Copies.watch(this) }
     runCatching { RecentApps.turned(resources.configuration) }
     if (!hearing) hearing = runCatching {
       val filter = IntentFilter(@Suppress("DEPRECATION") Intent.ACTION_CLOSE_SYSTEM_DIALOGS)

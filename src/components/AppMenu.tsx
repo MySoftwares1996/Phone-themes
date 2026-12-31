@@ -142,6 +142,7 @@ function Menu({ app, pinnedIn, held, onDone }: { app: InstalledApp; pinnedIn?: s
   const own = !app.packageName.includes('@');
   const appInfo = () => {
     onDone();
+    if (!own) return void LauncherKit?.openAppDetails?.(app.packageName);
     launchIntent('android.settings.APPLICATION_DETAILS_SETTINGS', { data: `package:${app.packageName}` }).catch(noted('AppMenu'));
   };
   // Android's own "Do you want to uninstall this app?" box (it never removes anything by itself).
@@ -278,7 +279,7 @@ function Menu({ app, pinnedIn, held, onDone }: { app: InstalledApp; pinnedIn?: s
               }}
             />
           )}
-          {own && <Row icon="information-circle-outline" label="App info" onPress={appInfo} />}
+          {(own || !!LauncherKit?.openAppDetails) && <Row icon="information-circle-outline" label="App info" onPress={appInfo} />}
           {own && <Row icon="trash-outline" label="Uninstall" danger onPress={uninstall} />}
         </ScrollView>
       );

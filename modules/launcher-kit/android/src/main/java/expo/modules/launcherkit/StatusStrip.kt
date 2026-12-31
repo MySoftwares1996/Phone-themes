@@ -299,7 +299,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
 
   /** A call or an alarm whose own app is in front fills the screen there already. */
   private fun show(quiet: Boolean) {
-    island.set(all.filter { !((it.call || it.alarm) && it.app == app) }, quiet)
+    island.set(all.filter { !((it.call || it.alarm) && it.app == Copies.inFront(app)) }, quiet)
     touchable()
   }
 
@@ -474,7 +474,9 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
    * The launcher opens this app, and what it showed last fills the screen already: from now on the bar is that of the app,
    * however long the app itself takes.
    */
-  fun lands(name: String, screen: String?) {
+  fun lands(id: String, screen: String?) {
+    Copies.lands(service, id)
+    val name = Copies.packageOf(id)
     curtain = false
     // Its own colour from the first moment, also when it was in front before the list: not the last one that was seen.
     (if (name == RecentsOverride.DIALER) tops["DialerActivity"] else looks[name])?.let { if (mode == Mode.SOLID) dress(it, true) else latest = it }
@@ -487,7 +489,14 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   }
 
   /** This app is in front, and was pictured since it came there: it still looks like that, or nearly. */
-  fun knows(name: String) = name == app && cameAt > 0L && AppPictures.at(name) >= cameAt
+  fun knows(name: String) = name == Copies.known(app) && cameAt > 0L && AppPictures.at(name) >= cameAt
+
+  /** The other copy of the app in front has come in place of it: for the bar the same, but what it showed is no longer there. */
+  fun copied() {
+    cameAt = SystemClock.uptimeMillis()
+    activeAt = cameAt
+    look(120, 450, 1100)
+  }
 
   /** As far down as the bar and the small pill reach, in dp. */
   val depth: Float get() = reach(large = false) / density
@@ -495,7 +504,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   val lifted get() = curtain
 
   /** How this app looks at its top, when it was seen before. */
-  fun colourOf(name: String): Int? = if (name == RecentsOverride.DIALER) tops["DialerActivity"]?.colour else looks[name]?.colour
+  fun colourOf(name: String): Int? = if (name == RecentsOverride.DIALER) tops["DialerActivity"]?.colour else looks[Copies.packageOf(name)]?.colour
 
   /** It did not come after all. */
   fun landsNot() {
@@ -1380,10 +1389,10 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     shooting = now
     if (front == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return below(of)
     // Some of what is below the bar too: a centre that opens over it blurs that into the bar's rows.
-    val card = of?.takeIf { it == whose && !RecentList.isHidden(service, it) }
+    val card = Copies.known(of?.takeIf { it == whose })?.takeIf { !RecentList.isHidden(service, it) }
     shoot(front, size.bar + (BELOW_DP * density).toInt(), card) { rows, error ->
       val look = rows?.let { lookOf(it, size.bar / 2) }
-      if (error == AccessibilityService.ERROR_TAKE_SCREENSHOT_SECURE_WINDOW) of?.let(AppPictures::forget)
+      if (error == AccessibilityService.ERROR_TAKE_SCREENSHOT_SECURE_WINDOW) Copies.inFront(of)?.let(AppPictures::forget)
       when {
         look != null -> took(of, look)
         // A bank's page, say: Android gives no picture of it, so the app's own colour is used.

@@ -170,6 +170,11 @@ internal class StatusStripView(context: Context, private val island: Island) : V
   private var sideKnown = false
   /** How much of the battery's number is there beside it: it makes room for a wide pill. */
   private val numbered = Spring(1f, 13f)
+  /** How much of the Bluetooth device is there, and how wide it is: its sign, and its battery where it tells of one. */
+  private val near = Spring(0f, 13f)
+  private val nearWide = Spring(RUNE_WIDE, 13f)
+  /** Its battery as it was last told, for the moment it takes to go. */
+  private var nearLevel = -1
   /** The battery's size: it grows and shrinks to the one chosen, and the others make room for it. */
   private val cell = Spring(1f, 13f)
 
@@ -267,6 +272,9 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     side.put(other.side.goal)
     sideKnown = other.sideKnown
     numbered.put(other.numbered.goal)
+    near.put(other.near.goal)
+    nearWide.put(other.nearWide.goal)
+    nearLevel = other.nearLevel
     cell.put(other.look.battery)
     ground = other.ground
     solid = if (other.solid > 0f) 1f else 0f
@@ -365,6 +373,8 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     }
     side.step(dt, calm)
     numbered.step(dt, calm)
+    near.step(dt, calm)
+    nearWide.step(dt, calm)
     if (cell.step(dt, calm)) moving = true
     canvas.save()
     canvas.scale(u, u)
@@ -456,11 +466,23 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       words.textSize = MOBILE
       words.measureText("${now.battery}%") + BESIDE
     }
-    val least = SIGNAL + batteryWide + kind
-    val count = if (kind > 0) 3 else 2
+    var least = SIGNAL + batteryWide + kind
+    var count = if (kind > 0) 3 else 2
     val soon = (if (upright) island.wideSoon else PILL) / 2
     val roomRight = (wide - END - (cx + soon + 5 + spot)) / k
     val roomNumber = if (upright && island.besideSoon) roomRight - 34 / k else roomRight
+    // The Bluetooth device, while one is connected: a wide pill takes its room before all others'.
+    val told = look.bluetooth && now.device > -2
+    if (told) {
+      nearLevel = now.device
+      val wide = RUNE_WIDE + if (now.device < 0) 0f else CELL_OFF + CELL_WIDE
+      if (near.x < 0.01f) nearWide.put(wide) else nearWide.go(wide)
+    }
+    near.go(if (told && (roomNumber - 4 * count) / (least + nearWide.goal) >= 0.74f) 1f else 0f)
+    if (near.goal == 1f) {
+      least += nearWide.goal
+      count++
+    }
     // It goes only where a wide pill or the round one takes its room; sizes the person chose make all of them a little smaller.
     numbered.go(if (number > 0 && (roomNumber - 4 * (count - 1)) / (least + number) >= 0.74f) 1f else 0f)
     val signs = least + batteryWide * (look.battery - 1) + number * numbered.goal
@@ -476,6 +498,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     if (!sideKnown) {
       side.put(goal)
       numbered.put(numbered.goal)
+      near.put(near.goal)
       sideKnown = true
     } else side.go(goal)
     val go = part(side.x)
@@ -506,10 +529,10 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       val to = wide - END
       canvas.save()
       canvas.scale(k, k, to, mid)
-      right(canvas, to - (to - (cx + edge + 5 + spot + 34 * round)) / k, to, mid, ink, al, if (hasSpeed) go else 0f, kind, number, count)
+      right(canvas, to - (to - (cx + edge + 5 + spot + 34 * round)) / k, to, mid, ink, al, if (hasSpeed) go else 0f, kind, number)
       canvas.restore()
     }
-    return moves || side.x != side.goal || numbered.x != numbered.goal
+    return moves || side.x != side.goal || numbered.x != numbered.goal || near.x != near.goal || nearWide.x != nearWide.goal
   }
 
   private fun manyWords() = if (many > 99) "99+" else many.toString()
@@ -615,12 +638,13 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     }
   }
 
-  /** (The speed,) the signal, Wi-Fi or 4G, (the number) and the battery, spread over all the room there is. */
-  private fun right(canvas: Canvas, from: Float, to: Float, mid: Float, ink: Int, al: Float, go: Float, kind: Float, number: Float, count: Int) {
-    val n = count - 1 + go
+  /** (The speed, the Bluetooth device,) the signal, Wi-Fi or 4G, (the number) and the battery, spread over all the room there is. */
+  private fun right(canvas: Canvas, from: Float, to: Float, mid: Float, ink: Int, al: Float, go: Float, kind: Float, number: Float) {
+    val by = part(near.x)
+    val n = (if (kind > 0) 2 else 1) + go + by
     val more = number * part(numbered.x)
     val size = cell.x
-    val all = SIGNAL + kind + batteryWide * size + more + SPEED * go
+    val all = SIGNAL + kind + batteryWide * size + more + SPEED * go + nearWide.x * by
     val gap = min(12f, (to - from - all) / n)
     canvas.save()
     // Hardly any room (the round one is there): all of them a little smaller rather than one against the other.
@@ -648,8 +672,45 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     }
     end -= between + SIGNAL
     signal(canvas, end, mid, ink, al)
+    if (by > 0) {
+      end -= (between + nearWide.x) * by
+      device(canvas, end, mid, ink, al * part(by * 2 - 1))
+    }
     if (go > 0) speed(canvas, end - (between + SPEED) * go - SPEED * (1 - go) / 2, mid, ink, al * part(go * 2 - 1))
     canvas.restore()
+  }
+
+  /** The sign for Bluetooth, and beside it the device's own small battery, standing: solid as far as it is full, red when it is low. */
+  private fun device(canvas: Canvas, left: Float, mid: Float, ink: Int, al: Float) {
+    if (al <= 0.004f) return
+    fill.color = soft(ink, al)
+    canvas.save()
+    canvas.translate(left - 5 * RUNE_TALL / 24, mid - RUNE_TALL / 2)
+    canvas.scale(RUNE_TALL / 24, RUNE_TALL / 24)
+    canvas.drawPath(rune, fill)
+    canvas.restore()
+    if (nearLevel < 0) return
+    val there = al * part((nearWide.x - RUNE_WIDE) / (CELL_OFF + CELL_WIDE) * 2 - 1)
+    val x = left + RUNE_WIDE + CELL_OFF
+    val top = mid - CELL_TALL / 2 + 0.7f
+    val colour = if (nearLevel <= 20) Color.rgb(255, 59, 48) else ink
+    fill.color = soft(colour, there * EMPTY)
+    canvas.drawRoundRect(x, top, x + CELL_WIDE, top + CELL_TALL, 1.5f, 1.5f, fill)
+    if (nearLevel >= 99) fill.color = soft(colour, there)
+    canvas.drawRoundRect(x + 1.4f, top - 1.7f, x + 3.8f, top - 0.6f, 0.5f, 0.5f, fill)
+    fill.color = soft(colour, there)
+    canvas.save()
+    // Never quite empty: a sliver says that it is low.
+    canvas.clipRect(x, top + CELL_TALL * (1 - max(nearLevel, 12) / 100f), x + CELL_WIDE, top + CELL_TALL)
+    canvas.drawRoundRect(x, top, x + CELL_WIDE, top + CELL_TALL, 1.5f, 1.5f, fill)
+    canvas.restore()
+  }
+  private val rune = Path().apply {
+    fillType = Path.FillType.EVEN_ODD
+    for (part in RUNE) {
+      part.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x, y) else lineTo(x, y) }
+      close()
+    }
   }
 
   private fun shape(points: List<Pair<Float, Float>>, x: Float, y: Float, size: Float) {
@@ -789,6 +850,12 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     const val INSIDE = 2.5f
     const val INNER = 10.8f
     const val BESIDE = 3.4f
+    /** The sign for Bluetooth, and the small battery beside it. */
+    const val RUNE_WIDE = 7.9f
+    const val RUNE_TALL = 14.6f
+    const val CELL_OFF = 2.4f
+    const val CELL_WIDE = 5.2f
+    const val CELL_TALL = 10.6f
     /** The number of notifications. */
     const val COUNT = 10.5f
     val DARK = Color.rgb(11, 13, 16)
@@ -802,6 +869,15 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     /** Lower, with the other SIM's dots under them. */
     val LOW_BARS = floatArrayOf(3.2f, 5f, 6.8f, 8.7f)
     val BOLT = listOf(1.8f to -7f, -4f to 0.9f, -0.6f to 0.9f, -1.8f to 7f, 4f to -0.9f, 0.6f to -0.9f)
+    /** On a 24 by 24 grid: the sign for Bluetooth with its two holes. */
+    val RUNE = listOf(
+      listOf(
+        17.71f to 7.71f, 12f to 2f, 11f to 2f, 11f to 9.59f, 6.41f to 5f, 5f to 6.41f, 10.59f to 12f, 5f to 17.59f, 6.41f to 19f,
+        11f to 14.41f, 11f to 22f, 12f to 22f, 17.71f to 16.29f, 13.41f to 12f,
+      ),
+      listOf(13f to 5.83f, 14.88f to 7.71f, 13f to 9.59f),
+      listOf(14.88f to 16.29f, 13f to 18.17f, 13f to 14.41f),
+    )
     /** On a 24 by 24 grid. */
     val PLANE = listOf(
       21f to 16f, 21f to 14f, 13f to 9f, 13f to 3.5f, 12.4f to 2.3f, 11.5f to 2f, 10.6f to 2.3f, 10f to 3.5f, 10f to 9f, 2f to 14f,

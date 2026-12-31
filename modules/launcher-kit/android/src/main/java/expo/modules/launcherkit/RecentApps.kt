@@ -415,7 +415,7 @@ internal object RecentApps : RecentsView.Owner {
     whole = null
     shownAt = 0L
     val screen = OwnScreens.front
-    over = if (screen?.javaClass?.simpleName == "DialerActivity") RecentsOverride.DIALER else if (screen != null) null else OwnScreens.strip?.takeIf { it.working }?.inFront ?: last
+    over = if (screen?.javaClass?.simpleName == "DialerActivity") RecentsOverride.DIALER else if (screen != null) null else Copies.inFront(OwnScreens.strip?.takeIf { it.working }?.inFront ?: last)
     view?.page = over?.let { OwnScreens.strip?.colourOf(it) } ?: 0
     recalls(own, at)
     // A centre is see-through: with what lies behind it.
@@ -568,14 +568,13 @@ internal object RecentApps : RecentsView.Owner {
 
   /** Along the line, of which the phone was not told: the app before this one, and [back] again to where that began. */
   private fun before(own: LockScreenService, back: Boolean) = worker.execute {
-    val front = OwnScreens.strip?.inFront
+    val front = Copies.inFront(OwnScreens.strip?.inFront)
     val next = runCatching { RecentList.read(own, 3) }.getOrDefault(emptyList()).firstOrNull { it.name != front } ?: return@execute
     main.post {
-      val intent = RecentList.opener(own, next.name) ?: return@post
       switched = SystemClock.uptimeMillis()
       val how = if (back) ActivityOptions.makeCustomAnimation(own, R.anim.launcherkit_from_right, R.anim.launcherkit_to_left)
         else ActivityOptions.makeCustomAnimation(own, android.R.anim.slide_in_left, android.R.anim.slide_out_right)
-      runCatching { own.startActivity(intent, how.toBundle()) }
+      runCatching { RecentList.start(own, next.name, how.toBundle()) }
     }
   }
 
@@ -886,7 +885,7 @@ internal object RecentApps : RecentsView.Owner {
     if (SystemClock.uptimeMillis() - leftAt > 4000 || brought >= 2) return false
     brought++
     Log.w(TAG, "recents: the phone's own list came late, ${if (what == HOME) HOME else "the app"} again")
-    if (what == HOME) goHome(quiet = true) else RecentList.opener(own, what)?.let { runCatching { own.startActivity(it, ActivityOptions.makeCustomAnimation(own, 0, 0).toBundle()) } }
+    if (what == HOME) goHome(quiet = true) else runCatching { RecentList.start(own, what, ActivityOptions.makeCustomAnimation(own, 0, 0).toBundle()) }
     return true
   }
 
@@ -1062,7 +1061,7 @@ internal object RecentApps : RecentsView.Owner {
         if (at != turn || state != State.PEEK || !signed) return@post
         val since = SystemClock.uptimeMillis() - began
         val again = { main.postDelayed({ looks(own, at, most) }, 40); Unit }
-        val here = if (fromHome || over == null || over == RecentsOverride.DIALER) own.packageName else over
+        val here = if (fromHome || over == null || over == RecentsOverride.DIALER) own.packageName else over?.let(Copies::packageOf)
         when {
           seen.name != null && isPhones(seen.name, own) -> if (since > settles(own)) phoneOpened(own) else again()
           // Another app: the phone went along its line.
@@ -1317,6 +1316,7 @@ internal object RecentApps : RecentsView.Owner {
     lateSince = 0L
     held = null
     over = null
+    synchronized(shut) { shut.clear() }
     whole = null
     homeWas = null
     tapped = null
@@ -1486,7 +1486,7 @@ internal object RecentApps : RecentsView.Owner {
   /**
    * It comes out of its icon and fills the screen on a spring, over whatever the phone itself does meanwhile (ColorOS pushes
    * the home screen aside and lets black be seen between the two, whatever it is asked for). [icon]: in pixels. [start] opens
-   * it, without a movement of the phone's own. False: the phone's own way, please.
+   * it, without a movement of the phone's own. [name]: a second copy's under its full name. False: the phone's own way, please.
    */
   fun grow(screen: Activity, name: String, own: Boolean, icon: Rect, start: () -> Boolean): Boolean? {
     val service = LockScreenService.instance ?: return null
@@ -1502,7 +1502,7 @@ internal object RecentApps : RecentsView.Owner {
     val d = service.resources.displayMetrics.density
     growing = true
     state = State.LEAVES
-    expected = name
+    expected = Copies.packageOf(name)
     arrived = false
     told = false
     askedAt = 0L
@@ -1589,13 +1589,13 @@ internal object RecentApps : RecentsView.Owner {
     val own = service ?: return
     val v = view ?: return
     val card = v.cardOf(app) ?: return
-    val intent = RecentList.opener(own, app.name)
-    if (intent == null) { feel("no"); return v.say("This app can’t be opened") }
+    val (opens, page) = RecentList.door(own, app.name)
+    if (!opens) { feel("no"); return v.say("This app can’t be opened") }
     feel("tap")
     state = State.LEAVES
     leftFor = app.name
     leftAt = SystemClock.uptimeMillis()
-    expected = app.name
+    expected = Copies.packageOf(app.name)
     arrived = false
     told = false
     askedAt = 0L
@@ -1612,11 +1612,11 @@ internal object RecentApps : RecentsView.Owner {
     }
     v.fill(card) { if (at == turn) { filled = true; if (arrived) fade(150) } }
     // The bar is that of the app as its picture reaches it.
-    main.postDelayed({ if (at == turn) runCatching { OwnScreens.strip?.lands(app.name, intent.component?.className) } }, 170)
+    main.postDelayed({ if (at == turn) runCatching { OwnScreens.strip?.lands(app.name, page) } }, 170)
     // All of the screen at once: asked for no movement at all, Android would play its own, a page from the right.
     afterList(own) {
       askedAt = SystemClock.uptimeMillis()
-      val started = runCatching { own.startActivity(intent, Launching.whole(v).toBundle()) }.onFailure { Log.w(TAG, "recents: not opened (${it.javaClass.simpleName})") }.isSuccess
+      val started = runCatching { RecentList.start(own, app.name, Launching.whole(v).toBundle()) }.onFailure { Log.w(TAG, "recents: not opened (${it.javaClass.simpleName})") }.getOrDefault(false)
       if (started) main.postDelayed(late, slowly(own, 1300)) else { arrived = true; if (filled) fade(180) }
     }
   }
@@ -1645,7 +1645,10 @@ internal object RecentApps : RecentsView.Owner {
 
   /** Another window came to the front, says Android. */
   fun window(from: String, own: LockScreenService) {
-    if (from != own.packageName && from != "android" && from != "com.android.systemui" && !isPhones(from, own) && own.packageManager.getLaunchIntentForPackage(from) != null) last = from
+    if (from != own.packageName && from != "android" && from != "com.android.systemui" && !isPhones(from, own) && (Copies.has(from) || own.packageManager.getLaunchIntentForPackage(from) != null)) {
+      last = from
+      Copies.came(own, from)
+    }
     if (!atHome() && !isUp && from != "com.android.systemui" && !isPhones(from, own)) stirs()
     if (state == State.LEAVES) {
       if (from == expected || expected == "") came()
@@ -1655,7 +1658,7 @@ internal object RecentApps : RecentsView.Owner {
     // Whatever the phone's own launcher has to say: its list may lie under this one, and never takes the place of it.
     if (from == own.packageName || from == "android" || from == "com.android.systemui" || isPhones(from, own)) return
     // Nor has the app that this was opened out of: it goes on under the list, and may still have been on its way in.
-    if (from == over) return
+    if (from == over?.let(Copies::packageOf)) return
     // Its own page, or only something of an app that lies behind?
     if (sought.put(from, turn) != turn) looksFor(own, from, turn)
   }
@@ -1723,6 +1726,17 @@ internal object RecentApps : RecentsView.Owner {
     if (how != "off") Feel.play(own, view, kind, how == "strong")
   }
 
+  /** Taken off the phone's own list from here, while this one is open. */
+  private val shut = HashSet<String>()
+  /**
+   * Which one of the phone's own cards it is, of those with this very name: two copies of an app have one name. Counted from the
+   * newest. -1: there is only this one.
+   */
+  private fun place(app: Recent): Int {
+    val alike = list.orEmpty().filter { it.label == app.label && it.name !in synchronized(shut) { shut.toSet() } }
+    return if (alike.size < 2) -1 else alike.indexOfFirst { it.name == app.name }
+  }
+
   override fun closed(apps: List<Recent>) {
     kept = null
     val own = service ?: return
@@ -1730,7 +1744,7 @@ internal object RecentApps : RecentsView.Owner {
     val all = v != null && v.cards.none { !it.gone && it.app !in apps }
     worker.execute { RecentList.close(own, apps.map { it.name }) }
     phones {
-      if (!(all && apps.size > 1 && PhoneList.closeAll(own))) apps.take(6).forEach { PhoneList.close(own, it.label) }
+      if (!(all && apps.size > 1 && PhoneList.closeAll(own))) apps.take(6).forEach { if (PhoneList.close(own, it.label, place(it))) synchronized(shut) { shut += it.name } }
       // Its own movement comes to an end first: only then has it let go of the app.
       SystemClock.sleep(slowly(own, 340))
     }
@@ -1741,7 +1755,7 @@ internal object RecentApps : RecentsView.Owner {
     val own = service ?: return
     worker.execute { RecentList.lock(own, app.name, on) }
     // The phone's cleaner only heeds its own lock.
-    phones { PhoneList.menu(own, app.label, if (on) "Lock" else "Unlock") }
+    phones { PhoneList.menu(own, app.label, if (on) "Lock" else "Unlock", place(app)) }
   }
 
   override fun chosen(app: Recent, deed: Deed) {
@@ -1750,9 +1764,10 @@ internal object RecentApps : RecentsView.Owner {
     when (deed) {
       Deed.HIDE -> {
         worker.execute { RecentList.hide(own, app.name, app.hidden) }
-        phones { PhoneList.menu(own, app.label, if (app.hidden) "Hide content" else "Show content") }
+        phones { PhoneList.menu(own, app.label, if (app.hidden) "Hide content" else "Show content", place(app)) }
       }
-      Deed.INFO -> page(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", if (app.name == RecentsOverride.DIALER) own.packageName else app.name, null)))
+      Deed.INFO -> if (Copies.isOne(app.name)) page { Copies.details(own, app.name, it) }
+        else page(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", if (app.name == RecentsOverride.DIALER) own.packageName else app.name, null)))
       Deed.MANAGE -> leaveTo("recents")
       Deed.FLOAT -> float(own, app)
       Deed.SPLIT -> split(app)
@@ -1761,7 +1776,8 @@ internal object RecentApps : RecentsView.Owner {
   }
 
   /** One of Android's pages. */
-  private fun page(intent: Intent) {
+  private fun page(intent: Intent) = page { options -> service?.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options) }
+  private fun page(opens: (android.os.Bundle) -> Unit) {
     val own = service ?: return
     if (state != State.OPEN) return
     state = State.LEAVES
@@ -1773,7 +1789,7 @@ internal object RecentApps : RecentsView.Owner {
     still()
     val v = view ?: return
     v.sink()
-    runCatching { own.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), Launching.whole(v).toBundle()) }
+    runCatching { opens(Launching.whole(v).toBundle()) }
     main.postDelayed(late, slowly(own, 1100))
   }
 
@@ -1783,7 +1799,7 @@ internal object RecentApps : RecentsView.Owner {
     val at = turn
     v.shrink(card)
     phones {}
-    AppWindows.float(own, app, beneath) { ok ->
+    AppWindows.float(own, app, beneath, place(app)) { ok ->
       if (at != turn) return@float
       if (ok) {
         state = State.LEAVES
@@ -1820,7 +1836,7 @@ internal object RecentApps : RecentsView.Owner {
     pausedUntil = SystemClock.uptimeMillis() + 60_000
     val at = turn
     v.fill(card) {}
-    AppWindows.pair(own, first, second, beneath) { ok ->
+    AppWindows.pair(own, first, second, beneath, place(first), place(second)) { ok ->
       pausedUntil = SystemClock.uptimeMillis() + 900
       if (at == turn) { filled = true; fade(200) }
       if (!ok) AppWindows.tell(own, "Your phone doesn’t split the screen for these two apps")

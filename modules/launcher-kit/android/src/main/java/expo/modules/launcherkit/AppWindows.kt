@@ -62,11 +62,15 @@ internal object PhoneList {
     while (SystemClock.uptimeMillis() < end && runCatching { all(service).none { closer(it) != null } }.getOrDefault(true)) SystemClock.sleep(70)
   }
 
-  /** Really closed: its card is taken off the phone's own list. */
-  fun close(service: AccessibilityService, label: String): Boolean {
+  /** The [at]-th of these from the right, where the newest one is; -1: there is only one of that name. Null: that one is not to be seen. */
+  private fun one(cards: List<AccessibilityNodeInfo>, at: Int): AccessibilityNodeInfo? =
+    if (at < 0) cards.firstOrNull() else cards.distinct().filter { !place(it).isEmpty }.sortedByDescending { place(it).centerX() }.getOrNull(at)
+
+  /** Really closed: its card is taken off the phone's own list. [at]: which one of that name (RecentApps.place). */
+  fun close(service: AccessibilityService, label: String, at: Int = -1): Boolean {
     // Never that of an app whose name only begins alike.
     val others = RecentList.longer(label)
-    val card = all(service).filter { n -> words(n).let { w -> w.contains(label, true) && others.none { w.contains(it, true) } } }.firstNotNullOfOrNull { n -> up(n, 5).firstOrNull { closer(it) != null } }
+    val card = all(service).filter { n -> words(n).let { w -> w.contains(label, true) && others.none { w.contains(it, true) } } }.mapNotNull { n -> up(n, 5).firstOrNull { closer(it) != null } }.let { one(it, at) }
     val ok = card != null && card.performAction(closer(card)!!.id)
     Log.w(TAG, "recents: phone's own card ${if (ok) "closed" else if (card == null) "not found" else "stays"}")
     return ok
@@ -81,17 +85,17 @@ internal object PhoneList {
   }
 
   /** A tap on that app's card on the phone's own list. */
-  fun press(service: AccessibilityService, label: String): Boolean {
+  fun press(service: AccessibilityService, label: String, at: Int = -1): Boolean {
     val others = RecentList.longer(label)
     val card = all(service).filter { n -> !place(n).isEmpty && words(n).let { w -> w.contains(label, true) && others.none { w.contains(it, true) } } }
-      .firstNotNullOfOrNull { n -> up(n, 5).firstOrNull { it.isClickable } }
+      .mapNotNull { n -> up(n, 5).firstOrNull { it.isClickable } }.let { one(it, at) }
     val ok = card?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
     Log.w(TAG, "recents: phone's own card ${if (ok) "pressed" else if (card == null) "not found" else "not pressed"}")
     return ok
   }
 
   /** Opens the menu of that app's card on the phone's own list, and presses [what] in it. */
-  fun menu(service: AccessibilityService, label: String, what: String): Boolean {
+  fun menu(service: AccessibilityService, label: String, what: String, which: Int = -1): Boolean {
     val d = service.resources.displayMetrics.density
     val wide = service.resources.displayMetrics.widthPixels
     // Its name over the card; one that is out of sight is brought in first.
@@ -99,7 +103,11 @@ internal object PhoneList {
     val others = RecentList.longer(label)
     for (k in 0..6) {
       val named = all(service).filter { n -> words(n).equals(label, true) || n.contentDescription?.toString()?.let { w -> w.startsWith(label, true) && others.none { w.startsWith(it, true) } } == true }
-      title = named.minByOrNull { abs(place(it).centerX() - wide / 2) }
+      title = if (which < 0) named.minByOrNull { abs(place(it).centerX() - wide / 2) } else {
+        // Its icon and its name are two of one card: what lies close together counts once.
+        val across = named.filter { !place(it).isEmpty }.sortedByDescending { place(it).centerX() }
+        across.filterIndexed { i, n -> i == 0 || place(across[i - 1]).centerX() - place(n).centerX() > wide / 4 }.getOrNull(which)
+      }
       if (title != null && place(title).let { it.centerX() in 0..wide && !it.isEmpty }) break
       if (title?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id) != true) {
         all(service).firstOrNull { it.isScrollable }?.performAction(if (k < 4) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) ?: break
@@ -143,12 +151,14 @@ internal object AppWindows {
   fun tell(service: AccessibilityService, words: String) = main.post { runCatching { Toast.makeText(service, words, Toast.LENGTH_LONG).show() } }
 
   private fun start(service: AccessibilityService, app: Recent, mode: Int, place: Rect?, more: Int = 0): Boolean = runCatching {
-    val intent = RecentList.opener(service, app.name) ?: return false
-    if (more != 0) intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or more
     val options = ActivityOptions.makeCustomAnimation(service, 0, 0)
     if (place != null && Build.VERSION.SDK_INT >= 24) options.launchBounds = place
     val how = options.toBundle()
     if (mode != 0) how.putInt("android.activity.windowingMode", mode)
+    if (Copies.isOne(app.name)) return Copies.start(service, app.name, how)
+    val intent = RecentList.opener(service, app.name) ?: return false
+    if (more != 0) intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or more
+    Copies.opens(app.name)
     service.startActivity(intent, how)
   }.onFailure { Log.w(TAG, "recents: window mode $mode refused (${it.javaClass.simpleName})") }.isSuccess
 
@@ -166,9 +176,9 @@ internal object AppWindows {
     return false
   }
 
-  private fun packageOf(service: AccessibilityService, app: Recent) = if (app.name == RecentsOverride.DIALER) service.packageName else app.name
+  private fun packageOf(service: AccessibilityService, app: Recent) = if (app.name == RecentsOverride.DIALER) service.packageName else Copies.packageOf(app.name)
 
-  fun float(service: LockScreenService, app: Recent, beneath: Boolean, done: (Boolean) -> Unit) = PhoneList.run {
+  fun float(service: LockScreenService, app: Recent, beneath: Boolean, at: Int, done: (Boolean) -> Unit) = PhoneList.run {
     patience(service)
     val screen = service.resources.displayMetrics
     val name = packageOf(service, app)
@@ -176,7 +186,7 @@ internal object AppWindows {
     val w = (screen.widthPixels * 0.62f).toInt()
     val place = Rect((screen.widthPixels - w) / 2, screen.heightPixels / 6, (screen.widthPixels + w) / 2, screen.heightPixels / 6 + (w * 1.6f).toInt())
     val ways = listOfNotNull<Pair<String, () -> Boolean>>(
-      if (beneath) "the phone's own menu" to { PhoneList.menu(service, app.label, "Floating window") } else null,
+      if (beneath) "the phone's own menu" to { PhoneList.menu(service, app.label, "Floating window", at) } else null,
       if (RecentList.OPPO) "mode $OPLUS" to { start(service, app, OPLUS, null) } else null,
       "mode $FREE" to { start(service, app, FREE, place) },
     )
@@ -189,32 +199,39 @@ internal object AppWindows {
    * [first] above, [second] below. Every phone has its own way there, and the one that has worked comes first the next time.
    * [beneath]: the phone's own list is open. All of it goes on under a picture of [second].
    */
-  fun pair(service: LockScreenService, first: Recent, second: Recent, beneath: Boolean, done: (Boolean) -> Unit) = PhoneList.run {
+  fun pair(service: LockScreenService, first: Recent, second: Recent, beneath: Boolean, at: Int, at2: Int, done: (Boolean) -> Unit) = PhoneList.run {
     patience(service)
     val a = packageOf(service, first)
     val b = packageOf(service, second)
     val screen = service.resources.displayMetrics
     // Half of the screen each, above each other or side by side.
     fun half(it: Rect) = it.height() in 1..(screen.heightPixels * 8 / 10) || it.width() in 1..(screen.widthPixels * 8 / 10)
-    fun both() = windowsOf(service, a).any(::half) && windowsOf(service, b).any(::half)
+    // One app twice, with two accounts: two halves of it.
+    fun both() = if (a == b) windowsOf(service, a).count(::half) > 1 else windowsOf(service, a).any(::half) && windowsOf(service, b).any(::half)
     fun other() = start(service, second, 0, null, Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
-    fun full(): Boolean {
-      if (!start(service, first, 0, null)) return false
-      until(2500) { windowsOf(service, a).isNotEmpty() }
+    // Android opens a second copy only as a whole: the other one then goes beside it.
+    val swaps = Copies.isOne(second.name) && !Copies.isOne(first.name)
+    fun full(it: Recent = first): Boolean {
+      if (!start(service, it, 0, null)) return false
+      until(2500) { windowsOf(service, packageOf(service, it)).isNotEmpty() }
+      if (Copies.isOne(it.name)) SystemClock.sleep((500 * patience).toLong())
       SystemClock.sleep(260)
       return true
     }
     var open = beneath
     val ways = listOf<Pair<String, () -> Boolean>>(
-      "beside" to { full() && other() && until(2500, ::both) },
+      "beside" to {
+        if (swaps) full(second) && start(service, first, 0, null, Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT) && until(2500, ::both)
+        else !Copies.isOne(second.name) && full() && other() && until(2500, ::both)
+      },
       // As by hand: its menu, and then the other app's card.
       "list" to {
         if (!open) service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
         PhoneList.laid(service, (2500 * patience).toLong())
         SystemClock.sleep(200)
-        PhoneList.menu(service, first.label, "Split") && run {
+        PhoneList.menu(service, first.label, "Split", at) && run {
           SystemClock.sleep((700 * patience).toLong())
-          PhoneList.press(service, second.label) || other()
+          PhoneList.press(service, second.label, at2) || other()
         } && until(3500, ::both)
       },
       // Android's own command, for the app in front; the other one goes into the half that is left.

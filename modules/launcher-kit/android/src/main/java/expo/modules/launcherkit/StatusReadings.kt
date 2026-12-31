@@ -1,6 +1,10 @@
 package expo.modules.launcherkit
 
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothA2dp
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothHeadset
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -8,6 +12,8 @@ import android.content.IntentFilter
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.media.AudioRecordingConfiguration
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
@@ -51,6 +57,8 @@ data class StatusNow(
   /** How fast the internet goes just now, in as few letters as it takes: "0", "85", "1.2" and its unit. Empty without a network. */
   val speed: String = "",
   val unit: String = "",
+  /** The connected Bluetooth device's battery, 0 to 100; -1 where it does not tell, -2 when none is connected. */
+  val device: Int = -2,
   val mic: Boolean = false,
   val camera: Boolean = false,
 )
@@ -80,6 +88,7 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
         // Another SIM carries the data from now on.
         if (sims() != watched) part("signal") { watchSignal() }
         if (!typeWatched) mobileType()
+        if (now.device > -2) device()
       }
       read()
     }
@@ -100,6 +109,7 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
     part("signal") { watchSignal() }
     part("microphone") { watchMicrophone() }
     part("camera") { watchCamera() }
+    part("Bluetooth") { watchBluetooth() }
     read()
   }
 
@@ -115,6 +125,47 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
   /** One reading a phone refuses must not take the others with it. */
   private fun part(name: String, start: () -> Unit) {
     runCatching(start).onFailure { Log.w("PhoneThemes", "Status bar: no $name (${it.javaClass.simpleName})") }
+  }
+
+  // ---- Bluetooth ----
+
+  /** Asks the phone, which may take a moment: not on the thread that draws. */
+  private val asks = Executors.newSingleThreadExecutor()
+  private val asking = Runnable { device() }
+  private fun device() = asks.execute {
+    val found = runCatching { Names.bluetooth(context, again = true) }.getOrNull()
+    main.post { set(now.copy(device = if (found == null) -2 else found.battery ?: -1)) }
+  }
+
+  /** A device came or went. It tells its battery only a while after it has come. */
+  private fun looks() {
+    main.removeCallbacks(asking)
+    for (after in longArrayOf(200, 1500, 5000, 15_000)) main.postDelayed(asking, after)
+  }
+
+  private fun watchBluetooth() {
+    val filter = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
+    listOf(
+      BluetoothDevice.ACTION_ACL_CONNECTED, BluetoothDevice.ACTION_ACL_DISCONNECTED, BluetoothDevice.ACTION_NAME_CHANGED,
+      BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED, BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED,
+      // Android tells this one without a name for it.
+      "android.bluetooth.device.action.BATTERY_LEVEL_CHANGED",
+    ).forEach(filter::addAction)
+    val told = object : BroadcastReceiver() {
+      override fun onReceive(c: Context?, intent: Intent?) = looks()
+    }
+    // Bluetooth is a part of the phone with a number of its own: only an open ear hears it. What is told only makes this one look.
+    if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(told, filter, Context.RECEIVER_EXPORTED) else context.registerReceiver(told, filter)
+    undo.add { context.unregisterReceiver(told); main.removeCallbacks(asking) }
+    // What plays the sound is told without a permission, and changes when another device takes it over.
+    val sound = context.getSystemService(AudioManager::class.java)
+    val heard = object : AudioDeviceCallback() {
+      override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>?) = looks()
+      override fun onAudioDevicesRemoved(gone: Array<out AudioDeviceInfo>?) = looks()
+    }
+    sound?.registerAudioDeviceCallback(heard, main)
+    undo.add { sound?.unregisterAudioDeviceCallback(heard) }
+    looks()
   }
 
   /** The clock (also when the person changes 12 or 24 hours), Battery saver and Aeroplane mode. */

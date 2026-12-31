@@ -8,7 +8,7 @@ import { useOpenPage, type SettingsPage } from './nav';
 import { BankSwitch } from './service';
 import { Card, Footer, Row, TINTS, type IconName } from './ui';
 
-type Needs = 'lock' | 'control' | 'charging' | 'statusBar' | 'appsOpen' | 'screenSpeed' | 'batterySize' | 'blackBar' | 'canLock';
+type Needs = 'lock' | 'control' | 'charging' | 'statusBar' | 'appsOpen' | 'screenSpeed' | 'batterySize' | 'bluetoothBattery' | 'blackBar' | 'canLock';
 type Entry = {
   title: string;
   /** Other words a person might type for it. */
@@ -56,6 +56,7 @@ const ENTRIES: (Entry | Here)[] = [
   { title: 'Battery percentage', words: '% percent number inside outside beside', page: 'statusBar', icon: 'battery-half', tint: TINTS.green, where: BAR, needs: 'statusBar' },
   { title: 'Battery size', words: 'small normal large big bigger icon', page: 'statusBar', icon: 'battery-full', tint: TINTS.green, where: BAR, needs: 'batterySize' },
   { title: 'Internet speed', words: 'kb/s network data', page: 'statusBar', icon: 'speedometer', tint: TINTS.blue, where: BAR, needs: 'statusBar' },
+  { title: 'Bluetooth battery', words: 'earbuds headphones watch connected device percent', page: 'statusBar', icon: 'bluetooth', tint: TINTS.blue, where: BAR, needs: 'bluetoothBattery' },
   { title: 'Black pill', words: 'dynamic island camera timer music live edge length customize', page: 'pill', icon: 'ellipse', tint: TINTS.dark, where: BAR, needs: 'statusBar' },
   { title: 'Apps in the pill', words: 'hide block show dynamic island', page: 'pillApps', icon: 'apps', tint: TINTS.cyan, where: 'Black pill', needs: 'statusBar' },
   { title: 'Notification Center', words: 'large clock stack group swipe top down', page: 'alerts', icon: 'notifications', tint: TINTS.red, needs: 'control' },
@@ -96,6 +97,7 @@ export function SettingsFound({ query }: { query: string }) {
     appsOpen: !!LauncherKit?.openAppFrom,
     screenSpeed: !!LauncherKit?.applyScreenSpeed,
     batterySize: !!LauncherKit?.supportsBatterySize?.(),
+    bluetoothBattery: !!LauncherKit?.supportsBluetoothBattery?.(),
     blackBar: !!LauncherKit?.supportsBlackBar?.(),
     canLock: canLock(),
   });

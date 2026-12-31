@@ -197,7 +197,7 @@ internal class Running(private val context: Context, private val told: Told) {
 
   /** The Dialer is an app of its own to the person, though it is part of this package. */
   private fun nameOf(sbn: StatusBarNotification): String {
-    if (sbn.packageName != context.packageName) return sbn.packageName
+    if (sbn.packageName != context.packageName) return Copies.idOf(context, sbn.packageName, sbn.user)
     val n = sbn.notification
     val channel = channelOf(n)
     val calls = n.category == Notification.CATEGORY_CALL || n.category == "missed_call" || channel in DIALER_CHANNELS || channel.contains("call")
@@ -341,7 +341,7 @@ internal class Running(private val context: Context, private val told: Told) {
     a.keys = if (recording && channel == "screen-recording") listOf(Act.Key("Stop", true) { ScreenRecordService.stop(context) })
     else if (rings) ringKeys(n) else if (alarm) alarmKeys(n) else keysOf(n, call).ifEmpty { if (ongoing && recorder(sbn.packageName)) recorderKeys(sbn, a) else emptyList() }
     // A tap on the launcher's own recording stops it: only its button may.
-    a.open = if (recording) null else ({ open(n, sbn.packageName) })
+    a.open = if (recording) null else ({ open(n, Copies.idOf(context, sbn.packageName, sbn.user)) })
     return a
   }
 
@@ -481,7 +481,7 @@ internal class Running(private val context: Context, private val told: Told) {
   }
 
   private fun label(app: String) = if (app == RecentsOverride.DIALER) "Phone" else
-    runCatching { pm.getApplicationLabel(pm.getApplicationInfo(app, 0)).toString() }.getOrDefault("")
+    runCatching { pm.getApplicationLabel(pm.getApplicationInfo(Copies.packageOf(app), 0)).toString() }.getOrDefault("")
 
   // ---- Its buttons ----
 
@@ -573,12 +573,14 @@ internal class Running(private val context: Context, private val told: Told) {
   }
 
   private fun open(n: Notification, app: String) {
-    OwnScreens.strip?.opens(app)
+    OwnScreens.strip?.opens(Copies.packageOf(app))
+    Copies.opens(app)
     if (n.contentIntent != null) send(n.contentIntent) else launch(app)
   }
 
   private fun launch(app: String) {
-    runCatching { pm.getLaunchIntentForPackage(app)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    if (Copies.isOne(app)) runCatching { Copies.start(context, app, null) }
+    else runCatching { pm.getLaunchIntentForPackage(app)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
   }
 
   // ---- Players ----
@@ -669,7 +671,7 @@ internal class Running(private val context: Context, private val told: Told) {
     if (!p.on) again(PAUSED_MS - (now - p.pausedAt) + 50)
 
     val cover = meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
-      ?: meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON) ?: notes.values.lastOrNull { it.media && it.app == app }?.cover
+      ?: meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON) ?: notes.values.lastOrNull { it.media && Copies.packageOf(it.app) == app }?.cover
     if (cover == null && p.pic != null && p.cover != null && p.bareSince == 0L) {
       p.bareSince = now
       again(COVER_MS)
@@ -799,7 +801,7 @@ internal class Running(private val context: Context, private val told: Told) {
     remember(acts)
 
     val shown = byId.keys
-    val rest = notes.values.filter { it.seen && it.icon != null && (it.act == null || it.act.id !in shown) && !(it.media && song?.app == it.app) }
+    val rest = notes.values.filter { it.seen && it.icon != null && (it.act == null || it.act.id !in shown) && !(it.media && song?.app == Copies.packageOf(it.app)) }
     val waiting = rest.sortedWith(compareBy<Note> { it.ongoing }.thenByDescending { it.at }).distinctBy { it.app }.take(12).mapNotNull { it.icon }
     val many = rest.groupBy { it.app }.values.sumOf { of -> of.count { !it.head }.coerceAtLeast(1) }
     val first = quiet

@@ -15,14 +15,14 @@ test('settings search needs every typed word', () => {
 test('settings search puts what is called that before what only has to do with it', () => {
   expect(found('notification')).toEqual(['Lock screen notifications', 'Notification Center', 'Notification history', 'Notification icons']);
   expect(found('wallpaper')).toEqual(['Wallpaper', 'Lock screen']);
-  expect(found('battery')).toEqual(['Battery percentage', 'Battery size', 'iPhone status bar', 'Charging', 'Phone check']);
+  expect(found('battery')).toEqual(['Battery percentage', 'Battery size', 'Bluetooth battery', 'iPhone status bar', 'Charging', 'Phone check']);
 });
 
 test('settings search finds each choice for the status bar and the pill, where there is that bar', () => {
   expect(found('%')).toEqual(['Battery percentage', 'Charging']);
   expect(found('battery inside')).toEqual(['Battery percentage']);
   // An app that draws the battery in one size only does not offer three.
-  expect(found('battery', { batterySize: false })).toEqual(['Battery percentage', 'iPhone status bar', 'Charging', 'Phone check']);
+  expect(found('battery', { batterySize: false, bluetoothBattery: false })).toEqual(['Battery percentage', 'iPhone status bar', 'Charging', 'Phone check']);
   // The Control Center can be see-through too.
   expect(found('transparent')).toEqual(['Status bar background', 'Control Center']);
   expect(found('transparent', { blackBar: false })).toEqual(['Control Center']);

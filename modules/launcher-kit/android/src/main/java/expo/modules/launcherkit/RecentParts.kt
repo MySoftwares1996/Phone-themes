@@ -118,6 +118,7 @@ internal object RecentList {
   @Synchronized
   private fun known(context: Context, name: String): Known? {
     val pm = context.packageManager
+    if (Copies.isOne(name)) return copy(context, name)
     val dialer = name == RecentsOverride.DIALER
     val version = runCatching { pm.getPackageInfo(if (dialer) context.packageName else name, 0).lastUpdateTime }.getOrNull() ?: return null
     known[name]?.let { if (it.version == version) return it }
@@ -129,6 +130,15 @@ internal object RecentList {
     }.getOrDefault(name)
     val px = (56 * context.resources.displayMetrics.density).toInt()
     return Known(label, AppIcons.of(context, name, px)?.let(::Pic), version).also { known[name] = it }
+  }
+
+  /** A second copy of an app: it stands in another profile of the phone. */
+  private fun copy(context: Context, id: String): Known? {
+    val page = Copies.page(context, id) ?: return null
+    val version = runCatching { context.packageManager.getPackageInfo(Copies.packageOf(id), 0).lastUpdateTime }.getOrDefault(page.firstInstallTime)
+    known[id]?.let { if (it.version == version) return it }
+    val px = (56 * context.resources.displayMetrics.density).toInt()
+    return Known(page.label.toString(), AppIcons.of(context, id, px)?.let(::Pic), version).also { known[id] = it }
   }
 
   /** Names of apps that hold this one and more ("YouTube Music" for "YouTube"). */
@@ -175,7 +185,20 @@ internal object RecentList {
   }
   fun isHidden(context: Context, name: String) = name in names(context, "recentsHidden")
 
-  /** What opens it: its first page, or where it was. */
+  /** Whether it can be opened, and with which page, as far as that is known. */
+  fun door(context: Context, name: String): Pair<Boolean, String?> =
+    if (Copies.isOne(name)) Copies.page(context, name).let { (it != null) to it?.componentName?.className } else opener(context, name).let { (it != null) to it?.component?.className }
+
+  /** Opens it, a second copy too, or brings it to the front as it was. False when there is no such app. */
+  fun start(context: Context, name: String, options: android.os.Bundle?): Boolean {
+    if (Copies.isOne(name)) return Copies.start(context, name, options)
+    val intent = opener(context, name) ?: return false
+    Copies.opens(name)
+    context.startActivity(intent, options)
+    return true
+  }
+
+  /** What opens one of the person's own apps: its first page, or where it was. */
   fun opener(context: Context, name: String): Intent? =
     (if (name == RecentsOverride.DIALER) Intent().setComponent(ComponentName(context.packageName, RecentsOverride.DIALER_ACTIVITY))
     else context.packageManager.getLaunchIntentForPackage(name))?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)

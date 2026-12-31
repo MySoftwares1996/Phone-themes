@@ -113,9 +113,9 @@ internal object Names {
 
   /** The connected device: the one the sound goes to before a watch or a car's other half. Null when there is none. */
   @Synchronized
-  fun bluetooth(context: Context): Device? {
+  fun bluetooth(context: Context, again: Boolean = false): Device? {
     val now = SystemClock.elapsedRealtime()
-    if (devicesAt != 0L && now - devicesAt < DEVICES_MS) return device
+    if (!again && devicesAt != 0L && now - devicesAt < DEVICES_MS) return device
     devicesAt = now
     device = runCatching { connected(context) }.getOrNull()
     return device

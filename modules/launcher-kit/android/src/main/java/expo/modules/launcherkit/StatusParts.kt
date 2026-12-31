@@ -138,6 +138,12 @@ internal object AppIcons {
   @Synchronized
   fun of(context: Context, app: String, px: Int): Bitmap? {
     val pm = context.packageManager
+    if (Copies.isOne(app)) {
+      val page = Copies.page(context, app) ?: return null
+      return kept.getOrPut("$app/$px/${runCatching { pm.getPackageInfo(Copies.packageOf(app), 0).lastUpdateTime }.getOrDefault(0L)}") {
+        runCatching { tile(page.getIcon(0).mutate(), px).also { Copies.badge(Canvas(it), px.toFloat(), 0.05f) } }.getOrNull() ?: return null
+      }
+    }
     val dialer = app == RecentsOverride.DIALER
     // Another version of the app may have another icon.
     val version = runCatching { pm.getPackageInfo(if (dialer) context.packageName else app, 0).lastUpdateTime }.getOrNull() ?: return null
@@ -226,11 +232,11 @@ internal object AppIcons {
   @Synchronized
   fun isKnown(context: Context, app: String) = app == RecentsOverride.DIALER || app == context.packageName || app in known ||
     // Only a yes is kept: an app that is being updated this moment has none.
-    (runCatching { context.packageManager.getLaunchIntentForPackage(app) != null }.getOrDefault(false) && known.add(app))
+    ((if (Copies.isOne(app)) Copies.page(context, app) != null else runCatching { context.packageManager.getLaunchIntentForPackage(app) != null }.getOrDefault(false)) && known.add(app))
 
   /** The icon of a part of the phone, where it has one of its own: Android gives a green robot for all others. */
   private fun own(context: Context, app: String, px: Int) =
-    if (runCatching { context.packageManager.getApplicationInfo(app, 0).icon != 0 }.getOrDefault(false)) of(context, app, px) else null
+    if (runCatching { context.packageManager.getApplicationInfo(Copies.packageOf(app), 0).icon != 0 }.getOrDefault(false)) of(context, app, px) else null
 
   /**
    * What stands for [app] beside its notification [n]: its icon if the person knows it by that, else the sign in the

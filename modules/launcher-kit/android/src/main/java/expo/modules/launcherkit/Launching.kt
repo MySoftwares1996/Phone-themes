@@ -108,7 +108,7 @@ object Launching {
     val icon = page?.let { from(it, place) }
     if (way == "icon" && screen != null && icon != null && OwnScreens.front === screen && screen.javaClass.simpleName == "MainActivity") {
       // Its place on the page is its place on the screen: that page reaches from edge to edge.
-      RecentApps.grow(screen, name, name == OWN_PHONE, icon) {
+      RecentApps.grow(screen, Copies.idOf(context, name, user), name == OWN_PHONE, icon) {
         start(context, screen, name, user, icon, whole(page).toBundle())
       }?.let { return it }
     }
@@ -117,6 +117,7 @@ object Launching {
 
   private fun start(context: Context, screen: Activity?, name: String, user: UserHandle?, icon: Rect?, options: android.os.Bundle?): Boolean {
     if (name != OWN_PHONE) OwnScreens.strip?.opens(name)
+    Copies.opens(Copies.idOf(context, name, user))
     if (user != null) {
       val apps = context.getSystemService(LauncherApps::class.java)
       val first = apps.getActivityList(name, user).firstOrNull() ?: return false

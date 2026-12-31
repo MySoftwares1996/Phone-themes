@@ -38,6 +38,8 @@ declare class LauncherKitModule extends NativeModule<{
   getDefaultAppsAsync(): Promise<DefaultApps>;
   /** Opens a cloned or work app. */
   launchProfileApp(id: string): boolean;
+  /** Android's own page about a cloned or work app. Missing in older builds. */
+  openAppDetails?(id: string): boolean;
   /**
    * Opens an app, a cloned or a work one too, out of the icon that was touched. `place`: its left, top, width and height
    * in dp; empty, where the finger came down. False when there is no such app. Missing in older builds.
@@ -123,6 +125,8 @@ declare class LauncherKitModule extends NativeModule<{
   supportsChargeReminder?(): boolean;
   /** Missing in builds whose status bar has the battery in one size only. */
   supportsBatterySize?(): boolean;
+  /** The status bar can show the connected Bluetooth device and its battery. Missing in older builds. */
+  supportsBluetoothBattery?(): boolean;
   /** Missing in builds whose status bar cannot be always black. */
   supportsBlackBar?(): boolean;
   /** Missing in builds where the volume keys bring Android's own bar. */

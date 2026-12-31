@@ -55,8 +55,10 @@ class ControlCenterStore private constructor(context: Context) : SQLiteOpenHelpe
     val n = sbn.notification
     if (sbn.packageName == app.packageName) return
     if (n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_GROUP_SUMMARY) != 0) return
+    // A second copy of an app is an app of its own.
+    val id = Copies.idOf(app, sbn.packageName, sbn.user)
     val excluded = settings.optJSONArray("excluded") ?: JSONArray()
-    if ((0 until excluded.length()).any { excluded.optString(it) == sbn.packageName }) return
+    if ((0 until excluded.length()).any { excluded.optString(it) == id }) return
     val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
     val text = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))
       ?.toString().orEmpty().trim()
@@ -81,7 +83,7 @@ class ControlCenterStore private constructor(context: Context) : SQLiteOpenHelpe
       val only = r.optString("category")
       // A rule with no condition would catch everything by accident, so it catches nothing.
       if (!r.optBoolean("on", true) || (from.isEmpty() && keyword.isEmpty() && only.isEmpty())) continue
-      if (from.isNotEmpty() && from != sbn.packageName) continue
+      if (from.isNotEmpty() && from != id) continue
       if (keyword.isNotEmpty() && !words.contains(keyword, ignoreCase = true)) continue
       if (only.isNotEmpty() && only != c.category) continue
       r.optString("setCategory").takeIf { it.isNotEmpty() }?.let { category = it }
@@ -93,13 +95,13 @@ class ControlCenterStore private constructor(context: Context) : SQLiteOpenHelpe
 
     val values = ContentValues().apply {
       put("nkey", sbn.key); put("whenMs", n.`when`); put("postedAt", sbn.postTime)
-      put("packageName", sbn.packageName); put("appName", appName); put("title", c.title); put("body", c.text)
+      put("packageName", id); put("appName", appName); put("title", c.title); put("body", c.text)
       put("category", category); put("kind", c.kind)
       put("important", important); put("pinned", pinned); put("archived", archived)
     }
-    val id = writableDatabase.insertWithOnConflict("history", null, values, SQLiteDatabase.CONFLICT_IGNORE)
-    if (id == -1L) return // already there
-    if (alert) ControlCenterReminders.alert(app, id.toInt(), appName, c.title)
+    val row = writableDatabase.insertWithOnConflict("history", null, values, SQLiteDatabase.CONFLICT_IGNORE)
+    if (row == -1L) return // already there
+    if (alert) ControlCenterReminders.alert(app, row.toInt(), appName, c.title)
   }
 
   /** Removes history older than the user keeps; pinned ones stay. */
