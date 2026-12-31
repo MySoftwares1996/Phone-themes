@@ -1,0 +1,156 @@
+package expo.modules.launcherkit
+
+import android.graphics.*
+import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
+import java.io.File
+import java.time.Duration
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.*
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.*
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w360dp-h791dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class FlightDraw {
+  private val W = 720; private val H = 1582
+  private var opened = 0; private var posed = 0
+  private lateinit var isle: Island
+  private lateinit var pg: Island.Page
+  private val home = object : Island.Home {
+    override fun wake() {}
+    override fun posed() { posed++ }
+    override fun felt() {}
+    override fun grows(a: Act, same: Boolean, then: () -> Unit): Boolean { isle.grows(a, if (same) pg else Island.Page(null, pg.face, null), then); return true }
+  }
+  private fun disc(s: Int, at: Int, ink: Int): Bitmap = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888).also { b -> Canvas(b).apply {
+    val p = Paint(1).apply { color = at }; drawCircle(s / 2f, s / 2f, s / 2f - .5f, p); p.color = ink; p.textSize = s * .4f; p.textAlign = Paint.Align.CENTER; drawText("AT", s / 2f, s * .64f, p) } }
+  private fun callPage(): Bitmap = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888).also { b -> Canvas(b).apply {
+    drawColor(0xFF0A2A55.toInt()); val p = Paint(1).apply { color = Color.WHITE; textSize = 56f; textAlign = Paint.Align.CENTER }
+    drawText("Asha Test", 360f, 480f, p); p.textSize = 30f; drawText("incoming call", 360f, 540f, p)
+    drawBitmap(disc(224, 0xFF5B7FFF.toInt(), Color.WHITE), 248f, 180f, null)
+    p.color = 0xFF34C759.toInt(); drawRoundRect(60f, 1330f, 660f, 1470f, 70f, 70f, p); p.color = Color.WHITE; drawText("slide to answer", 360f, 1412f, p) } }
+  @Suppress("UNCHECKED_CAST") private fun acts() = Island::class.java.getDeclaredField("list").apply { isAccessible = true }.get(isle) as List<Act>
+  private val frames = ArrayList<Pair<String, Bitmap>>()
+  private fun tick(ms: Int = 16) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms.toLong())); isle.step(SystemClock.uptimeMillis(), false) }
+  private fun shot(name: String) { val b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888); val c = Canvas(b); c.drawColor(0xFF3C6E57.toInt())
+    c.save(); c.scale(2f, 2f); isle.draw(c, 2f, 180f, 21f, 360f, 791f); c.restore(); frames += name to b }
+  private fun run(name: String, count: Int, every: Int, each: (Int) -> Unit = {}) { for (i in 0 until count) { if (i % every == 0) shot("$name ${i * 16}"); each(i); tick() } }
+  private fun sheet(file: String) { val n = 10; val w = 180; val h = 396; val rows = (frames.size + n - 1) / n; val b = Bitmap.createBitmap(n * (w + 6), rows * (h + 24), Bitmap.Config.ARGB_8888); val c = Canvas(b); c.drawColor(Color.WHITE)
+    val p = Paint(3).apply { textSize = 15f }; frames.forEachIndexed { i, (t, f) -> val x = (i % n) * (w + 6); val y = (i / n) * (h + 24); c.drawText(t, x + 2f, y + 16f, p); c.drawBitmap(f, null, Rect(x, y + 22, x + w, y + 22 + h), p) }
+    File(System.getProperty("out"), file).outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }; frames.clear() }
+
+  @Test fun flight() {
+    val face = Pic(disc(224, 0xFF5B7FFF.toInt(), Color.WHITE))
+    pg = Island.Page(callPage(), face, RectF(248f / W, 180f / W, 472f / W, 404f / W))
+    isle = Island(RuntimeEnvironment.getApplication(), home)
+    fun call() = Act("c").apply { app = "x"; kind = "calls"; call = true; rings = true; icon = face; title = "Asha Test"; text = "Incoming"
+      open = { opened++ }; keys = listOf(Act.Key("Decline", red = true) {}, Act.Key("Answer", green = true) { opened += 10 }) }
+    val dummy = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888); Canvas(dummy).drawColor(0xFF9A4E76.toInt())
+    repeat(5) { tick() }
+    // Left with Back; the notification comes a little later.
+    isle.holds(pg, dummy, true, 1f); shot("held"); tick(); isle.lands()
+    run("into", 60, 3) { if (it == 9) isle.set(listOf(call()), true); if (it == 6) isle.bares() }
+    assertFalse("nothing left over", isle.whole); assertEquals(Island.Pose.SMALL, isle.pose)
+    sheet("into.png")
+    // With the finger, half way, let go; then again and away.
+    isle.set(emptyList(), true); repeat(60) { tick() }
+    isle.holds(pg, dummy, true, 1f)
+    run("pull", 30, 5) { isle.pulls(it * 8f) }; isle.stays(); run("back", 50, 6); assertFalse(isle.whole); assertEquals(Island.Pose.IDLE, isle.pose)
+    isle.holds(pg, null, false, 0.62f); isle.lands(); run("home", 30, 2) { if (it == 7) isle.set(listOf(call()), true) }; repeat(60) { tick() }; assertFalse(isle.whole)
+    sheet("pull.png")
+    // Out of the bar.
+    val m = acts().first(); isle.open(m); repeat(60) { tick() }; assertTrue(isle.opened); shot("bar")
+    fun tap(x: Float, y: Float) { val t = SystemClock.uptimeMillis(); for (k in listOf(0, 1)) { val e = MotionEvent.obtain(t, t + k * 40, k, x, y, 0); isle.touch(e); e.recycle() } }
+    tap(180f * 2, 40f * 2)
+    run("out", 60, 3) { if (it == 40) { isle.set(emptyList(), true); isle.clears() } }
+    assertEquals(1, opened); assertFalse(isle.whole); assertEquals(Island.Pose.IDLE, isle.pose); assertFalse(isle.shown > 0.01f && isle.opened)
+    sheet("out.png")
+    // The small pill where a tap opens the app; the page never comes.
+    isle.set(listOf(call()), true); repeat(60) { tick() }
+    isle.grows(acts().first(), Island.Page(null, face, null)) { opened++ }
+    run("small", 50, 3); isle.clears(); run("gone", 30, 3); assertEquals(2, opened); assertFalse(isle.whole); assertEquals(Island.Pose.SMALL, isle.pose)
+    sheet("small.png")
+    // Taken away in the middle of it.
+    isle.grows(acts().first(), pg) { opened++ }; repeat(6) { tick() }; Island::class.java.getDeclaredMethod("shut").apply { isAccessible = true }.invoke(isle); repeat(10) { tick() }; assertEquals(3, opened); assertFalse(isle.whole)
+    // Nobody ever tells it to go on: it is not there for good, and taps on it do nothing.
+    isle.holds(pg, dummy, true, 1f); tap(300f, 700f); repeat(340) { tick() }; assertFalse("forgotten", isle.whole)
+    isle.grows(acts().first(), pg) { opened++ }; tap(360f, 80f); repeat(340) { tick() }; assertFalse("forgotten", isle.whole); assertEquals(4, opened)
+    isle.holds(pg, dummy, true, 1f); isle.lands(); repeat(230) { tick() }; assertFalse("never bared", isle.whole)
+    // The bar as before, with its own speed again.
+    isle.open(acts().first()); repeat(60) { tick() }; assertTrue(isle.opened); isle.close(); repeat(60) { tick() }; assertEquals(Island.Pose.SMALL, isle.pose); assertTrue(posed > 0)
+  }
+  /** The owner's film of 31 Dec, 11:15 pm: a call while the phone's recorder runs. */
+  @Test fun film() {
+    val face = Pic(disc(224, 0xFF5B7FFF.toInt(), Color.WHITE)); val spot = RectF(248f / W, 180f / W, 472f / W, 404f / W)
+    pg = Island.Page(callPage(), face, spot); isle = Island(RuntimeEnvironment.getApplication(), home)
+    val now = Island.Page(callPage().also { b -> Canvas(b).drawRect(0f, 440f, 720f, 560f, Paint().apply { color = 0xFF0A5530.toInt() }) }, face, spot)
+    fun call() = Act("c").apply { app = "x"; kind = "calls"; call = true; icon = face; colour = 0xFF34C759.toInt(); title = "Asha Test"; text = "Ongoing"; clock = SystemClock.elapsedRealtime() - 9000; open = { opened++ }; keys = listOf(Act.Key("End", red = true) {}) }
+    val rec = Act("r").apply { app = "r"; kind = "timers"; icon = Pic(disc(224, 0xFFFF3B30.toInt(), Color.WHITE)); title = "Screen recording"; clock = SystemClock.elapsedRealtime() - 63000; keys = listOf(Act.Key("Pause") {}, Act.Key("Stop", red = true) {}) }
+    val dummy = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888); Canvas(dummy).drawColor(0xFF9A4E76.toInt())
+    isle.set(listOf(rec), true); repeat(60) { tick() }
+    // Pushed up at the foot, and handed over as a card; the call is told of a little later.
+    isle.holds(pg, dummy, true, 1f, RectF(40f, 70f, 320f, 685f)); shot("held"); tick(); isle.lands()
+    run("into", 54, 3) { if (it == 12) isle.set(listOf(rec, call()), true); if (it == 24) isle.bares() }
+    assertFalse(isle.whole); assertEquals(Island.Pose.SMALL, isle.pose); assertTrue(acts()[0].call); sheet("film-into.png")
+    // Out of the bar; the real page is there after a while, and the call goes from the pill.
+    isle.open(acts().first()); repeat(60) { tick() }; shot("bar")
+    isle.grows(acts().first(), pg) { opened++ }
+    run("out", 80, 4) { if (it == 34) isle.wears(now); if (it == 40) isle.set(listOf(rec), true); if (it == 62) isle.clears() }
+    assertEquals(1, opened); assertFalse(isle.whole); assertEquals("r", acts().single().id); sheet("film-out.png")
+    // It ends while its card is open.
+    isle.set(listOf(rec, call()), true); repeat(60) { tick() }; isle.open(acts().first()); repeat(60) { tick() }
+    run("ends", 24, 1) { if (it == 1) isle.set(listOf(rec), true) }; sheet("film-ends.png")
+    isle.open(acts().first()); repeat(60) { tick() }; assertTrue(isle.opened); shot("recorder's own card"); sheet("film-card.png")
+  }
+  @Test fun apps() {
+    isle = Island(RuntimeEnvironment.getApplication(), home)
+    val art = Bitmap.createBitmap(224, 224, Bitmap.Config.ARGB_8888).also { Canvas(it).drawColor(0xFFE8406B.toInt()) }
+    val song = Act("music/m").apply { app = "m"; kind = "music"; icon = Pic(art); title = "Song"; text = "Band"; song = Act.Song(true, 1000, SystemClock.elapsedRealtime(), 1f, 200000, null); open = { opened++ }; since = 1 }
+    val clock = Act("t/timer").apply { app = "t"; kind = "timers"; icon = Pic(disc(224, 0xFFFF9F0A.toInt(), Color.BLACK)); colour = 0xFFFF9F0A.toInt(); title = "Timer"; down = true; clock = SystemClock.elapsedRealtime() + 300000; open = { opened++ }; keys = listOf(Act.Key("Hide") {}) }
+    val dummy = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888); Canvas(dummy).drawColor(0xFF9A4E76.toInt())
+    val shot = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888).also { Canvas(it).apply { drawColor(0xFFF1F2F6.toInt()); val p = Paint(1).apply { textSize = 120f; textAlign = Paint.Align.CENTER }; drawText("5:00", 360f, 520f, p); p.color = 0xFF007AFF.toInt(); drawCircle(360f, 1340f, 60f, p) } }
+    repeat(5) { tick() }; isle.set(listOf(clock, song), true); repeat(80) { tick() }; assertEquals("music/m", acts()[0].id)
+    // From where a finger has let go of the card.
+    val page = Island.Page(shot, clock.icon, null, 0xFFF1F2F6.toInt())
+    isle.holds(page, dummy, true, 1f, RectF(30f, 60f, 330f, 720f), "t/timer"); assertEquals("t/timer", acts()[0].id)
+    shot("held"); tick(); isle.lands(); run("into", 60, 3) { if (it == 22) isle.bares() }
+    assertFalse(isle.whole); assertEquals(Island.Pose.SMALL, isle.pose); sheet("app-into.png")
+    // No picture may be shown: its colour and icon.
+    isle.holds(Island.Page(null, song.icon, null, 0xFF1C1C1F.toInt()), dummy, true, 1f, RectF(58f, 106f, 302f, 644f), "music/m"); tick(); isle.lands(); run("hidden", 60, 6) { if (it == 22) isle.bares() }; assertFalse(isle.whole)
+    // Out of the bar, with and without a picture.
+    isle.open(acts().first { it.id == "t/timer" }); repeat(60) { tick() }; shot("bar")
+    isle.grows(acts().first { it.id == "t/timer" }, page) { opened++ }; run("out", 45, 3); isle.clears(); run("clear", 30, 5); assertEquals(1, opened); assertFalse(isle.whole)
+    isle.open(acts().first { it.id == "music/m" }); repeat(60) { tick() }
+    isle.grows(acts().first { it.id == "music/m" }, Island.Page(null, song.icon, null, 0xFF8A2F56.toInt())) { opened++ }; run("bare", 45, 5); isle.clears(); repeat(60) { tick() }; assertEquals(2, opened); assertFalse(isle.whole); assertEquals(Island.Pose.SMALL, isle.pose)
+    sheet("app-out.png")
+  }
+
+  @Test fun clocks() {
+    fun s(v: String) = ClockWatch.timesIn(v)
+    assertEquals(listOf(37960L), s("00:37.96")); assertEquals(listOf(299000L), s("04:59")); assertEquals(listOf(3899000L), s("01:04:59")); assertEquals(emptyList<Long>(), s("6:30 AM"))
+    assertEquals(listOf(299000L), s("4 minutes 59 seconds")); assertEquals(listOf(37960L), s("0 min 37.96 sec")); assertEquals(emptyList<Long>(), s("Alarm in 7 h")); assertEquals(emptyList<Long>(), s("60 5 10 15"))
+    fun seen(at: Long, vararg t: Long) = ClockWatch.Seen(at, t.toList(), setOf("Stopwatch"))
+    val no = { _: Long -> false }
+    ClockWatch.ticks(seen(10000, 37000, 5000), seen(10250, 37250, 5000), no)!!.let { assertFalse(it.down); assertEquals(10250L - 37250, it.at) }
+    ClockWatch.ticks(seen(10000, 300000), seen(10240, 299000), no)!!.let { assertTrue(it.down); assertEquals(10240L + 299000, it.at) }
+    assertNull(ClockWatch.ticks(seen(10000, 300000), seen(10240, 300000), no)); assertNull(ClockWatch.ticks(seen(10000, 300000), seen(12500, 240000), no))
+    // Read off the page again and again, as the phone's Clock shows it: begins, runs, stands, is put back.
+    val takes = ClockWatch::class.java.getDeclaredMethod("takes", android.content.Context::class.java, String::class.java, ClockWatch.Seen::class.java).apply { isAccessible = true }
+    val ctx = RuntimeEnvironment.getApplication(); fun see(vararg t: Long, on: String = "Stopwatch") { takes.invoke(ClockWatch, ctx, "com.coloros.alarmclock", ClockWatch.Seen(SystemClock.elapsedRealtime(), t.toList(), setOf(on))); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(240)) }
+    val t0 = SystemClock.elapsedRealtime(); see(0); repeat(5) { see(SystemClock.elapsedRealtime() - t0 + 10) }
+    assertNotNull(ClockWatch.current()); assertFalse(ClockWatch.current()!!.down)
+    repeat(20) { see(23 * 60000L + 12000, on = "Alarm") }; assertTrue("goes on on another tab", ClockWatch.current()!!.held < 0)
+    repeat(4) { see(SystemClock.elapsedRealtime() - t0 + 10) }; val p = SystemClock.elapsedRealtime() - t0 + 10; repeat(12) { see(p) }; assertEquals(p, ClockWatch.current()!!.held)
+    repeat(3) { see(0) }; assertNull("put back", ClockWatch.current())
+    // Whole seconds that go down; a wheel that is turned is no timer.
+    see(300000, on = "Timer"); see(299000, on = "Timer"); see(298000, on = "Timer"); see(297000, on = "Timer"); see(296000, on = "Timer"); repeat(8) { see(296000, on = "Timer") }; assertNull("a wheel", ClockWatch.current())
+    val t1 = SystemClock.elapsedRealtime(); repeat(14) { see(300000 - (SystemClock.elapsedRealtime() - t1) / 1000 * 1000, on = "Timer") }
+    assertTrue(ClockWatch.current()!!.down); assertEquals((t1 + 300000).toDouble(), ClockWatch.current()!!.at.toDouble(), 1100.0)
+    repeat(10) { see(on = "Timer") }; assertNull("cancelled", ClockWatch.current())
+  }
+}

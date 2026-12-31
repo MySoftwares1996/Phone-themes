@@ -5,7 +5,25 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 The owner, 31 Dec: "If any apk is required include next build itself." The APK is still started only when the owner says so.
 
-Parked now: nothing. What follows goes into the APK that the owner approved on 31 Dec, ~9:15 pm (the owner, 31 Dec: "Implement expect 1", all of the
+Parked now: `pill-flights-stopwatch-film.patch`, for the next APK; it is not built before the owner's yes. Tried on the computer only
+(Kotlin compiles, Robolectric draws every movement frame by frame: `keyboard-tests/FlightDraw.kt.txt`, `scripts/check.sh`), nothing of it on a phone.
+
+- **Other apps go into the pill and come out of its bar** (`AppFlight.kt`; the owner, 31 Dec: "Same like you should implement other apps", "Preview is fine go ahead").
+- **The Clock's stopwatch in the pill and the Notification Center** (`ClockWatch.kt`; the owner's picture of 11:12 pm).
+- **The owner's film of 31 Dec, 11:15 pm**: Stop said "Saving…" and ran on. Why is not proven. New: `PhoneRecorder.kt` tries more ways one after the other
+  (notification, toolbar, card, the phone's quick switch, the recorder's own page) and writes into the problem report what the recorder is made of (`parts()`). Pause and Stop
+  stay visible while it saves. Also: bar and call screen seen twice with an old time, the swipe up from the call screen played twice, the phone's
+  own slide beside ours on Back, the recorder's time beside the caller's face, an empty pill, wrong words in an ending call's card, a white page when a call is placed,
+  a wrong colour of the bar, the Phone app's card standing still at half size, the recorder's cut text in the Notification Center.
+- Not changed: the battery's per cent leaves when a second circle stands beside the pill (no room); Back out of Messages has black edges (the phone's own movement).
+
+Preview waiting for the owner's choice: `preview/liquid-clock` (the owner, 31 Dec, 11:28 pm: "I need liquid glass front I need"), four looks of a Liquid Glass clock. Looks 1 to 3
+can go by air (the shine as pictures per figure, laid over the coloured outline); look 4 bends the wallpaper behind the figures and needs an APK.
+
+**The APK the owner has**: run 53008907835, artifact 18348486460, fingerprint cf710d0a (valid to 30 Jan 2027): the call screen goes into the pill and comes out of its bar. Air updates
+from here reach only this one.
+
+What follows went into the APK before it, approved by the owner on 31 Dec, ~9:15 pm (the owner, 31 Dec: "Implement expect 1", all of the
 eight ideas but App lock; and "In the night time it is very light"). Nothing of it was tried on a phone.
 
 APK: run 52993634065, artifact 18341932992, fingerprint 6e07bd17 (valid to 30 Jan 2027). Air updates from here reach only this one.

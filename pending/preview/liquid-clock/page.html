@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liquid Glass clock preview</title>
+<meta name="claude:search" content="A tappable preview of four Liquid Glass looks for the big clock of the Phone Themes launcher, on the lock screen and in the Notification Center.">
+<style>
+  /* Layout: the phone screen first, the four looks right under it, then screen, colour and wallpaper. One column. */
+  :root { --page:#F3F4F7; --card:#FFFFFF; --ink:#1E2026; --dim:#626772; --fill:#E8EAEF; --accent:#0A6FE8; --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page:#0B0C0F; --card:#1B1D22; --ink:#FFFFFF; --dim:#9BA0AB; --fill:#2A2D33; --accent:#3D9BFF; color-scheme: dark; } }
+  :root[data-theme="dark"] { --page:#0B0C0F; --card:#1B1D22; --ink:#FFFFFF; --dim:#9BA0AB; --fill:#2A2D33; --accent:#3D9BFF; color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--page); color: var(--ink); font-family: var(--font); display: flex; justify-content: center; }
+  main { width: 100%; max-width: 440px; padding: 12px 16px 32px; display: flex; flex-direction: column; gap: 12px; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .phone { align-self: center; width: 300px; height: 470px; border-radius: 40px; overflow: hidden; position: relative; background: #111; box-shadow: 0 16px 40px #0005; color: #fff; }
+  #glass { position: absolute; inset: 0; width: 300px; height: 470px; }
+  .date { position: absolute; top: 50px; width: 100%; text-align: center; font-size: 17px; font-weight: 600; text-shadow: 0 1px 5px #0007; }
+  .under { position: absolute; left: 18px; top: 262px; font-size: 20px; font-weight: 600; text-shadow: 0 1px 5px #0007; }
+  .looks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .looks button { background: var(--card); border-radius: 18px; padding: 6px 4px 8px; font-size: 13px; border: 3px solid transparent; }
+  .looks button[aria-pressed="true"] { border-color: var(--accent); font-weight: 700; }
+  .looks canvas { width: 100%; height: 66px; border-radius: 12px; display: block; margin-bottom: 5px; }
+  .say { font-size: 14px; color: var(--dim); min-height: 40px; line-height: 1.4; }
+  .card { background: var(--card); border-radius: 24px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .seg { display: flex; gap: 4px; background: var(--fill); border-radius: 14px; padding: 4px; }
+  .seg button { flex: 1; min-height: 42px; border-radius: 11px; font-size: 14px; }
+  .seg button[aria-pressed="true"] { background: var(--card); font-weight: 700; box-shadow: 0 2px 8px #0002; }
+  .walls { display: flex; gap: 8px; overflow-x: auto; padding: 3px; scrollbar-width: none; }
+  .walls button { flex: none; width: 46px; height: 72px; border-radius: 12px; background-size: cover; background-position: center; border: 3px solid transparent; }
+  .walls button[aria-pressed="true"] { border-color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <div class="phone"><canvas id="glass" role="img" aria-label="The clock in Liquid Glass"></canvas><div class="date">Thu 31 Dec</div><div class="under" id="under" hidden>Notification Center</div></div>
+  <div class="looks" id="looks"></div>
+  <p class="say" id="say"></p>
+  <div class="card">
+    <div class="seg" data-key="screen"><button data-v="lock">Lock screen</button><button data-v="center">Notification Center</button></div>
+    <div class="seg" data-key="colour"><button data-v="none">Clear</button><button data-v="wall">Wallpaper</button><button data-v="rainbow">Rainbow</button></div>
+    <div class="seg" data-key="thick"><button data-v="0">Thin</button><button data-v="1">Medium</button><button data-v="2">Thick</button></div>
+    <div class="walls" id="walls"></div>
+  </div>
+</main>
+<script>
+  const WALLS = /*WALLS*/[], GLYPHS = /*GLYPHS*/{};
+  const RAINBOW = ['#FF6B6B', '#FFD36B', '#7BFF8E', '#6BD9FF', '#8F7BFF', '#FF7BE5'];
+  // body: how milky it is; R: how round the edge is, in parts of the figure's height; bend: how far it moves what is behind it.
+  const LOOKS = [
+    { name: '1. Crystal', body: 0.18, tint: 0.40, R: 0.045, rim: 1, bend: 0, say: 'Very clear, with bright shining edges. Can come by air update.' },
+    { name: '2. Frosted', body: 0.50, tint: 0.70, R: 0.055, rim: 0.8, bend: 0, say: 'Milky glass, the easiest to read. Can come by air update.' },
+    { name: '3. Water', body: 0.27, tint: 0.52, R: 0.10, rim: 0.9, bend: 0, say: 'Round and full like a drop of water. Can come by air update.' },
+    { name: '4. Lens', body: 0.14, tint: 0.32, R: 0.085, rim: 1, bend: 1, say: 'Bends the wallpaper behind it, like real glass. Needs a new APK.' },
+  ];
+  const state = { look: 0, screen: 'lock', colour: 'none', thick: '1', wall: 1 };
+  const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const mix = (list, t) => { const x = Math.min(0.9999, Math.max(0, t)) * (list.length - 1), i = Math.floor(x), f = x - i, a = hex(list[i]), b = hex(list[Math.min(i + 1, list.length - 1)]); return a.map((v, k) => v + (b[k] - v) * f); };
+
+  function path(text) {
+    let x = 0, d = '';
+    for (const ch of text) {
+      const [adv, cmds, a] = GLYPHS[ch][Number(state.thick)]; let i = 0;
+      for (const c of cmds) { const n = c === 'Z' ? 0 : c === 'C' ? 3 : c === 'Q' ? 2 : 1; d += c; for (let k = 0; k < n; k++, i += 2) d += `${k ? ' ' : ''}${a[i] + Math.round(x)} ${a[i + 1]}`; }
+      x += adv;
+    }
+    return { p: new Path2D(d), wide: x };
+  }
+  // How far each point is from the edge (exact, after Felzenszwalb).
+  function row(f, n, d, v, z) {
+    let k = 0; v[0] = 0; z[0] = -1e20; z[1] = 1e20;
+    for (let q = 1; q < n; q++) { let s; do { const r = v[k]; s = (f[q] + q * q - f[r] - r * r) / (2 * q - 2 * r); } while (s <= z[k] && --k > -1); k++; v[k] = q; z[k] = s; z[k + 1] = 1e20; }
+    k = 0; for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; const r = v[k]; d[q] = (q - r) * (q - r) + f[r]; }
+  }
+  function away(inside, w, h) {
+    const g = new Float64Array(w * h), n = Math.max(w, h), f = new Float64Array(n), d = new Float64Array(n), v = new Int16Array(n), z = new Float64Array(n + 1);
+    for (let i = 0; i < g.length; i++) g[i] = inside[i] > 127 ? 1e10 : 0;
+    for (let x = 0; x < w; x++) { for (let y = 0; y < h; y++) f[y] = g[y * w + x]; row(f, h, d, v, z); for (let y = 0; y < h; y++) g[y * w + x] = d[y]; }
+    for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) f[x] = g[y * w + x]; row(f, w, d, v, z); for (let x = 0; x < w; x++) g[y * w + x] = Math.sqrt(d[x]); }
+    return g;
+  }
+  function smooth(a, w, h, r) {
+    const b = new Float32Array(a.length), t = new Float32Array(a.length), n = 2 * r + 1;
+    for (let y = 0; y < h; y++) { let s = 0; for (let x = -r; x < w; x++) { s += x + r < w ? a[y * w + x + r] : 0; if (x - r - 1 >= 0) s -= a[y * w + x - r - 1]; if (x >= 0) t[y * w + x] = s / n; } }
+    for (let x = 0; x < w; x++) { let s = 0; for (let y = -r; y < h; y++) { s += y + r < h ? t[(y + r) * w + x] : 0; if (y - r - 1 >= 0) s -= t[(y - r - 1) * w + x]; if (y >= 0) b[y * w + x] = s / n; } }
+    return b;
+  }
+
+  /** Draws [text] made of glass on what [c] shows already. Box in canvas points. */
+  function glass(c, text, box, look, colours) {
+    const { p, wide } = path(text), W = c.canvas.width, H = c.canvas.height;
+    const m = document.createElement('canvas'); m.width = W; m.height = H; const mc = m.getContext('2d', { willReadFrequently: true });
+    mc.setTransform(box.w / wide, 0, 0, box.h / 1000, box.x, box.y); mc.fillStyle = '#fff'; mc.fill(p, 'nonzero');
+    const mask = mc.getImageData(0, 0, W, H).data, a = new Uint8ClampedArray(W * H);
+    for (let i = 0; i < a.length; i++) a[i] = mask[i * 4 + 3];
+    // A soft shadow lifts it off the wallpaper.
+    c.save(); c.globalAlpha = 0.24; c.filter = `blur(${box.h * 0.025}px) brightness(0)`; c.drawImage(m, 0, box.h * 0.018); c.restore();
+    const before = c.getImageData(0, 0, W, H), src = before.data, out = c.createImageData(W, H), o = out.data; o.set(src);
+    const R = look.R * box.h, d = away(a, W, H);
+    let up = new Float32Array(W * H);
+    for (let i = 0; i < up.length; i++) { const t = Math.min(1, d[i] / R); up[i] = a[i] > 127 ? Math.sqrt(1 - (1 - t) * (1 - t)) * R : 0; }
+    up = smooth(smooth(up, W, H, Math.max(1, Math.round(R * 0.10))), W, H, Math.max(1, Math.round(R * 0.10)));
+    const lx = -0.55, ly = -0.72, line = Math.max(1.1, box.h * 0.0075);
+    const at = (x, y, k) => { x = Math.min(W - 1, Math.max(0, x)); y = Math.min(H - 1, Math.max(0, y)); const x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(W - 1, x0 + 1), y1 = Math.min(H - 1, y0 + 1), fx = x - x0, fy = y - y0; return (src[(y0 * W + x0) * 4 + k] * (1 - fx) + src[(y0 * W + x1) * 4 + k] * fx) * (1 - fy) + (src[(y1 * W + x0) * 4 + k] * (1 - fx) + src[(y1 * W + x1) * 4 + k] * fx) * fy; };
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+      const i = y * W + x, cover = a[i] / 255; if (!cover) continue;
+      const gx = (up[i + 1] - up[i - 1]) / 2, gy = (up[i + W] - up[i - W]) / 2, l = Math.hypot(gx, gy, 1), nx = -gx / l, ny = -gy / l, nz = 1 / l;
+      const flat = 1 - nz, lit = nx * lx + ny * ly;
+      const t = (y - box.y) / box.h, tint = colours ? mix(colours, t) : [255, 255, 255], body = (colours ? look.tint : look.body) + 0.12 * (1 - t) * (1 - t);
+      const shine = Math.pow(Math.max(0, lit * 0.78 + nz * 0.62), 9) * 0.8;
+      const back = Math.pow(Math.max(0, -lit), 1.8) * 0.55;
+      const edge = Math.max(0, 1 - Math.abs(d[i] - line * 0.7) / line) * (0.30 + 0.70 * Math.abs(lit) / Math.max(0.2, Math.hypot(nx, ny))) * look.rim;
+      const dark = Math.max(0, -lit) * 0.22 * flat + 0.10 * flat;
+      for (let k = 0; k < 3; k++) {
+        const far = look.bend ? R * 1.5 * flat * (1 + (k - 1) * 0.10) : 0, pull = look.bend ? 0.035 : 0;
+        let v = look.bend ? at(x + nx * -far - (x - box.x - box.w / 2) * pull, y + ny * -far - (y - box.y - box.h / 2) * pull, k) * 1.07 : src[i * 4 + k];
+        v = v * (1 - dark); v += (tint[k] - v) * body;
+        const light = Math.min(1, shine + back + edge); v += (255 - v) * light;
+        o[i * 4 + k] = src[i * 4 + k] * (1 - cover) + v * cover;
+      }
+    }
+    c.putImageData(out, 0, 0);
+  }
+
+  const pics = new Map();
+  const load = (src) => pics.get(src) || (pics.set(src, new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; })), pics.get(src));
+  const now = () => { const d = new Date(); return `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  let turn = 0;
+  async function draw() {
+    const mine = ++turn, w = WALLS[state.wall], pic = await load(state.screen === 'lock' ? w.src : w.soft);
+    if (mine !== turn) return;
+    const s = 2.5, g = document.getElementById('glass'); g.width = 300 * s; g.height = 470 * s;
+    const c = g.getContext('2d', { willReadFrequently: true }), tall = 300 * pic.height / pic.width;
+    c.imageSmoothingQuality = 'high'; c.drawImage(pic, 0, 0, 300 * s, tall * s);
+    const colours = state.colour === 'none' ? null : state.colour === 'wall' ? (w.multi) : RAINBOW, text = now(), wide = text.length > 4 ? 268 : 236;
+    glass(c, text, { x: (300 - wide) / 2 * s, y: 84 * s, w: wide * s, h: 142 * s }, LOOKS[state.look], colours);
+    document.querySelectorAll('#looks canvas').forEach((k, i) => { k.width = 190; k.height = 158; const q = k.getContext('2d', { willReadFrequently: true }); q.drawImage(pic, 0, pic.height * 0.16, pic.width, pic.width * 158 / 190, 0, 0, 190, 158); glass(q, '12', { x: 26, y: 24, w: 138, h: 110 }, LOOKS[i], colours); });
+    document.querySelectorAll('#looks button').forEach((b, i) => b.setAttribute('aria-pressed', i === state.look));
+    document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', state[b.parentElement.dataset.key] === b.dataset.v));
+    document.querySelectorAll('#walls button').forEach((b, i) => b.setAttribute('aria-pressed', i === state.wall));
+    document.getElementById('under').hidden = state.screen === 'lock';
+    document.getElementById('say').textContent = LOOKS[state.look].say;
+    document.body.dataset.ready = String(mine);
+  }
+  LOOKS.forEach((l, i) => { const b = document.createElement('button'); b.append(document.createElement('canvas'), l.name); b.onclick = () => { state.look = i; draw(); }; document.getElementById('looks').appendChild(b); });
+  WALLS.forEach((w, i) => { const b = document.createElement('button'); b.setAttribute('aria-label', w.name + ' wallpaper'); b.style.backgroundImage = `url(${w.src})`; b.onclick = () => { state.wall = i; draw(); }; document.getElementById('walls').appendChild(b); });
+  document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { state[b.parentElement.dataset.key] = b.dataset.v; draw(); }));
+  draw();
+  let said = now(); setInterval(() => { if (now() !== said) { said = now(); draw(); } }, 1000);
+</script>
+</body>
+</html>
