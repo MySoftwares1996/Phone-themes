@@ -9,7 +9,7 @@ import { BankSwitch } from './service';
 import { Card, Footer, Row, TINTS, type IconName } from './ui';
 
 type Needs = 'lock' | 'control' | 'charging' | 'statusBar' | 'appsOpen' | 'screenSpeed' | 'batterySize' | 'bluetoothBattery' | 'blackBar' | 'canLock';
-type Entry = {
+export type OwnSetting = {
   title: string;
   /** Other words a person might type for it. */
   words: string;
@@ -31,7 +31,7 @@ const BAR = 'iPhone status bar';
 const MOVEMENT = 'Movement and touch';
 
 /** What Settings holds and the words a person might type for it. */
-const ENTRIES: (Entry | Here)[] = [
+const ENTRIES: (OwnSetting | Here)[] = [
   { title: 'Wallpaper', words: 'background photo picture day night festival phone colours colors several multiple change slideshow', page: 'wallpaper', icon: 'image', tint: TINTS.cyan },
   { title: 'Themes', words: 'colours colors style look', page: 'themes', icon: 'color-palette', tint: TINTS.purple },
   { title: 'Light or dark', words: 'appearance mode automatic', here: () => <LightOrDark /> },
@@ -46,20 +46,25 @@ const ENTRIES: (Entry | Here)[] = [
   { title: 'App drawer', words: 'library all apps grid rows columns suggested suggestions', page: 'drawer', icon: 'apps', tint: TINTS.cyan, where: HOME },
   { title: 'Hidden apps', words: 'hide secret folder fingerprint lock', page: 'hidden', icon: 'eye-off', tint: TINTS.dark, where: 'App drawer' },
   { title: 'Recent apps', words: 'recents switcher lock hide content close all', page: 'recents', icon: 'copy', tint: TINTS.violet, where: HOME },
+  { title: 'Easy mode', words: 'simple big large icons words parents elders seniors', page: 'easy', icon: 'happy', tint: TINTS.green, where: HOME },
+  { title: 'Earphones card', words: 'bluetooth headphones earbuds music connect', page: 'home', icon: 'headset', tint: TINTS.blue, where: HOME, needs: 'control' },
   { title: 'Work screen', words: 'office hours saturday', page: 'work', icon: 'briefcase', tint: TINTS.teal, where: HOME },
   { title: 'Widgets', words: 'add glass style dark photos', page: 'widgets', icon: 'grid', tint: TINTS.orange },
   { title: 'Lock screen', words: 'clock font face date hindi telugu glass neon colour color wallpaper shuffle torch camera customize', page: 'lock', icon: 'lock-closed', tint: TINTS.violet, needs: 'lock' },
+  { title: 'Clock style', words: 'font face large time customize', page: 'lock', icon: 'time', tint: TINTS.dark, where: LOCK, needs: 'lock' },
+  { title: 'Clock colour', words: 'color time customize', page: 'lock', icon: 'color-palette', tint: TINTS.orange, where: LOCK, needs: 'lock' },
   { title: 'Lock screen notifications', words: 'privacy hide words music player', page: 'lockNotes', icon: 'notifications', tint: TINTS.red, where: LOCK, needs: 'lock' },
   { title: 'Emergency card', words: 'sos blood contact', page: 'emergency', icon: 'medkit', tint: TINTS.red, where: LOCK, needs: 'lock' },
   { title: BAR, words: 'time battery signal wifi top size small large customize', page: 'statusBar', icon: 'battery-half', tint: TINTS.dark, needs: 'statusBar' },
   { title: 'Status bar background', words: 'black dark see-through transparent colour color fixed top bar', page: 'statusBar', icon: 'contrast', tint: TINTS.dark, where: BAR, needs: 'blackBar' },
   { title: 'Battery percentage', words: '% percent number inside outside beside', page: 'statusBar', icon: 'battery-half', tint: TINTS.green, where: BAR, needs: 'statusBar' },
   { title: 'Battery size', words: 'small normal large big bigger icon', page: 'statusBar', icon: 'battery-full', tint: TINTS.green, where: BAR, needs: 'batterySize' },
-  { title: 'Internet speed', words: 'kb/s network data', page: 'statusBar', icon: 'speedometer', tint: TINTS.blue, where: BAR, needs: 'statusBar' },
+  { title: 'Internet speed', words: 'kb/s network data wi-fi wifi', page: 'statusBar', icon: 'speedometer', tint: TINTS.blue, where: BAR, needs: 'statusBar' },
   { title: 'Bluetooth battery', words: 'earbuds headphones watch connected device percent', page: 'statusBar', icon: 'bluetooth', tint: TINTS.blue, where: BAR, needs: 'bluetoothBattery' },
   { title: 'Black pill', words: 'dynamic island camera timer music live edge length customize', page: 'pill', icon: 'ellipse', tint: TINTS.dark, where: BAR, needs: 'statusBar' },
   { title: 'Apps in the pill', words: 'hide block show dynamic island', page: 'pillApps', icon: 'apps', tint: TINTS.cyan, where: 'Black pill', needs: 'statusBar' },
   { title: 'Notification Center', words: 'large clock stack group swipe top down clear button', page: 'alerts', icon: 'notifications', tint: TINTS.red, needs: 'control' },
+  { title: 'Large clock', words: 'time notification center', page: 'alerts', icon: 'time', tint: TINTS.violet, where: NOTES, needs: 'control' },
   { title: 'Hide message words', words: 'private privacy', page: 'words', icon: 'eye-off', tint: TINTS.dark, where: NOTES, needs: 'control' },
   { title: 'Blocked apps', words: 'muted mute block', page: 'blocked', icon: 'remove-circle', tint: TINTS.red, where: NOTES, needs: 'control' },
   { title: 'Notification history', words: 'past old notifications', page: 'history', icon: 'time', tint: TINTS.violet, where: NOTES, needs: 'control' },
@@ -87,20 +92,28 @@ export function findSettings(query: string, has: Has = {}) {
   return [...found.filter((e) => holds(e.title)), ...found.filter((e) => !holds(e.title))];
 }
 
+const here = (): Has => ({
+  lock: !!LauncherKit?.supportsLockScreen?.(),
+  control: !!controlCenter,
+  charging: !!LauncherKit?.supportsChargingAnimation?.(),
+  statusBar: !!LauncherKit?.statusBarHeight,
+  appsOpen: !!LauncherKit?.openAppFrom,
+  screenSpeed: !!LauncherKit?.applyScreenSpeed,
+  batterySize: !!LauncherKit?.supportsBatterySize?.(),
+  bluetoothBattery: !!LauncherKit?.supportsBluetoothBattery?.(),
+  blackBar: !!LauncherKit?.supportsBlackBar?.(),
+  canLock: canLock(),
+});
+
+/** The pages of this app that this phone and build have, for the home screen's Search. */
+export function ownSettings(): OwnSetting[] {
+  const has = here();
+  return ENTRIES.filter((e): e is OwnSetting => 'page' in e && (!e.needs || has[e.needs] !== false));
+}
+
 export function SettingsFound({ query }: { query: string }) {
   const open = useOpenPage();
-  const found = findSettings(query, {
-    lock: !!LauncherKit?.supportsLockScreen?.(),
-    control: !!controlCenter,
-    charging: !!LauncherKit?.supportsChargingAnimation?.(),
-    statusBar: !!LauncherKit?.statusBarHeight,
-    appsOpen: !!LauncherKit?.openAppFrom,
-    screenSpeed: !!LauncherKit?.applyScreenSpeed,
-    batterySize: !!LauncherKit?.supportsBatterySize?.(),
-    bluetoothBattery: !!LauncherKit?.supportsBluetoothBattery?.(),
-    blackBar: !!LauncherKit?.supportsBlackBar?.(),
-    canLock: canLock(),
-  });
+  const found = findSettings(query, here());
   if (!found.length) return <Footer>Nothing found. Try another word.</Footer>;
   return (
     <Card icons>

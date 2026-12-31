@@ -37,7 +37,7 @@ const PERMISSION = {
 };
 
 /** Whether the widget may read this; with `ask`, Android's own question is shown first when it may not yet. */
-async function ensure(kind: keyof typeof PERMISSION, ask: boolean) {
+export async function ensure(kind: keyof typeof PERMISSION, ask: boolean) {
   if (Platform.OS !== 'android' || !LauncherKit) return false;
   const permission = PERMISSION[kind];
   if (await PermissionsAndroid.check(permission)) return true;

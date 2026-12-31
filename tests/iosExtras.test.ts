@@ -13,7 +13,7 @@ test('settings search needs every typed word', () => {
 });
 
 test('settings search puts what is called that before what only has to do with it', () => {
-  expect(found('notification')).toEqual(['Lock screen notifications', 'Notification Center', 'Notification history', 'Notification icons']);
+  expect(found('notification')).toEqual(['Lock screen notifications', 'Notification Center', 'Notification history', 'Notification icons', 'Large clock']);
   expect(found('wallpaper')).toEqual(['Wallpaper', 'Lock screen']);
   expect(found('battery')).toEqual(['Battery percentage', 'Battery size', 'Bluetooth battery', 'iPhone status bar', 'Charging', 'Phone check']);
 });

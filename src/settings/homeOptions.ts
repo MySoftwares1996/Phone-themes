@@ -23,6 +23,8 @@ export const APP_OPENINGS = ['icon', 'reveal', 'phone'] as const;
 export const VIBRATIONS = ['off', 'soft', 'strong'] as const;
 /** The icons in the bottom row. */
 export const DOCK_SLOTS = 4;
+/** The large apps of Easy mode. */
+export const EASY_SLOTS = 6;
 export const WORK_FROM = [7, 8, 9, 10] as const;
 export const WORK_TO = [17, 18, 19, 20] as const;
 
@@ -74,6 +76,12 @@ export type HomeOptions = {
   hiddenFolder: boolean;
   /** Two taps on an empty place of the home screen lock the phone. */
   doubleTapLock: boolean;
+  /** A home screen with a few large apps and people to call, in place of the widgets and the bottom row. */
+  easyMode: boolean;
+  /** Its apps chosen by hand, in order; '' keeps the usual one for that place. */
+  easyApps: string[];
+  /** A card with the music comes up as earphones connect. */
+  earCard: boolean;
   widgetStyle: (typeof WIDGET_STYLES)[number];
   /** How dark a glass widget is: 0 clear to 1 solid. */
   widgetShade: number;
@@ -117,6 +125,9 @@ export const HOME_DEFAULTS: HomeOptions = {
   hidden: [],
   hiddenFolder: true,
   doubleTapLock: false,
+  easyMode: false,
+  easyApps: [],
+  earCard: true,
   widgetStyle: 'glass',
   widgetShade: 0.46,
   panelClear: 0,
@@ -170,6 +181,9 @@ export function readHomeOptions(saved: Record<string, unknown>): HomeOptions {
     hidden: Array.isArray(saved.hidden) ? saved.hidden.filter((p): p is string => typeof p === 'string') : d.hidden,
     hiddenFolder: flag(saved.hiddenFolder, d.hiddenFolder),
     doubleTapLock: flag(saved.doubleTapLock, d.doubleTapLock),
+    easyMode: flag(saved.easyMode, d.easyMode),
+    easyApps: Array.isArray(saved.easyApps) ? saved.easyApps.slice(0, EASY_SLOTS).map((p) => (typeof p === 'string' ? p : '')) : d.easyApps,
+    earCard: flag(saved.earCard, d.earCard),
     widgetStyle: one(saved.widgetStyle, WIDGET_STYLES, d.widgetStyle),
     widgetShade: typeof saved.widgetShade === 'number' && saved.widgetShade >= 0 && saved.widgetShade <= 1 ? saved.widgetShade : d.widgetShade,
     panelClear: typeof saved.panelClear === 'number' && saved.panelClear >= 0 && saved.panelClear <= PANEL_CLEAR_MAX ? saved.panelClear : d.panelClear,

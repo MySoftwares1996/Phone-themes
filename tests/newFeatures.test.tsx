@@ -273,7 +273,7 @@ test('the emergency card shows only when turned on, and calls its contact', asyn
 
 test('what is said goes into the search field', async () => {
   mockSpeech.mockResolvedValue({ resultCode: -1, extra: { 'android.speech.extra.RESULTS': ['open camera'] } });
-  const r = show(<SearchScreen apps={[]} onClose={() => {}} onOpened={() => {}} />);
+  const r = show(<SearchScreen apps={[]} onClose={() => {}} onOpened={() => {}} onSettings={() => {}} />);
   await press(r, 'Speak to search');
   const field = () => r.root.findAll((n) => typeof n.props?.onChangeText === 'function')[0];
   expect(field().props.value).toBe('camera');
@@ -285,7 +285,7 @@ test('what is said goes into the search field', async () => {
 
 test('search offers the Play Store only for an app that is not on the phone', async () => {
   const opened = jest.spyOn(Linking, 'openURL').mockRejectedValueOnce(new Error('no store app')).mockResolvedValue(undefined);
-  const r = show(<SearchScreen apps={[{ packageName: 'a.maps', label: 'Maps' }] as never} onClose={() => {}} onOpened={() => {}} />);
+  const r = show(<SearchScreen apps={[{ packageName: 'a.maps', label: 'Maps' }] as never} onClose={() => {}} onOpened={() => {}} onSettings={() => {}} />);
   const typed = (text: string) => act(() => r.root.findAll((n) => typeof n.props?.onChangeText === 'function')[0].props.onChangeText(text));
   const offered = () => JSON.stringify(r.toJSON()).includes('Play Store');
   typed('map');

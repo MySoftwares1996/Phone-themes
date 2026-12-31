@@ -12,6 +12,8 @@ import { useDoubleTap } from './src/doubleTap';
 import { editorAsked, editorPending } from './src/lockscreen/config';
 import { AppDrawer } from './src/components/AppDrawer';
 import { Dock } from './src/components/Dock';
+import { EarCard } from './src/components/EarCard';
+import { EasyHome } from './src/components/EasyHome';
 import { HelpSheet } from './src/components/HelpSheet';
 import type { SettingsPage } from './src/components/help/nav';
 import { HomeBackdrop } from './src/components/HomeBackdrop';
@@ -147,6 +149,14 @@ function HomeScreen() {
     closeSearch();
     hideDrawer();
   }, [closeSearch, hideDrawer]);
+  /** A page of Settings, found in Search. */
+  const openPage = useCallback((page: SettingsPage) => {
+    closeSearch();
+    setAskedPage({ page });
+    setHelpOpen(true);
+  }, [closeSearch]);
+  const { appDrawer } = settings;
+  const allApps = useCallback(() => (appDrawer ? drawerController.settle(true) : openSearch()), [appDrawer, drawerController, openSearch]);
   const closeSheets = useCallback(() => {
     setHelpOpen(false);
     setSearchOpen(false);
@@ -256,10 +266,14 @@ function HomeScreen() {
           )}
           {status === 'ready' && <SwipeOffCard />}
           <View style={styles.fill}>
-            <WidgetsPage apps={shownApps} active={widgetsShown} onOpenSettings={openHelp} onAdded={clearHome} startPage={isWorkTime(settings, now) ? 1 : 0} />
+            {settings.easyMode ? (
+              <EasyHome apps={shownApps} defaults={defaults} active={widgetsShown} onAllApps={allApps} onSettings={openHelp} />
+            ) : (
+              <WidgetsPage apps={shownApps} active={widgetsShown} onOpenSettings={openHelp} onAdded={clearHome} startPage={isWorkTime(settings, now) ? 1 : 0} />
+            )}
           </View>
           {/* A View lets a tap on the hint through to Settings: Android ignores pointerEvents on text itself. */}
-          {!settings.swipeHintSeen && (
+          {!settings.swipeHintSeen && !settings.easyMode && (
             <View pointerEvents="none">
               <Text style={[styles.lifted, styles.swipeHint]}>
                 Swipe up for apps{settings.recentApps ? ', or swipe up and hold for recent apps' : ''}{'\n'}Swipe down: left for notifications, right for quick settings
@@ -273,10 +287,10 @@ function HomeScreen() {
           )}
           {updates.isUpdatePending && <UpdateCard publishedAt={updates.readyDate} onRestart={updates.apply} />}
           {/* With the app drawer off, Search is the way to every app: it stays. */}
-          {(settings.searchBar || !settings.appDrawer) && (
+          {!settings.easyMode && (settings.searchBar || !settings.appDrawer) && (
             <SearchBar onPress={openSearch} />
           )}
-          <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />
+          {!settings.easyMode && <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />}
         </Clear>
         </StepsBack>
         </Animated.View>
@@ -296,8 +310,9 @@ function HomeScreen() {
         covered={searchOpen}
       />
       <Comes open={searchOpen} of={search}>
-        <SearchScreen blurTarget={homeRef} apps={shownApps} onClose={closeSearch} onOpened={clearHome} />
+        <SearchScreen blurTarget={homeRef} apps={shownApps} onClose={closeSearch} onOpened={clearHome} onSettings={openPage} />
       </Comes>
+      {settings.earCard && <EarCard active={widgetsShown && !helpOpen && !searchOpen && !panel && !recentsOpen} apps={shownApps} />}
       <TakeOff />
       {panel && <Panel key={panel} kind={panel} onClose={closePanel} />}
       <Recents apps={shownApps} backdrop={backdrop} />

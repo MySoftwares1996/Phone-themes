@@ -13,8 +13,9 @@ import type { InstalledApp } from '../../modules/launcher-kit';
 import { space, touch, type } from '../design/tokens';
 import { Text, TextInput } from '../design/systemFont';
 import { usePowerSave } from '../hooks/powerSave';
-import { byUse, getOpenedApps } from '../openedApps';
+import { byUse, suggestedNow, suggestedTitle } from '../openedApps';
 import { searchApps } from '../searchApps';
+import { MOST_PEOPLE, searchPeople } from '../searchPeople';
 import { showAppMenu } from '../appMenu';
 import { CORNER } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
@@ -23,6 +24,10 @@ import { useResting } from '../rest';
 import { IconImage, InstalledAppIcon, openApp, useAppIcon } from './InstalledAppIcon';
 import { controlCenter } from '../controlcenter/native';
 import { answer } from '../sums';
+import type { SettingsPage } from './help/nav';
+import { found as look } from './searchLook';
+import { PeopleFound, useContacts } from './SearchPeople';
+import { SettingsHits, settingsFor } from './SearchSettings';
 
 type Props = {
   /** The home screen, seen blurred through it (Android). */
@@ -31,6 +36,8 @@ type Props = {
   onClose: () => void;
   /** After an app or a web search was opened from here. */
   onOpened: () => void;
+  /** One of this app's own settings was found and tapped. */
+  onSettings: (page: SettingsPage) => void;
 };
 
 const SUGGESTED = 8;
@@ -73,7 +80,7 @@ const Grid = memo(function Grid({ apps, onOpened }: { apps: InstalledApp[]; onOp
 });
 
 /** Search as on an iPhone: suggestions first, results as you type, the box just above the keyboard. */
-export function SearchScreen({ blurTarget, apps, onClose, onOpened }: Props) {
+export function SearchScreen({ blurTarget, apps, onClose, onOpened, onSettings }: Props) {
   const saving = usePowerSave();
   const [query, setQuery] = useState('');
   const field = useRef<ComponentRef<typeof TextInput>>(null);
@@ -94,7 +101,7 @@ export function SearchScreen({ blurTarget, apps, onClose, onOpened }: Props) {
 
   const suggested = useMemo(() => {
     const byPackage = new Map(apps.map((a) => [a.packageName, a]));
-    const opened = getOpenedApps().flatMap((p) => byPackage.get(p) ?? []);
+    const opened = suggestedNow().flatMap((p) => byPackage.get(p) ?? []);
     return [...opened, ...apps.filter((a) => !opened.includes(a))].slice(0, SUGGESTED);
   }, [apps]);
   const ranked = useMemo(() => byUse(apps), [apps]);
@@ -104,6 +111,11 @@ export function SearchScreen({ blurTarget, apps, onClose, onOpened }: Props) {
   const found = useMemo(() => searchApps(ranked, wanted), [ranked, wanted]);
   const others = useMemo(() => found.slice(1, MOST + 1), [found]);
   const sum = answer(q);
+  const contacts = useContacts();
+  const { people, called } = contacts;
+  const persons = useMemo(() => searchPeople(people, wanted, called), [people, wanted, called]);
+  const settings = useMemo(() => settingsFor(wanted, found.length + persons.length > 0), [wanted, found, persons]);
+  const setting = settings.controls.length + settings.pages.length > 0;
   const copy = () => {
     if (sum === null) return;
     controlCenter?.copyText(String(sum));
@@ -146,6 +158,8 @@ export function SearchScreen({ blurTarget, apps, onClose, onOpened }: Props) {
     // What is typed now, which the icons on screen may not have caught up with.
     const [top] = searchApps(ranked, q);
     if (top) openApp(top.packageName, { onOpened });
+    // Nobody is called, and nothing switched, by the key alone.
+    else if (persons.length || setting) Keyboard.dismiss();
     else searchWeb();
   };
 
@@ -158,24 +172,30 @@ export function SearchScreen({ blurTarget, apps, onClose, onOpened }: Props) {
           <ScrollView {...SOFT_SCROLL} style={styles.flex} contentContainerStyle={styles.results} keyboardShouldPersistTaps="handled">
             {!q && suggested.length > 0 && (
               <Arrives order={2} up style={styles.card}>
-                <Text style={styles.heading}>Suggestions</Text>
+                <Text style={styles.heading}>{suggestedTitle()}</Text>
                 <Grid apps={suggested} onOpened={onOpened} />
               </Arrives>
             )}
             {!!q && found.length > 0 && (
-              <>
-                <View style={styles.card}>
-                  <Text style={styles.heading}>Top hit</Text>
-                  <TopHit app={found[0]} onOpened={onOpened} />
-                </View>
-                {found.length > 1 && (
-                  <View style={styles.card}>
-                    <Text style={styles.heading}>Apps</Text>
-                    <Grid apps={others} onOpened={onOpened} />
-                    {found.length > MOST + 1 && <Text style={styles.heading}>{`${found.length - MOST - 1} more. Type another letter.`}</Text>}
-                  </View>
-                )}
-              </>
+              <View style={styles.card}>
+                <Text style={styles.heading}>Top hit</Text>
+                <TopHit app={found[0]} onOpened={onOpened} />
+              </View>
+            )}
+            {!!q && persons.length > 0 && <PeopleFound people={persons.slice(0, MOST_PEOPLE)} called={called} onOpened={onOpened} />}
+            {!!q && setting && <SettingsHits {...settings} onOpened={onOpened} onPage={onSettings} />}
+            {!!q && found.length > 1 && (
+              <View style={styles.card}>
+                <Text style={styles.heading}>Apps</Text>
+                <Grid apps={others} onOpened={onOpened} />
+                {found.length > MOST + 1 && <Text style={styles.heading}>{`${found.length - MOST - 1} more. Type another letter.`}</Text>}
+              </View>
+            )}
+            {!!q && contacts.allowed === false && (
+              <Pressable accessibilityRole="button" onPress={contacts.allow} style={({ pressed }) => [styles.card, styles.line, pressed && styles.pressed]}>
+                <Ionicons name="person-add" size={20} color="#FFFFFF" />
+                <Text numberOfLines={1} style={[styles.name, styles.flex]}>Find people too</Text>
+              </Pressable>
             )}
             {sum !== null && (
               <Pressable accessibilityRole="button" accessibilityLabel={`Answer ${sum}. Tap to copy`} onPress={copy} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
@@ -236,8 +256,8 @@ const styles = StyleSheet.create({
   plain: { backgroundColor: 'rgba(20,22,36,0.98)' },
   flex: { flex: 1 },
   results: { padding: space.lg, gap: space.md },
-  card: { backgroundColor: 'rgba(255,255,255,0.13)', borderRadius: 32, boxShadow: 'inset 0px 2px 3px -1.5px rgba(255,255,255,0.26)', padding: space.md, gap: space.sm },
-  heading: { ...type.button, fontSize: 13, color: 'rgba(255,255,255,0.7)' },
+  card: look.card,
+  heading: look.heading,
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.md },
   cell: { width: `${100 / COLUMNS}%` },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touch.min },

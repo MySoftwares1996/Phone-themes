@@ -7,10 +7,9 @@ import { Text } from '../../design/systemFont';
 import { InstalledAppIcon, openApp } from '../../components/InstalledAppIcon';
 import type { InstalledApp, RecentCall } from '../../../modules/launcher-kit';
 import { useNotifications } from '../../hooks/useNotifications';
-import { getOpenedApps } from '../../openedApps';
-import { useLauncherSettings } from '../../settings/LauncherSettings';
-import { askToConfirm } from '../../confirm';
-import { avatarColors, formatWhen, initials, placeCall } from '../people';
+import { suggestedNow } from '../../openedApps';
+import { useCall } from '../../useCall';
+import { avatarColors, formatWhen, initials } from '../people';
 import { lastMusic, useBattery, useFavourites, useNowPlaying, useRecentCalls } from '../useWidgetData';
 import { type IconName, TEXT, MUTED, INK, type WidgetProps, scaleOf, padOf, roomOf, signOf, fitsIn, grown, BOLD_LINE, LINE, LOW, NARROW, Beside, Shell, Cap, Action, LineWidget, OUTLINE, styles, easy } from './shared';
 import { useAskRow } from '../askRows';
@@ -449,7 +448,7 @@ export function SuggestedWidget({ widget, width, height, apps, editing, onLongPr
     const sub = AppState.addEventListener('change', (s) => s === 'active' && startTransition(() => setBack((n) => n + 1)));
     return () => sub.remove();
   }, []);
-  const opened = getOpenedApps().join();
+  const opened = suggestedNow().join();
   const suggested = useMemo(() => {
     const byPackage = new Map(apps.map((a) => [a.packageName, a]));
     const recent = opened
@@ -590,15 +589,6 @@ export function AppWidget({ widget, width, height, active, apps, editing, onLong
       </View>
     </Shell>
   );
-}
-
-/** Calls, after asking when Settings says so: a widget is easily brushed. */
-function useCall() {
-  const { askBeforeCalling } = useLauncherSettings().settings;
-  return (number: string, who: string) => {
-    if (!askBeforeCalling) return placeCall(number);
-    askToConfirm({ title: `Call ${who}?`, body: number, action: 'Call', onYes: () => placeCall(number) });
-  };
 }
 
 /** Starred contacts as round coloured avatars: tap to call. Asks for Contacts when tapped. */

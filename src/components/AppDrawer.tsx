@@ -26,7 +26,7 @@ import { Frost } from '../design/Frost';
 import { SOFT_SCROLL } from '../design/softScroll';
 import { appGrid, radius, space, type } from '../design/tokens';
 import { usePowerSave } from '../hooks/powerSave';
-import { byUse, getOpenedApps } from '../openedApps';
+import { byUse, suggestedNow } from '../openedApps';
 import { recentlyAdded } from '../recentlyAdded';
 import type { SheetController } from '../hooks/useHomeSheets';
 import { LIP, useUnfold } from '../hooks/useUnfold';
@@ -216,7 +216,7 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
     const last = secret ? [secret] : [];
     if (!library) return last;
     const special = [
-      { name: 'Suggestions', apps: settings.suggestions ? appsOf(getOpenedApps(), apps).slice(0, 7) : [] },
+      { name: 'Suggestions', apps: settings.suggestions ? appsOf(suggestedNow(), apps).slice(0, 7) : [] },
       { name: 'Recently Added', apps: appsOf(recentlyAdded(apps), apps) },
     ];
     // In every box the most opened app comes first.

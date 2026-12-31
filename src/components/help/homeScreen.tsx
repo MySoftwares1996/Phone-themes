@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { LauncherKit, type InstalledApp } from '../../../modules/launcher-kit';
 import { dockShortcuts } from '../../apps';
+import { controlCenter } from '../../controlcenter/native';
 import { canLock } from '../../doubleTap';
 import { Resizing } from '../../design/Fading';
 import { Text } from '../../design/systemFont';
@@ -97,6 +98,9 @@ export function HomeSettings() {
     <>
       <IconPreview />
       <Card icons>
+        <Go page="easy" title="Easy mode" subtitle="Big icons, big words, only the main apps" value={onOff(settings.easyMode)} icon="happy" tint={TINTS.green} />
+      </Card>
+      <Card icons>
         <Choice title="Icon shape" icon="shapes" tint={TINTS.blue} options={ICON_SHAPES} value={settings.iconShape} name={(s) => SHAPES[s]} picture={shape} onChange={(iconShape) => update({ iconShape })} />
         <Choice
           title="Icon size"
@@ -147,6 +151,7 @@ export function HomeSettings() {
         <Go page="drawer" title="App drawer" value={onOff(settings.appDrawer)} icon="apps" tint={TINTS.cyan} />
         <Go page="recents" title="Recent apps" value={onOff(settings.recentApps)} icon="copy" tint={TINTS.violet} />
         <Go page="work" title="Work screen" value={onOff(settings.workScreen)} icon="briefcase" tint={TINTS.teal} />
+        {!!controlCenter && <SwitchRow title="Earphones card" subtitle="Your music, as earphones connect" icon="headset" tint={TINTS.blue} value={settings.earCard} onValueChange={(earCard) => update({ earCard })} />}
       </Card>
     </>
   );
@@ -221,7 +226,7 @@ export function DrawerSettings() {
         </Card>
       )}
       <Card>
-        <SwitchRow title="Suggested apps" subtitle="The apps you used last, first" value={settings.suggestions} onValueChange={(suggestions) => update({ suggestions })} />
+        <SwitchRow title="Suggested apps" subtitle="The apps you use at this time of day, first" value={settings.suggestions} onValueChange={(suggestions) => update({ suggestions })} />
         <Go page="hidden" title="Hidden apps" value={hidden ? String(hidden) : 'None'} />
       </Card>
     </>

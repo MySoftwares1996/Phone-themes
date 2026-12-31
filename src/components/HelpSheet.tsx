@@ -24,6 +24,7 @@ import { SearchBox } from './help/AppList';
 import { CallSettings } from './help/calls';
 import { ChargingSettings } from './help/charging';
 import { ChoiceSheet } from './help/choice';
+import { EasyPlace, EasySettings, easyTitle } from './help/easy';
 import { EmergencySettings } from './help/emergency';
 import { FirstPage } from './help/FirstPage';
 import { DockApp, DockSettings, dockTitle, DrawerSettings, HiddenApps, HomeSettings, RecentsSettings, WidgetSettings, WorkSettings } from './help/homeScreen';
@@ -62,6 +63,8 @@ const PAGES: Record<SettingsPage, Page> = {
   hidden: { title: 'Hidden apps', draw: () => <HiddenApps />, list: true },
   recents: { title: 'Recent apps', draw: () => <RecentsSettings /> },
   work: { title: 'Work screen', draw: () => <WorkSettings /> },
+  easy: { title: 'Easy mode', draw: () => <EasySettings /> },
+  easyApp: { title: easyTitle, draw: (at) => <EasyPlace at={at} />, list: true },
   widgets: { title: 'Widgets', draw: (_, { onAddWidgets }) => <WidgetSettings onAdd={onAddWidgets} /> },
   statusBar: { title: 'iPhone status bar', draw: () => <StatusBarSettings /> },
   pill: { title: 'Black pill', draw: () => <PillSettings /> },
