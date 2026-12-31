@@ -785,8 +785,8 @@ internal class Running(private val context: Context, private val told: Told) {
       }
       // Over again in a moment: not worth a look.
       val wait = when {
-        // Another app's banner has it for the first moments.
-        (a.rings && a.app != RecentsOverride.DIALER) || a.alarm -> BANNER_MS
+        // Another app's banner has it for the first moments, unless the list of recent apps lies over that.
+        (a.rings && a.app != RecentsOverride.DIALER) || a.alarm -> if (RecentApps.isUp) 0L else BANNER_MS
         quiet || a.call || a.timed || a.value.isNotEmpty() -> 0L
         a.busy && a.part < 0 -> 2000L
         else -> 400L

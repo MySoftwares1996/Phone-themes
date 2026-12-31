@@ -938,10 +938,14 @@ internal object RecentApps : RecentsView.Owner {
     if (!has) {
       if (OwnScreens.front === activity && LockScreenService.instance?.let { tune(it).optBoolean("focus", true) } == true) cover(activity, "it lost the focus")
     } else {
+      homeHad = true
       if (state == State.PEEK && signed) nothing.run()
       rests()
     }
   }
+  /** When the home screen last came, and whether it has had the focus since: until then it is on its way in, over whatever was there. */
+  private var homeCame = 0L
+  private var homeHad = false
 
   /**
    * [sure]: the phone's list is there. Else it is only a sign, and what has come is looked at until that is known; the picture
@@ -1028,15 +1032,27 @@ internal object RecentApps : RecentsView.Owner {
   private var looking = false
   private var lookMore = false
   private var frontWas = -1
-  fun windowCame(own: LockScreenService, event: android.view.accessibility.AccessibilityEvent) {
+  fun windowCame(own: LockScreenService, event: android.view.accessibility.AccessibilityEvent) = windowCame(own, if (Build.VERSION.SDK_INT >= 28) event.windowChanges else 0)
+
+  private var oncemore: Runnable? = null
+  private fun windowCame(own: LockScreenService, changes: Int) {
     if (state != State.AWAY || !works(own) || !RecentsOverride.isOn(own)) return
     val home = atHome()
     val now = SystemClock.uptimeMillis()
-    if (home) { if (now - asked < 1200 || OwnScreens.front?.hasWindowFocus() != false) return } else {
+    if (home) {
+      if (now - asked < 1200 || OwnScreens.front?.hasWindowFocus() != false) return
+      // Home out of the phone's own page: that one is still seen while the home screen comes in over it, and is no new one.
+      val young = homeCame + slowly(own, 500) - now
+      if (!homeHad && young > 0) {
+        oncemore?.let(main::removeCallbacks)
+        oncemore = Runnable { windowCame(own, changes) }.also { main.postDelayed(it, young) }
+        return
+      }
+    } else {
       if (!tune(own).optBoolean("windows", true) || OwnScreens.front.let { it != null && it.javaClass.simpleName != "DialerActivity" }) return
       val what = android.view.accessibility.AccessibilityEvent.WINDOWS_CHANGE_ADDED or android.view.accessibility.AccessibilityEvent.WINDOWS_CHANGE_ACTIVE or
         android.view.accessibility.AccessibilityEvent.WINDOWS_CHANGE_FOCUSED or android.view.accessibility.AccessibilityEvent.WINDOWS_CHANGE_LAYER
-      if (Build.VERSION.SDK_INT >= 28 && event.windowChanges and what == 0) return
+      if (Build.VERSION.SDK_INT >= 28 && changes and what == 0) return
     }
     if (looking) { lookMore = true; return }
     looking = true
@@ -1051,10 +1067,10 @@ internal object RecentApps : RecentsView.Owner {
         lookMore = false
         if (state == State.AWAY && !locked(own) && seen.name != null && isPhones(seen.name, own)) {
           val then = SystemClock.uptimeMillis()
-          if (home) { if (atHome()) phoneOpened(own) }
+          if (home) { if (atHome() && OwnScreens.front?.hasWindowFocus() == false) phoneOpened(own) }
           else if (new && then - goneAt >= 450 && (seen.list || then - clickedAt > 2500 && then - asked > 1200)) phoneOpened(own)
         }
-        if (more && state == State.AWAY) windowCame(own, event)
+        if (more && state == State.AWAY) windowCame(own, changes)
       }
     }
   }
@@ -1350,6 +1366,8 @@ internal object RecentApps : RecentsView.Owner {
   fun ownCame() {
     val screen = OwnScreens.front ?: return
     if (atHome()) {
+      homeCame = SystemClock.uptimeMillis()
+      homeHad = screen.hasWindowFocus()
       HomeEdge.on(screen)
       rests()
     } else {
@@ -1581,18 +1599,30 @@ internal object RecentApps : RecentsView.Owner {
       return
     }
     if (state != State.OPEN && state != State.PEEK) return
-    if (from == own.packageName || from == "android" || from == "com.android.systemui" || from == PhoneList.name) return
-    // The phone's own list on its way, that this one has asked for.
-    if (called != 0L && SystemClock.uptimeMillis() - called < 4000 && isPhones(from, own)) return
+    // Whatever the phone's own launcher has to say: its list may lie under this one, and never takes the place of it.
+    if (from == own.packageName || from == "android" || from == "com.android.systemui" || isPhones(from, own)) return
+    // Nor has the app that this was opened out of: it goes on under the list, and may still have been on its way in.
+    if (from == over) return
     // Its own page, or only something of an app that lies behind?
-    val at = turn
+    if (sought.put(from, turn) != turn) looksFor(own, from, turn)
+  }
+
+  /** The apps that have told of a page while the list was open, each with the [turn] of that list. */
+  private val sought = mutableMapOf<String, Int>()
+  /** A call, for one: its page is on the screen only a while after its word, and would lie unseen under the list. */
+  private fun looksFor(own: LockScreenService, from: String, at: Int, looks: Int = 0) {
     main.postDelayed({
-      if (at != turn || state != State.OPEN) return@postDelayed
+      if (at != turn || state != State.OPEN && state != State.PEEK) return@postDelayed
       eyes.execute {
         val name = front(own).name
-        main.post { if (at == turn && name == from) other() }
+        main.post {
+          if (at != turn) return@post
+          if (name == from && state == State.OPEN) other()
+          else if (looks < 5) looksFor(own, from, at, looks + 1)
+          else sought.remove(from)
+        }
       }
-    }, 160)
+    }, slowly(own, 160L shl looks))
   }
 
   /** A call, an alarm: something else is on the screen now. */
