@@ -422,7 +422,11 @@ internal object RecentApps : RecentsView.Owner {
     OwnScreens.strip?.whole({ picture ->
       if (at == turn) {
         whole = picture
-        if (state == State.PEEK && (picture != null || !signed || moved)) shows(own)
+        if (state == State.PEEK && (picture != null || !signed || moved)) {
+          if (shownAt == 0L) shows(own)
+          // Only a picture of that window alone: in one of the whole screen this would be seen.
+          else if (picture != null && Build.VERSION.SDK_INT >= 34 && over?.let { !RecentList.isHidden(own, it) } == true) view?.wears(picture)
+        }
         if (pressed && state == State.PEEK) rise()
       }
     }, all = screen is PanelActivity)
@@ -442,10 +446,45 @@ internal object RecentApps : RecentsView.Owner {
     Log.w(TAG, "recents: up from the foot of ${over ?: "an app"}, picture ${whole != null}")
   }
 
-  /** With its picture, or after a moment without. */
+  /**
+   * With its picture, or after a moment without. On a mere sign the phone's own list is on its way already, and no moment is to be
+   * lost: what the app looked like when the bar last saw it does until its picture is there.
+   */
   private fun showsSoon(own: LockScreenService) {
     val at = turn
-    if (whole != null) shows(own) else main.postDelayed({ if (at == turn && state == State.PEEK) shows(own) }, 170)
+    val known = signed && tune(own).optBoolean("soon", true) && over?.let { OwnScreens.strip?.knows(it) } == true
+    if (whole != null || known) shows(own) else main.postDelayed({ if (at == turn && state == State.PEEK) shows(own) }, 170)
+  }
+
+  /**
+   * The bar goes above this. That is a new window, and takes the phone a moment: what is to be hidden is hidden first. Until then
+   * the bar's place is left out, and it is seen there as it was.
+   */
+  private fun bar(own: LockScreenService) {
+    val v = view ?: return
+    val strip = OwnScreens.strip ?: return
+    if (strip.lifted) return
+    if (Build.VERSION.SDK_INT < 29 || !strip.working || !tune(own).optBoolean("first", true)) return strip.curtain(true)
+    val at = turn
+    val lifts = Runnable {
+      if (lifting == null || at != turn) return@Runnable
+      lifting = null
+      val closes = { if (at == turn) v.gap = 0f }
+      strip.curtain(true, closes)
+      main.postDelayed(closes, slowly(own, 120))
+    }
+    lifting = lifts
+    v.gap = strip.depth
+    v.viewTreeObserver.registerFrameCommitCallback { main.post(lifts) }
+    v.invalidate()
+    main.postDelayed(lifts, slowly(own, 220))
+  }
+  /** The bar is about to go above this. */
+  private var lifting: Runnable? = null
+  /** It has its place under everything again, as it is without a list. */
+  private fun lowers() {
+    lifting = null
+    OwnScreens.strip?.curtain(false)
   }
 
   /** The finger is heard after all: from now on that says what happens, and no sign. */
@@ -471,7 +510,7 @@ internal object RecentApps : RecentsView.Owner {
     val finger = push
     // Nobody knows where the finger is: as far up as it mostly is by now.
     if (signed) { if (moved) v.follow(tall(own) * FAR) } else if (finger != null) v.follow(finger.up)
-    OwnScreens.strip?.curtain(true)
+    bar(own)
   }
 
   /** The tap has landed: from here on only the finger says what happens. One that is not heard of, though, may lie still. */
@@ -649,10 +688,12 @@ internal object RecentApps : RecentsView.Owner {
     v.alpha = 1f
     if (fromHome) {
       if (!v.hasHome) ahead?.let(v::shows)
-      OwnScreens.strip?.curtain(true)
+      bar(own)
     } else if (whole != null) shows(own)
     Log.w(TAG, "recents: $why, picture ${if (fromHome) v.hasHome else whole != null}")
-    looks(own, turn, most)
+    // The first picture has the way to itself.
+    val at = turn
+    main.postDelayed({ looks(own, at, most) }, slowly(own, 50))
   }
 
   /** The phone's launcher follows a finger that is not heard here: what is up goes back a little, as under a finger. */
@@ -740,8 +781,8 @@ internal object RecentApps : RecentsView.Owner {
     began = SystemClock.uptimeMillis()
     guessed = true
     main.removeCallbacks(unused)
-    OwnScreens.strip?.curtain(true)
     val own = service ?: return
+    bar(own)
     val t = tune(own)
     Log.w(TAG, "recents: up from the edge, picture ${view?.hasHome}")
     main.postDelayed(goesBack, t.optLong("wait", 80))
@@ -1258,7 +1299,7 @@ internal object RecentApps : RecentsView.Owner {
   private fun fade(time: Long) {
     val v = view ?: return
     val at = turn
-    OwnScreens.strip?.curtain(false)
+    lowers()
     v.animate().alpha(0f).setDuration(time).withEndAction { if (at == turn) remove() }.start()
     main.postDelayed({ if (at == turn) remove() }, time + 400)
   }
@@ -1291,7 +1332,7 @@ internal object RecentApps : RecentsView.Owner {
       if (was != State.READY && !growing && !bySign) goneAt = SystemClock.uptimeMillis()
       growing = false
       runCatching { service?.getSystemService(WindowManager::class.java)?.removeViewImmediate(v) }
-      runCatching { OwnScreens.strip?.curtain(false) }
+      runCatching { lowers() }
       // Nothing was heard of a finger that this came up for: the screen is everyone's again.
       HomeEdge.risen()
       // What was not changed at the foot while this was up.
@@ -1352,7 +1393,7 @@ internal object RecentApps : RecentsView.Owner {
       tapped = null
       return
     }
-    OwnScreens.strip?.curtain(false)
+    lowers()
     view?.clear { if (at == turn) remove() }
     main.postDelayed({ if (at == turn) remove() }, 1500)
   }
@@ -1565,7 +1606,7 @@ internal object RecentApps : RecentsView.Owner {
       // It is still there, just under this: nothing has to be opened.
       main.removeCallbacks(lull)
       v.fill(card) { if (at == turn) fade(90) }
-      main.postDelayed({ if (at == turn) runCatching { OwnScreens.strip?.curtain(false) } }, 170)
+      main.postDelayed({ if (at == turn) runCatching { lowers() } }, 170)
       main.postDelayed({ if (at == turn) remove() }, slowly(own, 1300))
       return
     }
@@ -1806,8 +1847,8 @@ internal object RecentApps : RecentsView.Owner {
   private const val LOST_MS = 1200L
   /** As long as this it may lie still before the phone takes it: it rested on the line first, or went up slowly. */
   private const val RESTED_MS = 900L
-  /** The phone's launcher follows one: so long it takes at most until something has come of it. */
-  private const val TOLD_MS = 1300L
+  /** The phone's launcher follows one: so long it takes at most until something has come of it, however slowly that finger goes. */
+  private const val TOLD_MS = 1800L
   /** So long the app in front goes on under the open list, and so long the phone's own list is waited for, once it was called. */
   private const val LULL_MS = 1200L
   private const val LIST_MS = 1800L

@@ -38,6 +38,8 @@ internal object AppPictures {
   private var last: Pair<String, Long>? = null
 
   @Synchronized fun of(name: String): Bitmap? = kept[name]
+  /** When this app was pictured, if it was the last one that was. */
+  @Synchronized fun at(name: String): Long = last?.takeIf { it.first == name && name in kept }?.second ?: 0L
   @Synchronized fun forget(name: String) { kept.remove(name) }
   @Synchronized fun put(name: String, picture: Bitmap) { kept[name] = picture }
 

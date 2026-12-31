@@ -54,6 +54,9 @@ class LockScreenService : AccessibilityService() {
     }
   }
 
+  /** Connected before, and not ended since. */
+  private var linked = false
+
   /** Android says that its panels are to close, and why: the phone's launcher does as its list of recent apps begins to open. */
   private var hearing = false
   private val dialogs = object : BroadcastReceiver() {
@@ -116,10 +119,18 @@ class LockScreenService : AccessibilityService() {
       filter.addAction(Intent.ACTION_USER_PRESENT)
       registerReceiver(screen, filter)
     }.isSuccess
-    if (topSwipe == null) topSwipe = TopSwipe(this).also { it.start() }
+    // Connected a second time without an end before it: every window went with the first connection.
+    val anew = linked
+    linked = true
+    if (anew) {
+      Log.w("PhoneThemes", "Connected anew")
+      runCatching { RecentApps.drop() }
+      runCatching { cover?.away() }
+    }
+    if (topSwipe == null) topSwipe = TopSwipe(this).also { it.start() } else if (anew) runCatching { topSwipe?.restart() }
     if (strip == null) strip = StatusStrip(this).also { made ->
       runCatching { made.start() }.onFailure { Log.w("PhoneThemes", "Status bar couldn't start: ${it.javaClass.simpleName}") }
-    }
+    } else if (anew) runCatching { strip?.anew() }
     if (cover == null) cover = LockCover(this) { dark -> if (dark) dark() else lit() }.also { it.start() }
     if (reminder == null) reminder = ChargeReminder(this).also { runCatching { it.register() } }
     runCatching { RecentsOverride.ready(this) }

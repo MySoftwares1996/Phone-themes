@@ -186,6 +186,9 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     refresh()
   }
 
+  /** Its windows went with a connection that is no more. */
+  fun anew() = restart()
+
   /** The phone's settings changed: the bar is made again only if the screen turned or has another size. */
   fun configured() {
     if (measure() != size) restart() else {
@@ -230,9 +233,9 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   }
 
   /** As far down as the pill reaches, and no further. */
-  private fun reach(): Int {
+  private fun reach(large: Boolean = island.large): Int {
     val foot = ceil((view?.middle ?: middle(camera())) + (PILL_HALF + PILL_EDGE + 2) * barUnit(size.bar, density)).toInt()
-    return maxOf(size.bar, foot, if (island.large) size.bar / 2 + (LARGE_DP * density).toInt() else 0)
+    return maxOf(size.bar, foot, if (large) size.bar / 2 + (LARGE_DP * density).toInt() else 0)
   }
 
   private fun add(): StatusStripView? {
@@ -267,10 +270,11 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   }
 
   /** Lies on top again: of windows like this one, the last to come is the highest. The two are up together for a moment. */
-  private fun raise() {
+  private fun raise(drawn: (() -> Unit)? = null) {
     val old = view ?: return
     val made = add() ?: return
     made.like(old)
+    if (drawn != null && Build.VERSION.SDK_INT >= 29) made.viewTreeObserver.registerFrameCommitCallback { main.post(drawn) }
     leaving.add(old)
     main.postDelayed({ if (leaving.remove(old)) runCatching { windows.removeViewImmediate(old) } }, 120)
   }
@@ -452,13 +456,13 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   private var curtain = false
   private var frozenUntil = 0L
 
-  /** A plain sheet hides the change to recent apps: the bar goes on above it. */
-  fun curtain(up: Boolean) {
+  /** A plain sheet hides the change to recent apps: the bar goes on above it. [drawn]: from now on it is seen there. */
+  fun curtain(up: Boolean, drawn: (() -> Unit)? = null) {
     if (curtain == up) return
     curtain = up
     if (up) {
       island.close()
-      raise()
+      raise(drawn)
     }
     refresh()
   }
@@ -481,6 +485,14 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     refresh()
     tops["DialerActivity"]?.let { dress(it, true) }
   }
+
+  /** This app is in front, and was pictured since it came there: it still looks like that, or nearly. */
+  fun knows(name: String) = name == app && cameAt > 0L && AppPictures.at(name) >= cameAt
+
+  /** As far down as the bar and the small pill reach, in dp. */
+  val depth: Float get() = reach(large = false) / density
+  /** It lies over the list of recent apps, or over what came before that. */
+  val lifted get() = curtain
 
   /** How this app looks at its top, when it was seen before. */
   fun colourOf(name: String): Int? = if (name == RecentsOverride.DIALER) tops["DialerActivity"]?.colour else looks[name]?.colour
@@ -1137,6 +1149,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     app = from
     if (info != null) screen = name
     if (another) {
+      cameAt = activeAt
       trustUntil = if ("$from/$name" in full) 0L else activeAt + TRUST_MS
       main.removeCallbacks(taking)
       island.close()
@@ -1265,8 +1278,9 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
 
   private var wasShy = false
 
-  /** When something last happened in the app in front. */
+  /** When something last happened in the app in front, and when it came there. */
   private var activeAt = 0L
+  private var cameAt = 0L
 
   /** Looked at again as the time for a new app runs out, and now and then for what no event tells of. */
   private fun again() {

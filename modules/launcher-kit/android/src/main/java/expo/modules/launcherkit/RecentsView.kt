@@ -122,6 +122,13 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
   private var origin: RectF? = null
   /** What an app without a picture looks like: its own colour, as far as it is known. */
   var page = 0
+  /** So much at the top (dp) is left out: the bar there still lies under this, and is seen through the gap. */
+  var gap = 0f
+    set(value) {
+      if (field == value) return
+      field = value
+      invalidate()
+    }
   private var floats = false
   private var menu: Card? = null
   private var picking: Card? = null
@@ -175,6 +182,12 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
     veil.put(1f)
     back.put(1f)
     wake()
+  }
+
+  /** Its own picture, come after all: until now it was only what it had looked like a little while before. */
+  fun wears(picture: Bitmap) {
+    (grown ?: return).face = Face(picture)
+    invalidate()
   }
 
   /** The finger is this far up, in dp. */
@@ -812,6 +825,7 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
   override fun onDraw(canvas: Canvas) {
     canvas.save()
     canvas.scale(d, d)
+    if (gap > 0f) canvas.clipRect(0f, gap, wide, tall)
     val under = if (home != null) 1f else part(veil.x)
     if (under > 0f) {
       val g = ground
