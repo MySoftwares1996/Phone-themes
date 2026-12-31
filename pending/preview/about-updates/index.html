@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About and updates preview</title>
+<meta name="claude:search" content="A tappable preview of a new About and updates screen for the Phone Themes launcher. Press Check for updates to watch three floating layers search, download and snap together, or pick what the check should find. Light and dark.">
+<style>
+  /* Layout: one phone screen in a centred column; the preview's own switches sit above it. */
+  :root { --page:#F6F4F8; --card:#FFFFFF; --ink:#232128; --dim:#6D6A74; --line:#ECEAF0; --accent:#0A6FE8; --good:#1FA34A; --bad:#E0413A;
+          --l1:#8E5CF6; --l2:#3D7BFF; --l3:#22C7E8; --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page:#0B0A0D; --card:#1D1C21; --ink:#FFFFFF; --dim:#9A9AA1; --line:#2B2A31; --accent:#0A84FF; --good:#32D25C; --bad:#FF5B52; color-scheme: dark; } }
+  :root[data-theme="dark"] { --page:#0B0A0D; --card:#1D1C21; --ink:#FFFFFF; --dim:#9A9AA1; --line:#2B2A31; --accent:#0A84FF; --good:#32D25C; --bad:#FF5B52; color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--page); color: var(--ink); font-family: var(--font); display: flex; justify-content: center; }
+  main { width: 100%; max-width: 420px; padding: 10px 16px 28px; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  .try { border: 1px dashed var(--dim); border-radius: 16px; padding: 8px; margin-bottom: 14px; }
+  .try p { font-size: 12px; color: var(--dim); margin: 0 4px 6px; }
+  .try div { display: flex; gap: 6px; }
+  .try button { flex: 1; min-height: 40px; border-radius: 11px; background: var(--card); font-size: 13px; }
+  .try button[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 700; }
+
+  header { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+  .back { width: 42px; height: 42px; border-radius: 50%; background: var(--card); display: grid; place-items: center; box-shadow: 0 4px 14px #0002; }
+  header h1 { font-size: 17px; font-weight: 700; }
+
+  .stage { position: relative; height: 268px; display: grid; place-items: center; isolation: isolate; }
+  .aurora { position: absolute; inset: 0; z-index: -1; filter: blur(34px); opacity: .55; transition: opacity .6s; }
+  .aurora i { position: absolute; width: 150px; height: 150px; border-radius: 50%; left: 50%; top: 50%; margin: -75px; animation: orbit 9s linear infinite; }
+  .aurora i:nth-child(1) { background: var(--l1); --r: 62px; }
+  .aurora i:nth-child(2) { background: var(--l2); --r: 70px; animation-delay: -3s; }
+  .aurora i:nth-child(3) { background: var(--l3); --r: 56px; animation-delay: -6s; }
+  @keyframes orbit { from { transform: rotate(0) translateX(var(--r)) rotate(0); } to { transform: rotate(360deg) translateX(var(--r)) rotate(-360deg); } }
+
+  .stack { position: relative; width: 120px; height: 120px; transform-style: preserve-3d; }
+  .stackwrap { width: 120px; height: 120px; perspective: 700px; cursor: pointer; }
+  .layer { position: absolute; inset: 0; transition: transform .7s cubic-bezier(.34,1.56,.64,1), filter .5s; transform: translateY(var(--y)); }
+  .layer b { position: absolute; inset: 0; display: block; transform: rotateX(58deg) rotateZ(45deg); border-radius: 28px; overflow: hidden;
+             background: linear-gradient(135deg, color-mix(in srgb, var(--c) 70%, #fff), var(--c)); box-shadow: inset 0 0 0 1.5px #fff8, 12px 12px 26px #0003; animation: bob 3.4s ease-in-out infinite; animation-delay: var(--d); }
+  @keyframes bob { 50% { translate: 0 -7px; } }
+  .layer b::after { content: ""; position: absolute; inset: -40%; background: linear-gradient(115deg, transparent 42%, #fff9 50%, transparent 58%); translate: -70% 0; animation: sheen 4.2s ease-in-out infinite; animation-delay: var(--d); }
+  @keyframes sheen { 55%, 100% { translate: 70% 0; } }
+  .layer u { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: #ffffffa8; transition: height .25s linear; }
+  .l1 { --c: var(--l3); --y: 30px; --d: -.2s; } .l2 { --c: var(--l2); --y: 0px; --d: -.6s; } .l3 { --c: var(--l1); --y: -30px; --d: -1s; }
+
+  .ring { position: absolute; width: 236px; height: 236px; opacity: 0; transition: opacity .35s; }
+  .ring svg { width: 100%; height: 100%; animation: spin 1.5s linear infinite; }
+  @keyframes spin { to { rotate: 360deg; } }
+  .mark { position: absolute; width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; scale: 0; transition: scale .5s cubic-bezier(.34,1.8,.5,1); box-shadow: 0 10px 30px #0004; }
+  .mark path { stroke-dasharray: 60; stroke-dashoffset: 60; }
+  .burst i { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4px; border-radius: 3px; animation: fly .95s cubic-bezier(.15,.7,.3,1) forwards; }
+  @keyframes fly { to { transform: translate(var(--x), var(--y)) rotate(220deg) scale(.2); opacity: 0; } }
+
+  [data-state="checking"] .l1 { --y: 52px; } [data-state="checking"] .l3 { --y: -52px; }
+  [data-state="checking"] .ring, [data-state="downloading"] .ring { opacity: 1; }
+  [data-state="checking"] .layer b::after { animation-duration: 1.1s; }
+  [data-state="downloading"] .l1 { --y: 20px; } [data-state="downloading"] .l3 { --y: -20px; }
+  [data-state="latest"] .l1, [data-state="ready"] .l1 { --y: 8px; } [data-state="latest"] .l3, [data-state="ready"] .l3 { --y: -8px; }
+  [data-state="latest"] .mark { scale: 1; background: var(--good); } [data-state="ready"] .mark { scale: 1; background: var(--accent); } [data-state="error"] .mark { scale: 1; background: var(--bad); }
+  [data-state="latest"] .mark path, [data-state="ready"] .mark path, [data-state="error"] .mark path { animation: draw .45s .22s ease-out forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  [data-state="error"] .layer { filter: grayscale(1) brightness(.85); }
+  [data-state="error"] .stack { animation: shake .55s; }
+  @keyframes shake { 20% { translate: -14px; } 40% { translate: 12px; } 60% { translate: -8px; } 80% { translate: 5px; } }
+  [data-state="error"] .aurora { opacity: .15; }
+
+  .name { text-align: center; font-size: 28px; font-weight: 800; letter-spacing: -.4px; }
+  .chips { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chips span { font-size: 12.5px; color: var(--dim); background: var(--card); border-radius: 20px; padding: 5px 11px; font-variant-numeric: tabular-nums; }
+  .say { text-align: center; min-height: 44px; margin: 14px 0 8px; font-size: 15px; color: var(--dim); display: grid; place-items: center; }
+  .say.swap { animation: rise .38s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+
+  .go { position: relative; width: 100%; height: 56px; border-radius: 28px; overflow: hidden; color: #fff; font-size: 17px; font-weight: 700; background: linear-gradient(100deg, var(--l1), var(--l2)); box-shadow: 0 10px 24px color-mix(in srgb, var(--l2) 40%, transparent); transition: scale .15s, background .4s; }
+  .go:active { scale: .96; }
+  .go span { position: relative; z-index: 1; font-variant-numeric: tabular-nums; }
+  .go u { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: #ffffff38; transition: width .2s linear; }
+  .go::after { content: ""; position: absolute; top: 0; bottom: 0; width: 70px; left: -90px; background: linear-gradient(100deg, transparent, #fff6, transparent); animation: run 3s ease-in-out infinite; }
+  @keyframes run { 60%, 100% { left: 110%; } }
+  [data-state="ready"] .go { animation: pulse 1.6s ease-out infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--l2) 60%, transparent); } 100% { box-shadow: 0 0 0 18px transparent; } }
+  [data-state="latest"] .go { background: var(--good); box-shadow: none; }
+
+  .rows { margin-top: 18px; background: var(--card); border-radius: 22px; overflow: hidden; }
+  .rows > div { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 58px; animation: rise .5s ease-out backwards; }
+  .rows > div + div { border-top: 1px solid var(--line); }
+  .rows > div:nth-child(2) { animation-delay: .09s; } .rows > div:nth-child(3) { animation-delay: .18s; }
+  .rows i { width: 34px; height: 34px; flex: none; border-radius: 11px; display: grid; place-items: center; }
+  .rows b { display: block; font-size: 15.5px; font-weight: 600; } .rows small { display: block; font-size: 13px; color: var(--dim); margin-top: 1px; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::after, *::before { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="try">
+    <p>Preview only. Pick what the check finds, then press the big button.</p>
+    <div>
+      <button id="find-new" aria-pressed="true" data-find="new">New update</button>
+      <button id="find-latest" aria-pressed="false" data-find="latest">Latest already</button>
+      <button id="find-none" aria-pressed="false" data-find="error">No internet</button>
+    </div>
+  </div>
+
+  <div id="screen" data-state="idle">
+    <header>
+      <span class="back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l-8 8 8 8"/></svg></span>
+      <h1>About and updates</h1>
+    </header>
+
+    <div class="stage">
+      <div class="aurora"><i></i><i></i><i></i></div>
+      <div class="ring">
+        <svg viewBox="0 0 100 100"><defs><linearGradient id="comet" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22C7E8" stop-opacity="0"/><stop offset="1" stop-color="#8E5CF6"/></linearGradient></defs>
+          <circle cx="50" cy="50" r="46" fill="none" stroke="url(#comet)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="190 100"/></svg>
+      </div>
+      <div class="stackwrap" id="stack" role="button" tabindex="0" aria-label="Phone Themes icon">
+        <div class="stack">
+          <div class="layer l1"><b><u></u></b></div>
+          <div class="layer l2"><b><u></u></b></div>
+          <div class="layer l3"><b><u></u></b></div>
+        </div>
+      </div>
+      <div class="mark"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path id="glyph" d="M5 13l4 4L19 7"/></svg></div>
+      <div class="burst" id="burst"></div>
+    </div>
+
+    <h2 class="name">Phone Themes</h2>
+    <div class="chips"><span id="version">Version 31 Dec, 4:44 pm</span><span>production</span><span>e8bbd645</span></div>
+    <p class="say" id="say" aria-live="polite">Press below to look for a new version.</p>
+    <button class="go" id="go"><u id="fill"></u><span id="label">Check for updates</span></button>
+
+    <div class="rows">
+      <div><i style="background:#30B352"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></i><span><b>Last checked</b><small id="when">Not yet today</small></span></div>
+      <div><i style="background:#8E5CF6"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5l5 5 5-5M5 21h14"/></svg></i><span><b>Updates come by themselves</b><small>Downloaded quietly, used after a restart</small></span></div>
+      <div><i style="background:#0A84FF"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"><path d="M3 6h18v12H3zM3 7l9 7 9-7"/></svg></i><span><b>Report a problem</b><small>Sends what went wrong</small></span></div>
+    </div>
+  </div>
+</main>
+
+<script>
+  const screen = document.getElementById('screen'), say = document.getElementById('say'), label = document.getElementById('label');
+  const fill = document.getElementById('fill'), burst = document.getElementById('burst'), glyph = document.getElementById('glyph');
+  const fills = document.querySelectorAll('.layer u');
+  let find = 'new', timers = [];
+  const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+  const stop = () => { timers.forEach(clearTimeout); timers = []; };
+
+  function show(state, words, button) {
+    screen.dataset.state = state;
+    say.textContent = words; say.classList.remove('swap'); void say.offsetWidth; say.classList.add('swap');
+    label.textContent = button;
+  }
+  function percent(p) {
+    fill.style.width = p + '%';
+    fills.forEach((u, i) => u.style.height = Math.max(0, Math.min(100, p * 3 - i * 100)) + '%');
+  }
+  function party() {
+    const colours = ['#8E5CF6', '#3D7BFF', '#22C7E8', '#FFD166', '#32D25C'];
+    burst.innerHTML = '';
+    for (let n = 0; n < 34; n++) {
+      const bit = document.createElement('i'), a = n / 34 * Math.PI * 2, far = 80 + (n % 5) * 22;
+      bit.style.cssText = `background:${colours[n % 5]};--x:${Math.cos(a) * far}px;--y:${Math.sin(a) * far}px;animation-delay:${(n % 3) * 0.04}s`;
+      burst.appendChild(bit);
+    }
+  }
+  function reset() { stop(); percent(0); burst.innerHTML = ''; show('idle', 'Press below to look for a new version.', 'Check for updates'); }
+  function check() {
+    stop(); percent(0); burst.innerHTML = '';
+    glyph.setAttribute('d', 'M5 13l4 4L19 7');
+    show('checking', 'Looking for a new version…', 'Checking…');
+    later(2200, () => {
+      document.getElementById('when').textContent = 'Just now';
+      if (find === 'error') { glyph.setAttribute('d', 'M7 7l10 10M17 7L7 17'); show('error', 'Could not check. Are you online?', 'Try again'); return; }
+      if (find === 'latest') { show('latest', 'You have the latest version.', 'Up to date'); party(); return; }
+      show('downloading', 'A new version was found.', 'Downloading 0%');
+      let p = 0;
+      const step = () => {
+        p = Math.min(100, p + 4);
+        percent(p); label.textContent = 'Downloading ' + p + '%';
+        if (p < 100) return later(90, step);
+        later(250, () => { percent(0); glyph.setAttribute('d', 'M12 19V6M6 11l6-6 6 6'); show('ready', 'The new version is ready.', 'Restart now'); party(); });
+      };
+      later(300, step);
+    });
+  }
+  document.getElementById('go').addEventListener('click', () => (screen.dataset.state === 'ready' ? reset() : check()));
+  document.querySelectorAll('.try button').forEach((b) => b.addEventListener('click', () => {
+    find = b.dataset.find;
+    document.querySelectorAll('.try button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    reset();
+  }));
+  // A tap on the icon fans its layers out for a moment.
+  const stack = document.getElementById('stack');
+  const fan = () => { if (screen.dataset.state !== 'idle') return; screen.dataset.state = 'checking'; later(900, () => screen.dataset.state = 'idle'); };
+  stack.addEventListener('click', fan);
+  stack.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fan(); } });
+</script>
+</body>
+</html>
