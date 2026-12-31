@@ -331,13 +331,15 @@ class ControlCenterModule : Module() {
       "brightness" -> writing {
         val light = LockScreenService.instance?.light?.takeIf { it.wanted }
         light?.byBar(value.toFloat())
+        LockScreenService.instance?.dim?.brighter(value.toFloat())
         put(Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL) &&
           put(Settings.System.SCREEN_BRIGHTNESS, AutoLight.valueOf(context, value.toFloat()))
       }
       "autoBrightness" -> writing {
         val on = value > 0
-        LockScreenService.instance?.light?.switch(on) == true || put(Settings.System.SCREEN_BRIGHTNESS_MODE, if (on) 1 else 0)
+        (LockScreenService.instance?.light?.switch(on) == true || put(Settings.System.SCREEN_BRIGHTNESS_MODE, if (on) 1 else 0)).also { LockScreenService.instance?.dim?.again() }
       }
+      "extraDim" -> LockScreenService.instance?.dim?.let { attempt { it.switch(value > 0) } } ?: "failed"
       "rotation" -> writing { put(Settings.System.ACCELEROMETER_ROTATION, if (value > 0) 1 else 0) }
       "timeout" -> writing { put(Settings.System.SCREEN_OFF_TIMEOUT, number) }
       // 0 ring, 1 vibrate, 2 silent. Going to or from silent changes Do Not Disturb, which needs permission.
@@ -418,6 +420,7 @@ class ControlCenterModule : Module() {
       "rotation" to (system(Settings.System.ACCELEROMETER_ROTATION, 0) == 1),
       "brightness" to AutoLight.barOf(context, system(Settings.System.SCREEN_BRIGHTNESS, 0)).toDouble(),
       "autoBrightness" to (LockScreenService.instance?.light?.wanted == true || system(Settings.System.SCREEN_BRIGHTNESS_MODE, 0) == 1),
+      "extraDim" to (LockScreenService.instance?.dim?.on == true),
       "timeout" to system(Settings.System.SCREEN_OFF_TIMEOUT, 0),
       "volumes" to listOf("media", "ring", "notification", "alarm", "call").map {
         val s = stream(it)!!

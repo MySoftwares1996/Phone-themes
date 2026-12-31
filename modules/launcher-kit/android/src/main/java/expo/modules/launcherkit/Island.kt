@@ -25,7 +25,7 @@ import kotlin.math.sin
 /** One thing that is running, as the pill round the camera shows it. All of it comes from the app's own notification. */
 internal class Act(var id: String) {
   /** One of the card's buttons. */
-  class Key(val words: String, val red: Boolean = false, val faint: Boolean = false, val green: Boolean = false, val press: () -> Unit)
+  class Key(val words: String, val red: Boolean = false, val faint: Boolean = false, val green: Boolean = false, val yellow: Boolean = false, val press: () -> Unit)
 
   /** The song that is on. Times in thousandths of a second. */
   class Song(val on: Boolean, val at: Long, val since: Long, val rate: Float, val long: Long, val move: ((Long) -> Unit)?) {
@@ -36,7 +36,7 @@ internal class Act(var id: String) {
   }
 
   var app = ""
-  /** "music", "calls", "timers", "downloads", "directions" or "live" (food, a cab, a score): as they are chosen by in Settings. */
+  /** "music", "calls", "timers", "downloads", "directions", "live" (food, a cab, a score) or "battery": as they are chosen by in Settings. */
   var kind = "live"
   /** A call comes before everything else. */
   var call = false
@@ -534,7 +534,8 @@ internal class Island(private val context: Context, private val home: Home) {
     val size = at(12.5f, 17f, large(a)) * fits
     val x = w - at(9f, 18f, 20f)
     val y = at(14.5f, 36.5f, 43f)
-    val much = if (load) strength * part(b * 2 - 1) else strength
+    // The card of a low battery says it in its own words.
+    val much = if (load) strength * part(b * 2 - 1) else if (a.kind == "battery") strength * (1 - part(b * 2 - 1)) else strength
     if (says.isNotEmpty()) return words(c, says, x, foot(y, size), size, if (b > 0.5f) 500 else 600, much, a.colour, Paint.Align.RIGHT)
     if (load) return
     // It runs, and its app says nothing in few words: a small light.
@@ -623,10 +624,10 @@ internal class Island(private val context: Context, private val home: Home) {
       c.save()
       c.translate(at.x + at.wide / 2, at.y + 19)
       c.scale(k, k)
-      rounded(c, -at.wide / 2, -19f, at.wide, 38f, 19f, ink(if (key.red) RED else if (key.green) GREEN else if (press == i) PRESSED else KEY, strength))
+      rounded(c, -at.wide / 2, -19f, at.wide, 38f, 19f, ink(if (key.red) RED else if (key.green) GREEN else if (key.yellow) YELLOW else if (press == i) PRESSED else KEY, strength))
       var size = 14.5f
       while (size > 12f && pen(600, size).measureText(key.words) > at.wide - 20) size -= 0.5f
-      words(c, key.words, 0f, foot(0f, size), size, 600, strength, side = Paint.Align.CENTER, room = at.wide - 16)
+      words(c, key.words, 0f, foot(0f, size), size, 600, strength, if (key.yellow) Color.BLACK else Color.WHITE, Paint.Align.CENTER, at.wide - 16)
       c.restore()
     }
   }
@@ -1007,6 +1008,7 @@ internal class Island(private val context: Context, private val home: Home) {
     val KEY = Color.argb(38, 255, 255, 255)
     val PRESSED = Color.argb(64, 255, 255, 255)
     val RED = Color.rgb(255, 69, 58)
+    val YELLOW = Color.rgb(255, 214, 10)
     val GREEN = Color.rgb(40, 178, 76)
   }
 }

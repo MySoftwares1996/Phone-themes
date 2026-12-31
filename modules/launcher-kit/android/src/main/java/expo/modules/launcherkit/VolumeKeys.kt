@@ -129,6 +129,7 @@ class VolumeKeys(private val service: AccessibilityService) {
     params.windowAnimations = 0
     params.title = "PhoneThemesVolume"
     windows.addView(made, params)
+    ExtraDim.over()
     bar = made
     return made
   }

@@ -190,6 +190,7 @@ object RecentsOverride {
       val windows = service.getSystemService(WindowManager::class.java) ?: return
       windows.addView(view, params)
       cover = windows to view
+      ExtraDim.over()
       OwnScreens.strip?.curtain(true)
       main.postDelayed(lift, 1200)
     }

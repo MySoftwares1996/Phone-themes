@@ -254,7 +254,7 @@ internal object PhoneRecorder {
       runCatching {
         service.takeScreenshot(Display.DEFAULT_DISPLAY, { it.run() }, object : AccessibilityService.TakeScreenshotCallback {
           override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
-            got.offer(runCatching { result.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, result.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false) } }.getOrNull() ?: false)
+            got.offer(runCatching { result.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, result.colorSpace)?.let(ExtraDim::clear)?.copy(Bitmap.Config.ARGB_8888, false) } }.getOrNull() ?: false)
           }
 
           // Asked twice within a third of a second, as the bar has just looked too.

@@ -56,6 +56,7 @@ class ChargingOverlay(private val service: AccessibilityService) {
       windows().addView(view, params)
       shown = view
       OwnScreens.strip?.over()
+      ExtraDim.over()
       handler.postDelayed(hide, SHOW_MS)
     }.onFailure { android.util.Log.w("PhoneThemes", "Charging animation couldn't show: ${it.javaClass.simpleName}") }
   }

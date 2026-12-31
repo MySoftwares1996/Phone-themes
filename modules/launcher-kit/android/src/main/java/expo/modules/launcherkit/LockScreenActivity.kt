@@ -18,6 +18,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -43,6 +44,11 @@ class LockScreenActivity : ReactActivity() {
   private var watching = false
   /** Android's own unlock was asked for: its PIN pad stops this screen, and must not be covered again. */
   private var unlocking = false
+  private var askedAt = 0L
+  private val swipe by lazy {
+    // The page hears of the same swipe as a rule, and asks by itself.
+    LockSwipe(window.decorView) { handler.postDelayed({ if (!left) unlock() }, 40) }
+  }
   private val made = SystemClock.uptimeMillis()
   /** When its page was first drawn, 0 before that. */
   private var drawnAt = 0L
@@ -163,18 +169,31 @@ class LockScreenActivity : ReactActivity() {
   @Deprecated("Back is handled here on purpose")
   override fun onBackPressed() {}
 
+  override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+    runCatching { swipe.see(event) }
+    return super.dispatchTouchEvent(event)
+  }
+
   /** Android's own unlock: its fingerprint, face or PIN prompt, or straight through on a phone without a lock. */
-  fun unlock(then: () -> Unit = {}) {
+  fun unlock(then: (() -> Unit)? = null) {
+    val now = SystemClock.uptimeMillis()
+    // One swipe, heard of twice.
+    if (then == null && unlocking && now - askedAt < ONCE_MS) return
+    askedAt = now
+    ask(then, 0)
+  }
+
+  private fun ask(then: (() -> Unit)?, tries: Int) {
     val km = getSystemService(KeyguardManager::class.java)
     if (km == null || !km.isKeyguardLocked || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-      then()
+      then?.invoke()
       leave()
       return
     }
     unlocking = true
     km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
       override fun onDismissSucceeded() {
-        then()
+        then?.invoke()
         leave()
       }
 
@@ -183,8 +202,14 @@ class LockScreenActivity : ReactActivity() {
         unlocking = false
       }
 
+      // Android would not hear of it just then, as with this screen not quite in front yet: once more. After that it makes
+      // way for the phone's own lock screen: nobody is kept out by a fault here.
       override fun onDismissError() {
-        unlocking = false
+        android.util.Log.w("PhoneThemes", "Lock screen: the phone did not ask to unlock, ${if (tries < TRIES) "again" else "its own is let through"}")
+        unlocking = tries >= TRIES
+        if (left || isFinishing) return
+        if (tries < TRIES) handler.postDelayed({ if (!left && !unlocking && locked(this@LockScreenActivity)) ask(then, tries + 1) }, 250)
+        else moveTaskToBack(true)
       }
     })
   }
@@ -227,6 +252,8 @@ class LockScreenActivity : ReactActivity() {
     private val main = Handler(Looper.getMainLooper())
 
     private const val FADE_MS = 240L
+    private const val ONCE_MS = 800L
+    private const val TRIES = 2
     private const val PAGE_VIEWS = 16
     /** Its pictures follow its words by a moment. */
     private const val PICTURES_MS = 90L

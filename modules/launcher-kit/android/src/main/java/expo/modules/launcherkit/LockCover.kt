@@ -119,6 +119,7 @@ internal class LockCover(private val service: LockScreenService, private val tur
       windows().addView(made, params)
       // The time and the battery go on above it.
       OwnScreens.strip?.over()
+      ExtraDim.over()
       main.postDelayed(tick, TICK_MS)
     }.onFailure {
       view = null

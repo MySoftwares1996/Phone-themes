@@ -267,6 +267,9 @@ class LauncherKitModule : Module() {
     Function("supportsBluetoothBattery") { true }
     Function("supportsBlackBar") { true }
     Function("supportsVolumeKeys") { true }
+    // "Extra dim" in the Control Center, and "Low battery" in the pill.
+    Function("supportsExtraDim") { true }
+    Function("supportsLowBattery") { true }
     // How tall the status bar is, in dp. Pages keep this much room when the launcher draws it and Android's is away.
     Function("statusBarHeight") { StatusStrip.heightOf(context) / context.resources.displayMetrics.density.toDouble() }
     Function("isLockServiceOn") { LockScreenService.isOn(context) }

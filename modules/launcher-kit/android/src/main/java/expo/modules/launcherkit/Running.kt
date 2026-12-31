@@ -129,6 +129,9 @@ internal class Running(private val context: Context, private val told: Told) {
     worker?.post { runCatching(what).onFailure { Log.w(TAG, "Pill: ${it.javaClass.simpleName} ${it.message}") } }
   }
 
+  /** Something of the launcher's own that stands in the pill has changed. */
+  fun anew() = later { soon(0) }
+
   /** Everything there is, afresh: at the start, when Android gives access again, and as the phone is woken. */
   fun read() = later {
     val service = NotificationCenterService.instance
@@ -797,8 +800,10 @@ internal class Running(private val context: Context, private val told: Told) {
     }
     if (Ringing.on && Ringing.alone && notes.values.none { it.act?.alarm == true }) unseenAlarm().let { if (it.app !in hidden) byId[it.id] = it }
     val song = if (look.shows("music")) music()?.takeIf { it.app !in hidden } else null
-    val acts = (byId.values + listOfNotNull(song)).sortedBy { it.since }
-    remember(acts)
+    val apps = byId.values + listOfNotNull(song)
+    remember(apps)
+    val low = if (look.shows("battery")) LowBattery.act(context, bigSize) else null
+    val acts = (apps + listOfNotNull(low)).sortedBy { it.since }
 
     val shown = byId.keys
     val rest = notes.values.filter { it.seen && it.icon != null && (it.act == null || it.act.id !in shown) && !(it.media && song?.app == Copies.packageOf(it.app)) }

@@ -31,6 +31,10 @@ class LockScreenService : AccessibilityService() {
   /** The automatic brightness. */
   var light: AutoLight? = null
     private set
+  /** Darker than the lowest brightness. */
+  var dim: ExtraDim? = null
+    private set
+  private var low: LowBattery? = null
   private var cover: LockCover? = null
   /** The screen went dark, and nothing said yet that it is lit again; and when that was last told. */
   private var isDark = false
@@ -85,6 +89,7 @@ class LockScreenService : AccessibilityService() {
     runCatching { strip?.screen(awake = false) }
     volume?.stop()
     runCatching { light?.screen(false) }
+    runCatching { dim?.screen(false) }
     topSwipe?.sync(off = true)
     LockScreenActivity.screenOff(this)
     cover?.dark()
@@ -95,6 +100,7 @@ class LockScreenService : AccessibilityService() {
     isDark = false
     cover?.lit()
     runCatching { light?.screen(true) }
+    runCatching { dim?.screen(true) }
     runCatching { strip?.screen(awake = true) }
     topSwipe?.sync()
     // Woken to the phone's own lock screen, the launcher's having been closed meanwhile.
@@ -140,6 +146,10 @@ class LockScreenService : AccessibilityService() {
     if (cover == null) cover = LockCover(this) { dark -> if (dark) dark() else lit() }.also { it.start() }
     if (reminder == null) reminder = ChargeReminder(this).also { runCatching { it.register() } }
     if (light == null) light = AutoLight(this).also { made -> runCatching { made.start(!isDark) } }
+    // Its window went with the first connection, too.
+    if (anew) dim?.let { was -> runCatching { was.stop() }; dim = null }
+    if (dim == null) dim = ExtraDim(this).also { made -> runCatching { made.start(!isDark) } }
+    if (low == null) low = LowBattery(this).also { runCatching { it.register() } }
     runCatching { RecentsOverride.ready(this) }
     HomeEdge.soon()
   }
@@ -173,6 +183,10 @@ class LockScreenService : AccessibilityService() {
     charging.remove()
     reminder?.let { runCatching { unregisterReceiver(it) } }
     reminder = null
+    runCatching { dim?.stop() }
+    dim = null
+    low?.let { runCatching { it.stop() } }
+    low = null
     runCatching { light?.stop() }
     light = null
     if (watching) runCatching { unregisterReceiver(screen) }

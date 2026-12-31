@@ -143,6 +143,7 @@ object CallIsland {
       val bar = service.resources.getIdentifier("status_bar_height", "dimen", "android")
       params.y = (if (bar > 0) service.resources.getDimensionPixelSize(bar) else dp(32)) + dp(2)
       service.getSystemService(WindowManager::class.java).addView(pill, params)
+      ExtraDim.over()
       view = pill
       showing = true
     }.onFailure { Log.w(TAG, "Call pill not shown: ${it.javaClass.simpleName}") }

@@ -1247,6 +1247,7 @@ internal object RecentApps : RecentsView.Owner {
     return runCatching {
       val from = SystemClock.uptimeMillis()
       own.getSystemService(WindowManager::class.java).addView(v, params(own, STILL))
+      ExtraDim.over()
       made = SystemClock.uptimeMillis() - from
       view = v
       service = own

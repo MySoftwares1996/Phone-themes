@@ -257,6 +257,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     return runCatching {
       windows.addView(made, params)
       view = made
+      ExtraDim.over()
       made
     }.onFailure { Log.w(TAG, "Status bar: couldn't be shown (${it.javaClass.simpleName})") }.getOrNull()
   }
@@ -429,9 +430,11 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
         at.top <= 0 && at.width() >= size.wide * 0.9 && at.height() >= size.tall * 0.9
       }
     }.getOrNull()
+    // One window's own picture has nothing over it.
+    val alone = window != null
     val shot = object : AccessibilityService.TakeScreenshotCallback {
       override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
-        val picture = runCatching { result.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, result.colorSpace) } }.getOrNull()
+        val picture = runCatching { result.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, result.colorSpace) } }.getOrNull()?.let { if (alone) it else ExtraDim.clear(it) }
         val late = runCatching { RecentApps.isPhonesPage(service, window ?: service.windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.maxByOrNull { it.layer }) }.getOrDefault(false)
         main.post { then(picture.takeUnless { late }) }
       }
@@ -724,7 +727,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     ahead = null
     val tall = size.bar + (BELOW_DP * density).toInt()
     worker.execute {
-      val shot = Shot(0, tall, null) { rows, _ ->
+      val window = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) frontWindow() else null
+      val shot = Shot(0, tall, null, window == null) { rows, _ ->
         val look = rows?.let { lookOf(it, size.bar / 2) } ?: return@Shot
         ahead = look
         aheadAt = SystemClock.uptimeMillis()
@@ -736,7 +740,6 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
         frost(centre)
       }
       runCatching {
-        val window = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) frontWindow() else null
         if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) service.takeScreenshotOfWindow(window, worker, shot)
         else service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, shot)
       }
@@ -1440,7 +1443,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   private fun shoot(window: Int, tall: Int, card: String? = null, then: (Bitmap?, Int) -> Unit) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return then(null, -1)
     runCatching {
-      service.takeScreenshotOfWindow(window, worker, Shot(0, tall, card, then))
+      service.takeScreenshotOfWindow(window, worker, Shot(0, tall, card, false, then))
     }.onFailure { then(null, -1) }
   }
 
@@ -1454,7 +1457,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
       return look(200)
     }
     runCatching {
-      service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, Shot(size.bar + 2, size.bar + 8, null) { rows, _ ->
+      service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, Shot(size.bar + 2, size.bar + 8, null, true) { rows, _ ->
         val look = rows?.let { lookOf(calm(Bitmap.createScaledBitmap(it, 24, 1, true)), 1) }
         // All black over the lock screen: Android leaves a PIN pad out of pictures.
         if (look == null || (panel && latest != null && look.colour == Color.BLACK)) done() else took(of, look)
@@ -1472,13 +1475,13 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     return Bitmap.createBitmap(IntArray(c.size) { if (other(c[it])) usual else c[it] }, row.width, 1, Bitmap.Config.ARGB_8888)
   }
 
-  private inner class Shot(private val top: Int, private val bottom: Int, private val card: String?, private val then: (Bitmap?, Int) -> Unit) : AccessibilityService.TakeScreenshotCallback {
+  private inner class Shot(private val top: Int, private val bottom: Int, private val card: String?, private val all: Boolean, private val then: (Bitmap?, Int) -> Unit) : AccessibilityService.TakeScreenshotCallback {
     override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
       val rows = runCatching {
         result.hardwareBuffer.use { buffer ->
           Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)?.let { whole ->
             card?.let { name -> runCatching { AppPictures.keep(name, whole, SystemClock.uptimeMillis()) } }
-            cut(whole, top, bottom)
+            cut(if (all) ExtraDim.clear(whole) else whole, top, bottom)
           }
         }
       }.getOrNull()

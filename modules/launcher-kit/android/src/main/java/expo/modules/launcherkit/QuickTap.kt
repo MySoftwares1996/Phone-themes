@@ -215,7 +215,7 @@ object QuickTap {
       service.takeScreenshot(Display.DEFAULT_DISPLAY, service.mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
         override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
           val shot = runCatching {
-            result.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, result.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false) }
+            result.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, result.colorSpace)?.let(ExtraDim::clear)?.copy(Bitmap.Config.ARGB_8888, false) }
           }.getOrNull()
           bare = false
           if (shot != null) then(shot) else copy(service, screen, then)
@@ -299,6 +299,7 @@ object QuickTap {
         service.getSystemService(WindowManager::class.java).addView(view, params)
         cover = cover + view
       }
+      ExtraDim.over()
       Log.i(TAG, "Quick tap: covered, ${shot.width}x${shot.height}")
       runCatching { OwnScreens.strip?.freeze(true, bare) }
     }.onFailure { Log.w(TAG, "Quick tap: no cover: ${it.javaClass.simpleName}") }

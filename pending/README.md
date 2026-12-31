@@ -3,11 +3,14 @@
 Native changes need a new APK (they change the runtime fingerprint). Until the owner approves a build they are kept here as
 patches: `git apply pending/<name>.patch`, then delete the file.
 
-- `extra-dim-low-battery-lock-swipe.patch` (31 Dec, on `f34a2ba`; compiles; the owner approved the looks and is asked for the APK):
-  - *Extra dim* (`ExtraDim.kt`): a black see-through window over everything (0.55; by itself 0.4), always raised above the launcher's other windows (`ExtraDim.over()`); pictures of the whole screen are brightened back before they are looked at (`ExtraDim.clear`). By itself only with the auto brightness on, after 4 s under 1.5 lux; gone in light, and in daylight (1000 lux) also when switched on by hand, or when the brightness is turned up. A screenshot made with the phone's own keys shows the dark.
-  - *Low battery in the pill* (`LowBattery.kt`, kind "battery"): once at 20 %, once at 10 %, for 10 minutes, until the charger or "Not now". "Battery Saver" presses the phone's own switch, else opens its page.
-  - *Lock screen, swipe up* (`LockSwipe.kt`): the window itself watches the finger, and a phone that did not go on to its PIN is asked again.
-  - Their buttons and switches are in the JavaScript already and stay hidden until the app says `supportsExtraDim` and `supportsLowBattery`. Nothing of it was tried on a phone; the two rules (`DimRule`, `LowRule`) were run with made-up light and battery levels.
+Nothing is parked at the moment.
+
+## In the APK of 31 Dec, afternoon (the owner: "Yes, build the APK and give me the download link"; computer checks only)
+
+- *Extra dim* (`ExtraDim.kt`): a black see-through window over everything (0.55; by itself 0.4), always raised above the launcher's other windows (`ExtraDim.over()`); pictures of the whole screen are brightened back before they are looked at (`ExtraDim.clear`). By itself only with the auto brightness on, after 4 s under 1.5 lux; gone in light, and in daylight (1000 lux) also when switched on by hand, or when the brightness is turned up. A screenshot made with the phone's own keys shows the dark.
+- *Low battery in the pill* (`LowBattery.kt`, kind "battery"): once at 20 %, once at 10 %, for 10 minutes, until the charger or "Not now". "Battery Saver" presses the phone's own switch, else opens its page.
+- *Lock screen, swipe up* (`LockSwipe.kt`): the window itself watches the finger, and a phone that did not go on to its PIN is asked again.
+- Their buttons and switches stay hidden in an older app, which does not say `supportsExtraDim` and `supportsLowBattery`. Nothing of it was tried on a phone; the two rules (`DimRule`, `LowRule`) were run with made-up light and battery levels.
 
 ## After the APK of 30 Dec, 9:30 pm (all of it needs the next APK; the owner: "give permissions whatever you need", "if needed any permission or approval you should take freely")
 

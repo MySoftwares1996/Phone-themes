@@ -256,6 +256,23 @@ internal object AppIcons {
   /** What runs is a recording: a dot in a ring, as on every recorder. */
   fun recording(px: Int, colour: Int): Bitmap = keep("recording/$px/$colour") { symbol(px, colour, RECORD) }
 
+  /** An empty battery with a little in it, on nothing. */
+  fun battery(px: Int, colour: Int): Bitmap = keep("battery/$px/$colour") {
+    val made = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(made)
+    canvas.scale(px / 24f, px / 24f)
+    val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = colour
+      style = Paint.Style.STROKE
+      strokeWidth = 1.7f
+    }
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colour }
+    canvas.drawRoundRect(1.6f, 6.6f, 20f, 17.4f, 3.6f, 3.6f, line)
+    canvas.drawRoundRect(21.4f, 10f, 23f, 14f, 0.8f, 0.8f, fill)
+    canvas.drawRoundRect(3.9f, 8.9f, 7.5f, 15.1f, 1.3f, 1.3f, fill)
+    made
+  }
+
   @Synchronized
   private fun keep(key: String, make: () -> Bitmap) = kept.getOrPut(key, make)
 
