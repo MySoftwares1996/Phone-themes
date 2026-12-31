@@ -13,9 +13,16 @@ test('a whole home screen moves with all its widgets', () => {
 
 test('the Notification Center set-up is kept, and nonsense is put right', () => {
   expect(loadNc()).toEqual(DEFAULT_NC);
-  saveNc({ clock: 500, stack: false, hidden: ['p'], face: { ...DEFAULT_NC.face, style: 'neon', color: 'rose' } });
-  expect(loadNc()).toEqual({ clock: 110, stack: false, hidden: ['p'], face: { ...DEFAULT_NC.face, style: 'neon', color: 'rose' } });
-  expect(DEFAULT_NC.face.style).toBe('rounded');
+  saveNc({ clock: 500, stack: false, hidden: ['p'], face: { ...DEFAULT_NC.face, font: 'tube', finish: 'neon', color: 'rose' }, clear: 'bin' });
+  expect(loadNc()).toEqual({ clock: 110, stack: false, hidden: ['p'], face: { ...DEFAULT_NC.face, font: 'tube', finish: 'neon', color: 'rose' }, clear: 'bin' });
+  expect(DEFAULT_NC).toMatchObject({ face: { font: 'soft', finish: 'glass' }, clear: 'foot' });
+  // A clock chosen before there were faces becomes the nearest one; from before the rounded glass clock, that one.
+  const old = (faceVersion: number) => {
+    mockFake.store.set('ncLook', JSON.stringify({ clock: 64, face: { style: 'digital', color: 'mint' }, faceVersion, clear: 'nonsense' }));
+    return loadNc();
+  };
+  expect(old(2)).toMatchObject({ face: { style: 'big', font: 'dots', finish: 'solid', color: 'mint' }, clear: 'foot' });
+  expect(old(1).face).toEqual(DEFAULT_NC.face);
   mockFake.store.set('ncLook', 'not json');
   expect(loadNc()).toEqual(DEFAULT_NC);
 });

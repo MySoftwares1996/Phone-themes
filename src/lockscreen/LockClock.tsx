@@ -1,48 +1,11 @@
-import { StyleSheet, View, type TextStyle } from 'react-native';
-import Svg, { Text as SvgText } from 'react-native-svg';
+import type { ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 
+import { CRYSTAL } from '../design/crystal';
 import { Text } from '../design/systemFont';
-import { GlassDigits, hasGlassDigits } from './GlassDigits';
-import { RoundDigits } from './RoundDigits';
-import { mix } from './mix';
-import { COLORS, type ClockColor, type ClockFinish, type ClockFont, type ClockStyle, type ClockWeight } from './config';
+import { COLORS, WEIGHTS, type ClockColor, type ClockFinish, type ClockFont, type ClockStyle, type ClockWeight, type DatePlace } from './config';
+import { Face, outline } from './Face';
 
-export { mix };
-
-/** Android's built-in families: no font files to download, so every style works offline and costs nothing. */
-const FONT_STYLE: Record<ClockFont, TextStyle> = {
-  bold: { fontWeight: '800', letterSpacing: -4 },
-  thin: { fontFamily: 'sans-serif-thin', fontWeight: '100', letterSpacing: -2 },
-  light: { fontFamily: 'sans-serif-light', fontWeight: '300', letterSpacing: -3 },
-  stretch: { fontFamily: 'sans-serif-condensed', fontWeight: '700', letterSpacing: -2 },
-  mono: { fontFamily: 'monospace', fontWeight: '600', letterSpacing: -6 },
-  serif: { fontFamily: 'serif', fontWeight: '500', letterSpacing: -3 },
-  glass: { fontWeight: '800', letterSpacing: -4 },
-};
-
-/** For the plain sans fonts the weight picks Roboto's own cut (Thin, Light, Regular, Bold, Black). */
-const SANS_WEIGHT: Record<ClockWeight, TextStyle> = {
-  thin: { fontFamily: 'sans-serif-thin', fontWeight: '100' },
-  light: { fontFamily: 'sans-serif-light', fontWeight: '300' },
-  regular: { fontFamily: 'sans-serif', fontWeight: '400' },
-  bold: { fontFamily: 'sans-serif', fontWeight: '800' },
-  heavy: { fontFamily: 'sans-serif-black', fontWeight: '900' },
-};
-
-/** About how wide one digit is, as a share of the text size (a colon is about half that). */
-const DIGIT_WIDTH: Record<ClockFont, number> = {
-  bold: 0.56,
-  thin: 0.5,
-  light: 0.52,
-  stretch: 0.44,
-  mono: 0.58,
-  serif: 0.55,
-  glass: 0.56,
-};
-
-const SLICES = 14;
-/** Texture uses finer slices, so its fade from see-through to solid shows no bands. */
-const TEXTURE_SLICES = 24;
 export type ClockLook = {
   style: ClockStyle;
   font: ClockFont;
@@ -53,193 +16,145 @@ export type ClockLook = {
   size: number;
 };
 
-function fontFor(font: ClockFont, weight: ClockWeight): TextStyle {
-  const base = FONT_STYLE[font];
-  if (font === 'bold' || font === 'thin' || font === 'light' || font === 'glass') return { ...base, ...SANS_WEIGHT[weight] };
-  if (font === 'stretch' && (weight === 'thin' || weight === 'light')) return { ...base, fontWeight: '300' };
-  return { ...base, fontWeight: weight === 'bold' || weight === 'heavy' ? '700' : '400' };
-}
+/** So far narrow figures are drawn out to the height asked for: more, and their thin strokes look torn. */
+const DRAWN_OUT = 2.4;
+const colorsOf = (color: ClockColor) => COLORS.find((c) => c.id === color)?.colors ?? ['#FFFFFF'];
+const heavy = (weight: ClockWeight) => Math.max(0, WEIGHTS.indexOf(weight)) / (WEIGHTS.length - 1);
 
-/** The largest size, up to `size`, at which `text` fits across `maxWidth`. */
-function fitted(text: string, font: ClockFont, size: number, maxWidth: number): number {
-  const units = [...text].reduce((n, ch) => n + (ch === ':' ? 0.5 : 1), 0) * DIGIT_WIDTH[font];
-  return Math.max(24, Math.min(size, Math.floor(maxWidth / Math.max(1, units))));
-}
-
-/**
- * See-through digits that are clearer in one place than another. Slices side by side show a hairline where they
- * meet (most of all when stretched), so the digits are drawn once at their clearest and then thickened with layers
- * that each reach from the top or the foot: nothing meets edge to edge.
- */
-function Faded({ text, base, colors, height, alphaAt, glow }: {
-  text: string;
-  base: TextStyle;
-  colors: string[];
-  height: number;
-  alphaAt: (t: number) => number;
-  glow?: TextStyle;
-}) {
-  const alphas = Array.from({ length: TEXTURE_SLICES }, (_, i) => alphaAt(i / (TEXTURE_SLICES - 1)));
-  const clearest = alphas.indexOf(Math.min(...alphas));
-  const edge = (i: number) => Math.round((i * height) / TEXTURE_SLICES);
-  // What a layer must add over the one inside it to reach this band's strength.
-  const layers = alphas.flatMap((a, i) => {
-    if (i === clearest) return [];
-    const inner = alphas[i < clearest ? i + 1 : i - 1];
-    const add = 1 - (1 - a) / (1 - inner);
-    if (add < 0.005) return [];
-    const top = i < clearest ? 0 : edge(i);
-    return [{ i, top, height: i < clearest ? edge(i + 1) : height - edge(i), add }];
-  });
-  const colorAt = (i: number, a: number) => mix(colors, i / (TEXTURE_SLICES - 1), Math.round(a * 1000) / 1000);
-  return (
-    <View style={{ height, alignSelf: 'stretch' }}>
-      <Text style={[base, { color: colorAt(clearest, alphas[clearest]) }, glow]}>{text}</Text>
-      {layers.map((l) => (
-        <View key={l.i} style={[styles.slice, { top: l.top, height: l.height }]}>
-          <Text style={[base, { color: colorAt(l.i, l.add), marginTop: -l.top }]}>{text}</Text>
-        </View>
-      ))}
-    </View>
-  );
-}
-
-/**
- * Very tall digits: the text is fitted to the width, then stretched up to `height`. As glass it is drawn in
- * see-through slices, clearest in the middle, with a soft light round the edges. It does not bend the picture
- * behind it (that would need native code). Solid digits with the Texture look let the wallpaper show softly.
- */
-function Tall({ text, style, look, maxWidth, height }: { text: string; style: TextStyle; look: ClockLook; maxWidth: number; height: number }) {
-  const colors = COLORS.find((c) => c.id === look.color)?.colors ?? ['#FFFFFF'];
-  const size = fitted(text, look.font, 170, maxWidth * 0.92);
-  const line = Math.round(size * 1.1);
-  const base: TextStyle = { ...style, textAlign: 'center', fontSize: size, lineHeight: line, includeFontPadding: false };
-  const glass = look.style === 'tallGlass';
-  // The preset's own font as pictures with a shiny edge; another font or weight picked by hand is drawn as text.
-  if (glass && look.font === 'stretch' && (look.weight === 'thin' || look.weight === 'light') && hasGlassDigits(text)) {
-    return <GlassDigits text={text} colors={colors} clarity={look.clarity} maxWidth={maxWidth} height={height} />;
-  }
-  return (
-    <View style={{ height, alignSelf: 'stretch' }}>
-      <View style={{ height: line, transformOrigin: 'top', transform: [{ scaleY: height / line }] }}>
-        {glass ? (
-          <Faded
-            text={text}
-            base={base}
-            colors={colors}
-            height={line}
-            alphaAt={(t) => Math.min(0.96, (0.75 - 1.6 * t + 1.45 * t * t) * (0.5 + look.clarity))}
-            glow={{ textShadowColor: 'rgba(255,255,255,0.4)', textShadowRadius: 2 }}
-          />
-        ) : look.finish === 'texture' ? (
-          // See-through at the top, nearly solid at the foot.
-          <Faded text={text} base={base} colors={colors} height={line} alphaAt={(t) => 0.58 + 0.38 * t} />
-        ) : colors.length === 1 ? (
-          <Text style={[base, { color: colors[0], textShadowColor: 'rgba(0,0,0,0.18)', textShadowRadius: 14 }]}>{text}</Text>
-        ) : (
-          Array.from({ length: SLICES }, (_, i) => (
-            <View key={i} style={[styles.slice, { top: (i * line) / SLICES, height: line / SLICES + 0.5 }]}>
-              <Text style={[base, { color: mix(colors, i / (SLICES - 1)), marginTop: (-i * line) / SLICES }]}>{text}</Text>
-            </View>
-          ))
-        )}
-      </View>
-    </View>
-  );
-}
-
-/** The styles that are not stretched tall: their own letter shapes, the clock's size and colour. */
-function Styled({ text, look, maxWidth, height }: { text: string; look: ClockLook; maxWidth: number; height: number }) {
-  const colors = COLORS.find((c) => c.id === look.color)?.colors ?? ['#FFFFFF'];
-  const color = colors[0];
-  // Never taller than the room the clock is given.
-  const most = (lines: number) => Math.min(look.size, Math.floor(height / (lines * 1.15)));
-  const common: TextStyle = { textAlign: 'center', includeFontPadding: false };
-  if (look.style === 'side') {
-    const [hour, minute] = text.split(':');
-    const size = most(2);
-    const line: TextStyle = { ...common, textAlign: 'left', fontFamily: 'sans-serif-light', fontSize: size, lineHeight: Math.round(size * 1.05), color, paddingLeft: 8 };
-    return (
-      <View style={{ alignSelf: 'stretch' }}>
-        <Text style={line}>{hour.padStart(2, '0')}</Text>
-        <Text style={line}>{minute}</Text>
-      </View>
-    );
-  }
-  const family = look.style === 'serif' ? 'serif' : look.style === 'digital' ? 'mono' : 'bold';
-  const size = fitted(text, family, most(1), maxWidth * 0.95);
-  const base: TextStyle = { ...common, fontSize: size, lineHeight: Math.round(size * 1.15), color };
-  switch (look.style) {
-    case 'outline':
-      return (
-        <Svg width={maxWidth} height={Math.round(size * 1.15)}>
-          <SvgText x={maxWidth / 2} y={size * 0.93} textAnchor="middle" fontSize={size} fontWeight="bold" fill="none" stroke={color} strokeWidth={2.5}>
-            {text}
-          </SvgText>
-        </Svg>
-      );
-    case 'neon': {
-      // A white tube over its own glow; a chosen colour is the colour of the glow.
-      const glow = look.color === 'white' ? '#22CCFF' : color;
-      const tube: TextStyle = { ...base, fontFamily: 'sans-serif-light', color: '#FFFFFF', textShadowColor: glow };
-      return (
-        <View style={{ alignSelf: 'stretch' }}>
-          <Text style={[tube, { textShadowRadius: 25 }]}>{text}</Text>
-          <Text style={[tube, styles.over, { textShadowRadius: 8 }]}>{text}</Text>
-        </View>
-      );
-    }
-    case 'duo': {
-      const [hour, minute] = text.split(':');
-      return (
-        <Text style={[base, { fontFamily: 'sans-serif', fontWeight: '800', color: '#FFFFFF' }]}>
-          {`${hour}:`}
-          <Text style={{ color: look.color === 'white' ? '#FFD36B' : color }}>{minute}</Text>
-        </Text>
-      );
-    }
-    case 'serif':
-      return <Text style={[base, { fontFamily: 'serif' }]}>{text}</Text>;
-    case 'digital':
-      return <Text style={[base, { fontFamily: 'monospace', fontWeight: '700' }]}>{text}</Text>;
-    default:
-      return <RoundDigits text={text} height={most(1)} maxWidth={maxWidth * 0.9} color={color} clarity={look.clarity} />;
-  }
-}
-
-/**
- * The big lock-screen clock (Tall glass or Tall solid) in the chosen font, weight, colour and height. A gradient is
- * drawn as thin horizontal slices of the same text (React Native has no gradient text without extra native code).
- */
-export function LockClock({
-  now,
-  format,
-  look,
-  maxWidth,
-  maxHeight = 340,
-}: {
+/** The time in the chosen face: large in one line, or hours over minutes. */
+export function LockClock({ now, format, look, maxWidth, maxHeight = 340 }: {
   now: Date;
   /** The time as text ("9:04"). */
   format: (d: Date) => string;
   look: ClockLook;
   maxWidth: number;
-  /** The most the digits may stretch to. */
+  /** The most the clock may be tall. */
   maxHeight?: number;
 }) {
   const text = format(now);
-  const height = Math.round(Math.min(maxHeight, Math.max(120, look.size * 2.2)));
+  const drawn = { face: look.font, weight: heavy(look.weight), colors: colorsOf(look.color), clarity: look.clarity, most: DRAWN_OUT };
+  const height = Math.min(maxHeight, look.size);
+  // As small as a word, glass or an outline cannot be read.
+  const finish = look.style === 'small' && look.finish !== 'neon' && look.finish !== 'duo' ? 'solid' : look.finish;
+  const [hour, minute = ''] = text.split(':');
+  const lines = look.style === 'lines' && !!minute;
+  const each = { height: (height - GAP) / 2, maxWidth: maxWidth * 0.7 };
   return (
-    <View style={{ alignSelf: 'stretch' }} accessible accessibilityRole="header" accessibilityLabel={text}>
-      {look.style === 'tallGlass' || look.style === 'tall' ? (
-        <Tall text={text} style={fontFor(look.font, look.weight)} look={look} maxWidth={maxWidth} height={height} />
+    <View style={styles.middle} accessible accessibilityRole="header" accessibilityLabel={text}>
+      {lines ? (
+        <>
+          <Face {...drawn} {...each} text={hour.padStart(2, '0')} finish={look.finish === 'duo' ? 'solid' : look.finish} colors={look.finish === 'duo' ? WHITE : drawn.colors} />
+          <View style={{ height: GAP }} />
+          <Face {...drawn} {...each} text={minute} finish={look.finish === 'duo' ? 'solid' : look.finish} />
+        </>
       ) : (
-        <Styled text={text} look={look} maxWidth={maxWidth} height={Math.max(height, maxHeight)} />
+        <Face {...drawn} text={text} height={height} maxWidth={maxWidth} finish={finish} />
       )}
     </View>
   );
 }
 
+/** Large words are in the middle weight, as the letters have that one only. */
+function Word({ font, text, height, maxWidth, colors = WHITE }: { font: ClockFont; text: string; height: number; maxWidth: number; colors?: string[] }) {
+  // A language with letters that no face has: the phone's own.
+  if (!outline(font, text)) {
+    return (
+      <Text numberOfLines={1} style={{ color: colors[0], fontSize: height * 1.35, lineHeight: height * 1.7, fontWeight: '600', maxWidth }}>
+        {text}
+      </Text>
+    );
+  }
+  return (
+    <View accessible accessibilityLabel={text}>
+      <Face face={font} text={text} height={height} maxWidth={maxWidth} colors={colors} />
+    </View>
+  );
+}
+
+const say = (now: Date, options: Intl.DateTimeFormatOptions) => now.toLocaleDateString(undefined, options);
+const shortDate = (now: Date) => say(now, { weekday: 'short', day: 'numeric', month: 'short' });
+
+/** The date's own part of the look; where it stands beside the clock is `Together`'s. `extra`: the weather or what is next. */
+export function LockDate({ now, look, place, extra, maxWidth }: { now: Date; look: Pick<ClockLook, 'font' | 'color' | 'size'>; place: DatePlace; extra: string; maxWidth: number }) {
+  const { font } = look;
+  const colors = colorsOf(look.color);
+  if (place === 'day') return <Word font={font} text={say(now, { weekday: 'long' })} height={dayHeight(look.size)} maxWidth={maxWidth} colors={colors} />;
+  if (place === 'leaf') {
+    return (
+      <View style={styles.leaf} accessible accessibilityLabel={shortDate(now)}>
+        <View style={styles.leafTop}>
+          <Text numberOfLines={1} style={styles.leafDay}>{say(now, { weekday: 'short' }).toUpperCase()}</Text>
+        </View>
+        <View style={styles.leafFoot}>
+          <Face face={font} text={String(now.getDate())} height={23} maxWidth={42} weight={1} colors={INK} />
+        </View>
+      </View>
+    );
+  }
+  if (place === 'beside') {
+    return (
+      <View style={styles.column}>
+        <Word font={font} text={say(now, { weekday: 'short' })} height={24} maxWidth={maxWidth} colors={colors} />
+        <Word font={font} text={say(now, { day: 'numeric', month: 'short' })} height={16} maxWidth={maxWidth} />
+      </View>
+    );
+  }
+  return (
+    <View style={[styles.row, place === 'chip' && styles.chip]}>
+      <Word font={font} text={shortDate(now)} height={place === 'chip' ? 13 : 14} maxWidth={extra ? maxWidth * 0.6 : maxWidth} />
+      {!!extra && <Text numberOfLines={1} style={styles.extra}>{extra}</Text>}
+    </View>
+  );
+}
+
+/** With the day in large the clock is the small one of the two. */
+const dayHeight = (size: number) => Math.min(64, Math.max(30, size * 0.36));
+export const clockSizeWith = (place: DatePlace, look: Pick<ClockLook, 'style' | 'size'>) => (look.style === 'small' ? 17 : place === 'day' ? dayHeight(look.size) * 0.72 : look.size);
+/** So wide the clock may be, with the date beside it. */
+export const clockWidthWith = (place: DatePlace, style: ClockStyle, wide: number) => (style === 'small' ? wide * 0.4 : place === 'leaf' ? wide - 76 : place === 'beside' ? wide * 0.64 : place === 'day' ? wide * 0.45 : wide);
+
+/** Clock and date, each as it was given, in the places the date's style gives them. */
+export function Together({ now, look, place, clock, date, extra, maxWidth }: { now: Date; look: Pick<ClockLook, 'style' | 'font'>; place: DatePlace; clock: ReactNode; date: ReactNode; extra: string; maxWidth: number }) {
+  if (look.style === 'small') return <View style={[styles.row, styles.small]}>{date}{clock}</View>;
+  if (place !== 'day' && place !== 'leaf' && place !== 'beside') return clock;
+  return (
+    <View style={styles.column}>
+      {/* Not under the clock: a wallpaper's front may be over its foot. */}
+      {place !== 'day' && !!extra && <Text numberOfLines={1} style={styles.extra}>{extra}</Text>}
+      {place === 'day' ? (
+        <>
+          {date}
+          <View style={styles.row}>
+            <Word font={look.font} text={say(now, { day: 'numeric', month: 'long' })} height={14} maxWidth={maxWidth * 0.48} />
+            {clock}
+          </View>
+        </>
+      ) : (
+        <View style={styles.sides}>
+          {place === 'leaf' && date}
+          {clock}
+          {place === 'beside' && date}
+        </View>
+      )}
+      {place === 'day' && !!extra && <Text numberOfLines={1} style={styles.extra}>{extra}</Text>}
+    </View>
+  );
+}
+
+const GAP = 14;
+const WHITE = ['#FFFFFF'];
+const INK = ['#1B1A20'];
 const styles = StyleSheet.create({
-  over: { position: 'absolute', left: 0, right: 0, top: 0 },
-  slice: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
+  middle: { alignItems: 'center' },
+  column: { alignItems: 'center', gap: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
+  // At the top, clear of the wallpaper's front over the clock's foot.
+  sides: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 16 },
+  small: { gap: 14, paddingVertical: 8 },
+  chip: { alignSelf: 'center', minHeight: 36, paddingHorizontal: 16, borderRadius: 18, ...CRYSTAL },
+  extra: { color: 'rgba(255,255,255,0.95)', fontSize: 16, fontWeight: '600', flexShrink: 1 },
+  leaf: { width: 56, borderRadius: 15, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.92)' },
+  leafTop: { backgroundColor: '#FF453A', alignItems: 'center', justifyContent: 'center', height: 19 },
+  leafDay: { color: '#FFFFFF', fontSize: 12, fontWeight: '700', letterSpacing: 1 },
+  leafFoot: { height: 41, alignItems: 'center', justifyContent: 'center' },
 });

@@ -22,6 +22,7 @@ import { HoldPopup, PopupLabel, PopupLink } from './HoldPopup';
 import { useLeftovers } from './leftovers';
 import { ago } from './logic';
 import { muteApp, unmuteApp, useMutedApps } from './muted';
+import { ClearButton } from './ClearButton';
 import { controlCenter, readSaved } from './native';
 import { Button, local } from './parts';
 import { endRinging, mayRing, ringsFirst } from './ringing';
@@ -194,11 +195,11 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
   const heading = (
     <View style={styles.bar}>
       <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.heading}>Notification Center</Text>
-      <Fading shown={access && clearable.length > 0}>
-        <Soft accessibilityRole="button" accessibilityLabel="Clear all" hitSlop={8} onPress={() => clear(clearable)} style={[styles.close, pane]}>
-          <Ionicons name="close" size={23} color="#FFFFFF" />
-        </Soft>
-      </Fading>
+      {nc.clear !== 'foot' && (
+        <Fading shown={access && clearable.length > 0}>
+          <ClearButton kind={nc.clear} count={clearable.length} look={pane} onClear={() => clear(clearable)} />
+        </Fading>
+      )}
     </View>
   );
   const clock = (
@@ -399,9 +400,9 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
           { key: 'call', node: <CallCard /> },
           ...(nc.stack ? byApp(shown).flatMap(stacked) : shown.map((n) => ({ key: n.key, node: card(n) }))),
         ]),
-    // Said only where the cross at the top leaves something behind.
+    // Said only where clearing all leaves something behind.
     ...(!open && clearable.length > 0 && clearable.length < shown.length
-      ? [{ key: 'kept', node: <Text style={styles.empty}>The ✕ keeps calls, alarms and the music that is playing.</Text> }]
+      ? [{ key: 'kept', node: <Text style={styles.empty}>Calls, alarms and the music that is playing stay.</Text> }]
       : []),
     ...(muted.length > 0
       ? [{
@@ -420,7 +421,11 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
       {popup}
       <Fading shown={!open} style={styles.foot}>
         <Arrives order={5}>
-          <NcFoot look={pane} onOpened={onOpened} />
+          <NcFoot
+            look={pane}
+            onOpened={onOpened}
+            clear={nc.clear === 'foot' && access && clearable.length > 0 && <ClearButton kind="foot" count={clearable.length} look={pane} onClear={() => clear(clearable)} />}
+          />
         </Arrives>
       </Fading>
     </View>

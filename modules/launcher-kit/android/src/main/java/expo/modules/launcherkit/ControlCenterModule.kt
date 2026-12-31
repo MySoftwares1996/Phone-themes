@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.content.res.Resources
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.hardware.display.DisplayManager
@@ -37,7 +36,6 @@ import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 /**
  * The Control Center inside the launcher: the changes a normal app is allowed to make, the phone's state, and the
@@ -308,18 +306,6 @@ class ControlCenterModule : Module() {
 
   private fun system(name: String, fallback: Int) = Settings.System.getInt(context.contentResolver, name, fallback)
 
-  /** Some phone makers use a far larger brightness scale than 255; the system's limits are looked up by name. */
-  private fun brightnessRange(): Pair<Int, Int> {
-    fun limit(name: String, fallback: Int): Int = runCatching {
-      val r = Resources.getSystem()
-      val id = r.getIdentifier(name, "integer", "android")
-      if (id == 0) fallback else r.getInteger(id)
-    }.getOrDefault(fallback)
-    val min = limit("config_screenBrightnessSettingMinimum", 1).coerceAtLeast(1)
-    val max = maxOf(limit("config_screenBrightnessSettingMaximum", 255), system(Settings.System.SCREEN_BRIGHTNESS, 0))
-    return min to max.coerceAtLeast(min + 1)
-  }
-
   private fun dndOn(): Boolean = notifications.currentInterruptionFilter.let {
     it != NotificationManager.INTERRUPTION_FILTER_ALL && it != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
   }
@@ -341,14 +327,17 @@ class ControlCenterModule : Module() {
       "touchVibration" -> writing { put(Settings.System.HAPTIC_FEEDBACK_ENABLED, if (value > 0) 1 else 0) }
       "dialTones" -> writing { put(Settings.System.DTMF_TONE_WHEN_DIALING, if (value > 0) 1 else 0) }
       "fontScale" -> writing { Settings.System.putFloat(context.contentResolver, Settings.System.FONT_SCALE, value.toFloat().coerceIn(0.85f, 1.3f)) }
-      // The slider is squared on its way to the phone, so the dim end gets most of the travel. Never to 0.
+      // With the automatic on, it stays on, and takes this for how bright the person likes it in this light.
       "brightness" -> writing {
-        val (min, max) = brightnessRange()
-        val p = value.coerceIn(0.0, 1.0)
+        val light = LockScreenService.instance?.light?.takeIf { it.wanted }
+        light?.byBar(value.toFloat())
         put(Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL) &&
-          put(Settings.System.SCREEN_BRIGHTNESS, (min + p * p * (max - min)).roundToInt().coerceIn(min, max))
+          put(Settings.System.SCREEN_BRIGHTNESS, AutoLight.valueOf(context, value.toFloat()))
       }
-      "autoBrightness" -> writing { put(Settings.System.SCREEN_BRIGHTNESS_MODE, if (value > 0) 1 else 0) }
+      "autoBrightness" -> writing {
+        val on = value > 0
+        LockScreenService.instance?.light?.switch(on) == true || put(Settings.System.SCREEN_BRIGHTNESS_MODE, if (on) 1 else 0)
+      }
       "rotation" -> writing { put(Settings.System.ACCELEROMETER_ROTATION, if (value > 0) 1 else 0) }
       "timeout" -> writing { put(Settings.System.SCREEN_OFF_TIMEOUT, number) }
       // 0 ring, 1 vibrate, 2 silent. Going to or from silent changes Do Not Disturb, which needs permission.
@@ -385,8 +374,6 @@ class ControlCenterModule : Module() {
     val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
     val status = battery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
     val tenths = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
-    val (min, max) = brightnessRange()
-    val brightness = system(Settings.System.SCREEN_BRIGHTNESS, min)
     val storage = runCatching { StatFs(Environment.getDataDirectory().path) }.getOrNull()
     val device = Names.bluetooth(context)
     val nfc = if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC)) NfcAdapter.getDefaultAdapter(context) else null
@@ -429,8 +416,8 @@ class ControlCenterModule : Module() {
       "canDnd" to notifications.isNotificationPolicyAccessGranted,
       "canWrite" to Settings.System.canWrite(context),
       "rotation" to (system(Settings.System.ACCELEROMETER_ROTATION, 0) == 1),
-      "brightness" to sqrt((brightness - min).coerceAtLeast(0).toDouble() / (max - min)).coerceIn(0.0, 1.0),
-      "autoBrightness" to (system(Settings.System.SCREEN_BRIGHTNESS_MODE, 0) == 1),
+      "brightness" to AutoLight.barOf(context, system(Settings.System.SCREEN_BRIGHTNESS, 0)).toDouble(),
+      "autoBrightness" to (LockScreenService.instance?.light?.wanted == true || system(Settings.System.SCREEN_BRIGHTNESS_MODE, 0) == 1),
       "timeout" to system(Settings.System.SCREEN_OFF_TIMEOUT, 0),
       "volumes" to listOf("media", "ring", "notification", "alarm", "call").map {
         val s = stream(it)!!

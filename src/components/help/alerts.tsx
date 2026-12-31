@@ -1,12 +1,16 @@
+import { CLEAR_STYLES, type ClearStyle } from '../../controlcenter/ClearButton';
 import { CLOCK, loadNc, saveNc, type NcLook } from '../../controlcenter/NcLook';
 import { unmuteApp, useMutedApps } from '../../controlcenter/muted';
 import { useSaved } from '../../controlcenter/useSaved';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { setKept, useKept } from '../../settings/kept';
 import { AppList, SmallIcon } from './AppList';
+import { Choice } from './choice';
 import { Go } from './Go';
 import { KeptSwitch, OneMoreStep, useService } from './service';
 import { Card, Footer, Hero, Row, SwitchRow, TINTS } from './ui';
+
+const CLEAR_IDS = CLEAR_STYLES.map((c) => c.id);
 
 /** How the Notification Center looks, the same on this page and the ones under it. */
 const useLook = () => useSaved<NcLook>('ncLook', loadNc, saveNc);
@@ -61,6 +65,7 @@ export function NotificationSettings() {
       <Card icons>
         <SwitchRow title="Large clock" icon="time" tint={TINTS.violet} value={look.clock > 0} onValueChange={(on) => change({ ...look, clock: on ? CLOCK.usual : 0 })} />
         <SwitchRow title="Group by app" icon="layers" tint={TINTS.orange} value={look.stack} onValueChange={(stack) => change({ ...look, stack })} />
+        <Choice title="Clear button" icon="close-circle" tint={TINTS.grey} options={CLEAR_IDS} value={look.clear} name={(id) => CLEAR_STYLES.find((c) => c.id === id)!.label} onChange={(clear: ClearStyle) => change({ ...look, clear })} />
       </Card>
       <Card icons>
         <Go page="words" title="Hide message words" value={look.hidden.length ? String(look.hidden.length) : 'None'} icon="eye-off" tint={TINTS.dark} />

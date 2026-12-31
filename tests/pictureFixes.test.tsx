@@ -3,7 +3,6 @@ import { createElement } from 'react';
 import { Animated, AppState, PermissionsAndroid, Platform, StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestInstance } from 'react-test-renderer';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
-import { Path } from 'react-native-svg';
 
 import { shared as mockFake } from './helpers';
 
@@ -53,7 +52,6 @@ import { BarWords } from '../src/design/BarWords';
 import { Clear, SafeArea } from '../src/design/SafeArea';
 import { BUTTONS, DEFAULT_LOCK, type LockConfig } from '../src/lockscreen/config';
 import { LockScreen } from '../src/lockscreen/LockScreen';
-import { RoundDigits } from '../src/lockscreen/RoundDigits';
 import { Crossing, SwipeHint } from '../src/lockscreen/SwipeHint';
 import { setThemeMode } from '../src/pixel/scheme';
 import { LOW, padOf } from '../src/widgets/parts/shared';
@@ -89,53 +87,6 @@ const words = (t: Tree) => JSON.stringify(t.toJSON());
 /** Whether these very words are written somewhere. */
 const written = (t: Tree, text: string) => t.root.findAll((n) => typeof n.type === 'string' && [n.props.children].flat().join('') === text).length > 0;
 const inside = (n: ReactTestInstance, style: object) => ({ ...StyleSheet.flatten(n.props.style), ...style });
-
-// ---------- The lock screen's clock ----------
-
-/** How far a drawn line goes to the left and to the right. */
-function reach(d: string) {
-  let x = 0;
-  let y = 0;
-  let last: [number, number] | null = null;
-  const xs: number[] = [];
-  const curve = (a: number[]) => {
-    const [x1, y1, x2, y2, x3, y3] = a;
-    void y1;
-    for (let t = 0; t <= 1; t += 0.02) xs.push((1 - t) ** 3 * x + 3 * (1 - t) ** 2 * t * x1 + 3 * (1 - t) * t * t * x2 + t ** 3 * x3);
-    last = [x2, y2];
-    [x, y] = [x3, y3];
-  };
-  for (const [, op, rest] of d.matchAll(/([MLCSHVZ])([^MLCSHVZ]*)/g)) {
-    const n = (rest.match(/-?[\d.]+/g) ?? []).map(Number);
-    if (op === 'M' || op === 'L') for (let i = 0; i < n.length; i += 2) [x, y] = [n[i], n[i + 1]];
-    else if (op === 'H') x = n[0];
-    else if (op === 'V') y = n[0];
-    else if (op === 'C') for (let i = 0; i < n.length; i += 6) curve(n.slice(i, i + 6));
-    else if (op === 'S') for (let i = 0; i < n.length; i += 4) curve([last ? 2 * x - last[0] : x, last ? 2 * y - last[1] : y, ...n.slice(i, i + 4)]);
-    if (op !== 'C' && op !== 'S') last = null;
-    xs.push(x);
-  }
-  return [Math.min(...xs), Math.max(...xs)];
-}
-
-test.each(['9:31', '11:11', '10:48', '4:02', '12:57', '8:36'])('the figures of %s stand the same way apart, and in the middle', async (time) => {
-  const t = await draw(<RoundDigits text={time} height={100} maxWidth={320} color="#FFFFFF" clarity={0.5} />);
-  // Drawn more than once (the glass, the rim): the first set of figures is enough.
-  const digits = [...time].filter((c) => c !== ':').length;
-  const figures = t.root.findAllByType(Path).slice(0, digits).map((p) => {
-    const [from, to] = reach(p.props.d as string);
-    return [p.props.x + from - 8.5, p.props.x + to + 8.5];
-  });
-  const svg = t.root.findAll((n) => typeof n.props.viewBox === 'string')[0];
-  const [left, , wide] = (svg.props.viewBox as string).split(' ').map(Number);
-  const colon = time.indexOf(':');
-  figures.slice(1).forEach(([from], i) => {
-    // Across the colon there is room for it and a space on either side.
-    const apart = from - figures[i][1] - (i + 1 === colon ? 18 + 15 : 0);
-    expect(Math.abs(apart - 15)).toBeLessThan(1.6);
-  });
-  expect(Math.abs(figures[0][0] - left - (left + wide - figures.at(-1)![1]))).toBeLessThan(1.6);
-});
 
 // ---------- The lock screen's notifications ----------
 

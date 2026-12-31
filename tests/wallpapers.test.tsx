@@ -138,7 +138,7 @@ test('the app comes as the Original theme; a changed clock or wallpaper is no lo
     applyTheme(id, state, update);
     expect(THEME_IDS.filter((t) => isWorn(t, state, loadLock()))).toEqual([id]);
   }
-  saveLock({ ...loadLock(), style: 'neon' });
+  saveLock({ ...loadLock(), finish: 'neon' });
   expect(isWorn('midnight', state, loadLock())).toBe(false);
   applyTheme('midnight', state, update);
   expect(isWorn('midnight', state, loadLock())).toBe(true);

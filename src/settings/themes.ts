@@ -1,5 +1,5 @@
 import { LauncherKit } from '../../modules/launcher-kit';
-import { loadLock, saveLock, STYLES, type ClockColor, type ClockStyle, type LockConfig } from '../lockscreen/config';
+import { loadLock, saveLock, type ClockColor, type LockConfig } from '../lockscreen/config';
 import { noted } from '../support/errorLog';
 import type { HomeOptions } from './homeOptions';
 
@@ -12,8 +12,8 @@ type Pack = {
   /** Behind the home screen and the lock screen. */
   wallpaper: string;
   iconShape: HomeOptions['iconShape'];
-  /** The lock screen: its clock style, and its colour. */
-  style: ClockStyle;
+  /** The lock screen: its clock, and its colour. */
+  clock: Pick<LockConfig, 'style' | 'font' | 'finish' | 'weight' | 'clockSize'>;
   color: ClockColor;
 };
 
@@ -23,35 +23,35 @@ export const THEMES: Record<ThemeId, Pack> = {
     name: 'Original',
     wallpaper: 'glass-burgundy',
     iconShape: 'system',
-    style: 'rounded',
+    clock: { style: 'big', font: 'soft', finish: 'glass', weight: 'regular', clockSize: 120 },
     color: 'lilac',
   },
   aurora: {
     name: 'Aurora',
     wallpaper: 'petals-violet',
     iconShape: 'system',
-    style: 'tall',
+    clock: { style: 'big', font: 'deco', finish: 'fade', weight: 'regular', clockSize: 110 },
     color: 'white',
   },
   sunset: {
     name: 'Sunset',
     wallpaper: 'petals-coral',
     iconShape: 'system',
-    style: 'tallGlass',
+    clock: { style: 'big', font: 'tall', finish: 'glass', weight: 'regular', clockSize: 240 },
     color: 'peach',
   },
   forest: {
     name: 'Forest',
     wallpaper: 'petals-fern',
     iconShape: 'system',
-    style: 'tall',
+    clock: { style: 'big', font: 'serif', finish: 'solid', weight: 'regular', clockSize: 120 },
     color: 'mint',
   },
   midnight: {
     name: 'Midnight',
     wallpaper: 'glass-black',
     iconShape: 'system',
-    style: 'compact',
+    clock: { style: 'small', font: 'classic', finish: 'solid', weight: 'heavy', clockSize: 120 },
     color: 'sky',
   },
 };
@@ -76,10 +76,10 @@ type Current = { theme: ThemeId; iconShape: HomeOptions['iconShape']; wallpaper?
 type Update = (patch: Current & { photo?: string }) => void;
 
 /** Whether both screens look as this theme made them: chosen, and nothing of it changed since. */
-export function isWorn(id: ThemeId, current: Current, lock: Pick<LockConfig, 'wallpaper' | 'style' | 'color'>): boolean {
+export function isWorn(id: ThemeId, current: Current, lock: Pick<LockConfig, 'wallpaper' | 'style' | 'font' | 'finish' | 'color'>): boolean {
   const pack = THEMES[id];
   const home = current.theme === id && !current.wallpaper && current.iconShape === pack.iconShape;
-  return home && (lock.wallpaper === pack.wallpaper || lock.wallpaper === 'same') && lock.style === pack.style && lock.color === pack.color;
+  return home && (lock.wallpaper === pack.wallpaper || lock.wallpaper === 'same') && lock.style === pack.clock.style && lock.font === pack.clock.font && lock.finish === pack.clock.finish && lock.color === pack.color;
 }
 
 /** Puts a theme on. The lock screen stays on or off, and keeps its widgets, notifications and buttons. */
@@ -98,7 +98,7 @@ export function applyTheme(id: ThemeId, current: Current, update: Update) {
     : { theme: current.theme, iconShape: current.iconShape, wallpaper: current.wallpaper, lock };
   // A theme brings its own wallpaper: it shows in place of a chosen one or a photo.
   update({ theme: id, iconShape: pack.iconShape, wallpaper: '' });
-  saveLock({ ...lock, ...STYLES.find((st) => st.id === pack.style)!.preset, color: pack.color, wallpaper: pack.wallpaper, style: pack.style });
+  saveLock({ ...lock, ...pack.clock, position: 'top', date: 'above', leadingZero: false, color: pack.color, wallpaper: pack.wallpaper });
   LauncherKit?.setSetting(BEFORE, JSON.stringify({ ...before, after: JSON.stringify(loadLock()) } satisfies Before));
 }
 

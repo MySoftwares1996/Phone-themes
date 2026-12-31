@@ -28,6 +28,9 @@ class LockScreenService : AccessibilityService() {
   private var strip: StatusStrip? = null
   private var volume: VolumeKeys? = null
   private var reminder: ChargeReminder? = null
+  /** The automatic brightness. */
+  var light: AutoLight? = null
+    private set
   private var cover: LockCover? = null
   /** The screen went dark, and nothing said yet that it is lit again; and when that was last told. */
   private var isDark = false
@@ -81,6 +84,7 @@ class LockScreenService : AccessibilityService() {
     runCatching { RecentApps.drop() }
     runCatching { strip?.screen(awake = false) }
     volume?.stop()
+    runCatching { light?.screen(false) }
     topSwipe?.sync(off = true)
     LockScreenActivity.screenOff(this)
     cover?.dark()
@@ -90,6 +94,7 @@ class LockScreenService : AccessibilityService() {
     if (!isDark || !LockScreenActivity.awake(this)) return
     isDark = false
     cover?.lit()
+    runCatching { light?.screen(true) }
     runCatching { strip?.screen(awake = true) }
     topSwipe?.sync()
     // Woken to the phone's own lock screen, the launcher's having been closed meanwhile.
@@ -134,6 +139,7 @@ class LockScreenService : AccessibilityService() {
     } else if (anew) runCatching { strip?.anew() }
     if (cover == null) cover = LockCover(this) { dark -> if (dark) dark() else lit() }.also { it.start() }
     if (reminder == null) reminder = ChargeReminder(this).also { runCatching { it.register() } }
+    if (light == null) light = AutoLight(this).also { made -> runCatching { made.start(!isDark) } }
     runCatching { RecentsOverride.ready(this) }
     HomeEdge.soon()
   }
@@ -167,6 +173,8 @@ class LockScreenService : AccessibilityService() {
     charging.remove()
     reminder?.let { runCatching { unregisterReceiver(it) } }
     reminder = null
+    runCatching { light?.stop() }
+    light = null
     if (watching) runCatching { unregisterReceiver(screen) }
     watching = false
     if (hearing) runCatching { unregisterReceiver(dialogs) }

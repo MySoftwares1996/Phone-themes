@@ -46,7 +46,7 @@ jest.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: ({ children }: { children: unknown }) => children,
 }));
 
-import { addScreen, chooseScreen, loadScreens, removeScreen, DEFAULT_LOCK, editorAsked, askForEditor, loadLock, lockScreenShown, normalizeLock, saveLock, STYLES, WIDGETS } from '../src/lockscreen/config';
+import { addScreen, chooseScreen, loadScreens, removeScreen, DEFAULT_LOCK, editorAsked, askForEditor, loadLock, lockScreenShown, normalizeLock, saveLock, DATES, STYLES, WIDGETS } from '../src/lockscreen/config';
 import { LockEditor } from '../src/lockscreen/LockEditor';
 import { LockScreen } from '../src/lockscreen/LockScreen';
 import { SavedScreens } from '../src/lockscreen/SavedScreens';
@@ -88,8 +88,8 @@ const layers = (tree: Tree, id: string) => {
 
 test('saved settings are made whole, and dropped choices fall back', () => {
   expect(loadLock()).toEqual(DEFAULT_LOCK);
-  const got = normalizeLock({ version: 5, style: 'compact', clockSize: 999, widgets: ['alarm', 'date', 'date'], left: 'dnd', wallpaper: 'nope' });
-  expect(got).toMatchObject({ style: 'compact', clockSize: 210, widgets: ['date'], left: DEFAULT_LOCK.left, wallpaper: 'glass-burgundy' });
+  const got = normalizeLock({ version: 6, style: 'small', clockSize: 999, widgets: ['alarm', 'date', 'date'], left: 'dnd', wallpaper: 'nope' });
+  expect(got).toMatchObject({ style: 'small', clockSize: 320, widgets: ['date'], left: DEFAULT_LOCK.left, wallpaper: 'glass-burgundy' });
 });
 
 test.each(STYLES.map((s) => s.id))('the %s clock style draws with its widgets', async (style) => {
@@ -149,8 +149,12 @@ test('the editor saves each choice at once', async () => {
   const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
   // Four things to change, by name at the foot; each opens one small panel.
   await tap(tree, 'Clock');
-  await tap(tree, 'Tall solid');
-  expect(loadLock()).toMatchObject({ style: 'tall', clockSize: 150 });
+  await tap(tree, 'Serif');
+  await tap(tree, 'Two lines');
+  expect(loadLock()).toMatchObject({ font: 'serif', style: 'lines', clockSize: 250 });
+  await tap(tree, 'Colour');
+  await tap(tree, 'Neon');
+  expect(loadLock().finish).toBe('neon');
   await tap(tree, 'Done');
   await tap(tree, 'Wallpaper');
   await tap(tree, 'Coral');
@@ -205,11 +209,27 @@ test('an older save gets the picture nearest to its scene; “Same as home” an
   for (const w of WALLPAPERS) expect(normalizeLock({ wallpaper: w.id }).wallpaper).toBe(w.id);
 });
 
-test('a clock style that is gone becomes the usual one, keeping the colour', () => {
-  expect(normalizeLock({ version: 5, style: 'stacked', color: 'rose', font: 'light', clockSize: 56 })).toMatchObject({ style: 'rounded', color: 'rose', font: 'stretch', clockSize: 120 });
-  // A save from before the rounded glass clock takes it once; what is chosen afterwards stays.
-  expect(normalizeLock({ version: 4, style: 'tall', color: 'rose' })).toMatchObject({ style: 'rounded', color: 'lilac' });
-  expect(normalizeLock({ version: 5, style: 'tall', color: 'rose' })).toMatchObject({ style: 'tall', color: 'rose' });
+test('a clock from before becomes the new one nearest to it, keeping colour, date and all else', () => {
+  const old = (style: string, more = {}) => normalizeLock({ version: 5, style, color: 'rose', date: 'below', font: 'stretch', weight: 'light', clockSize: 120, ...more });
+  expect(old('rounded')).toMatchObject({ style: 'big', font: 'soft', finish: 'glass', weight: 'regular', clockSize: 120, color: 'rose', date: 'below', version: 6 });
+  expect(old('tallGlass')).toMatchObject({ style: 'big', font: 'tall', finish: 'glass', weight: 'regular', clockSize: 264 });
+  expect(old('tall', { font: 'serif', weight: 'bold', finish: 'texture' })).toMatchObject({ font: 'serif', finish: 'fade', weight: 'heavy' });
+  expect(old('compact')).toMatchObject({ style: 'small', font: 'classic' });
+  expect(old('side')).toMatchObject({ style: 'lines', clockSize: 264 });
+  expect(['serif', 'outline', 'neon', 'duo', 'digital'].map((s) => [old(s).font, old(s).finish].join(' '))).toEqual(['serif solid', 'classic outline', 'tube neon', 'classic duo', 'dots solid']);
+  // One that was gone already, and what is no style at all: the usual one.
+  for (const gone of ['stacked', 'toString']) expect(old(gone, { clockSize: 56 })).toMatchObject({ style: 'big', font: 'soft', finish: 'glass', color: 'rose', clockSize: 120 });
+  // A save from before the rounded glass clock takes that once; what is chosen afterwards stays.
+  expect(normalizeLock({ version: 4, style: 'tall', color: 'rose' })).toMatchObject({ font: 'soft', finish: 'glass', color: 'lilac' });
+  const now = normalizeLock({ ...DEFAULT_LOCK, style: 'lines', font: 'telugu', finish: 'duo', date: 'leaf' });
+  expect(normalizeLock(now)).toEqual(now);
+});
+
+test.each(DATES.map((d) => d.id))('the date as “%s” is there with the clock, once', async (date) => {
+  const tree = await draw(createElement(LockScreen, { config: { ...DEFAULT_LOCK, date } }));
+  const said = tree.root.findAll((n) => typeof n.type === 'string' && typeof n.props.accessibilityLabel === 'string').map((n) => n.props.accessibilityLabel as string);
+  expect(said.some((l) => /^\d{1,2}:\d\d$/.test(l))).toBe(true);
+  expect(said.filter((l) => /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(l))).toHaveLength(date === 'hidden' ? 0 : 1);
 });
 
 test('editing on the screen: widgets and buttons are added, moved and taken off, and Cancel puts it back', async () => {
@@ -246,7 +266,7 @@ test('a tap on the clock or the date opens the panel for it', async () => {
   const onClose = jest.fn();
   const tree = await draw(createElement(LockEditor, { onClose }));
   await tap(tree, 'Font and colour');
-  await tap(tree, 'Outline');
+  await tap(tree, 'Dots');
   // One panel for the whole clock, in four short parts.
   await tap(tree, 'Colour');
   await tap(tree, 'Rose');
@@ -256,10 +276,10 @@ test('a tap on the clock or the date opens the panel for it', async () => {
   await tap(tree, 'Wallpaper');
   await tap(tree, 'Depth');
   await tap(tree, 'Slow movement');
-  expect(loadLock()).toMatchObject({ style: 'outline', color: 'rose', position: 'middle', depth: false, live: false });
+  expect(loadLock()).toMatchObject({ font: 'dots', color: 'rose', position: 'middle', depth: false, live: false });
   await tap(tree, 'Done');
   await tap(tree, 'Edit date');
-  await tap(tree, 'Date: Hidden');
+  await tap(tree, 'Hidden');
   expect(loadLock().date).toBe('hidden');
   await tap(tree, '24-hour clock');
   expect(loadLock().hour24).toBe(true);
@@ -271,7 +291,7 @@ test('a tap on the clock or the date opens the panel for it', async () => {
 });
 
 test('the small clock has no size to change, and says so', async () => {
-  saveLock({ ...DEFAULT_LOCK, style: 'compact' });
+  saveLock({ ...DEFAULT_LOCK, style: 'small' });
   const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
   await tap(tree, 'Clock');
   await tap(tree, 'Size');

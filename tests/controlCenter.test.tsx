@@ -1,3 +1,4 @@
+import { CLEAR_STYLES, ClearButton } from '../src/controlcenter/ClearButton';
 import { AppState, Dimensions, PanResponder, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
 import { dropIndex, moveTo } from '../src/controlcenter/EditGrid';
 // Both centres and their pages in Settings: the logic, and the screens against a stand-in for the Android side.
@@ -895,6 +896,8 @@ test('one notification is cleared by touch and hold, a closed stack all at once,
   const gone: string[] = [];
   const n = (key: string, packageName = key) => ({ key, packageName, appName: packageName, title: key, text: '', postTime: 1, secret: false, clearable: true });
   kit.dismissNotification = (k: string) => gone.push(k);
+  // The button for all of them beside the title, so that "Clear" is the held one's alone.
+  jest.spyOn(kit, 'getSetting').mockImplementation((key) => (key === 'ncLook' ? JSON.stringify({ clear: 'cross' }) : null));
   await act(async () => {
     r = create(<Now items={[n('one'), n('two'), n('three'), n('a1', 'Chat'), n('a2', 'Chat'), n('a3', 'Chat')]} onOpened={() => {}} />);
   });
@@ -918,6 +921,40 @@ test('one notification is cleared by touch and hold, a closed stack all at once,
   await act(async () => cards()[0].props.onLongPress());
   await press('Clear all 3');
   expect(gone).toEqual(['one', 'two', 'three', 'a1', 'a2', 'a3']);
+  jest.mocked(kit.getSetting).mockRestore();
+});
+
+test('at the foot: torch, Do not disturb, the button that clears all, camera; it is gone with nothing to clear', async () => {
+  const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
+  const gone: string[] = [];
+  kit.dismissNotification = (k: string) => gone.push(k);
+  const n = (key: string, clearable: boolean) => ({ key, packageName: key, appName: key, title: key, text: '', postTime: 1, secret: false, clearable, rings: !clearable });
+  await act(async () => {
+    r = create(<Now items={[n('one', true), n('call', false), n('two', true)]} onOpened={() => {}} />);
+  });
+  const row = () => {
+    const names = ['Torch', 'Do not disturb', 'Clear all', 'Camera'];
+    return r!.root.findAll((x) => typeof x.type === 'string' && names.includes(x.props.accessibilityLabel)).map((x) => x.props.accessibilityLabel);
+  };
+  expect(row()).toEqual(['Torch', 'Do not disturb', 'Clear all', 'Camera']);
+  await press('Clear all');
+  expect(gone).toEqual(['one', 'two']);
+  await act(async () => r!.update(<Now items={[n('call', false)]} onOpened={() => {}} />));
+  expect(row()).toEqual(['Torch', 'Do not disturb', 'Camera']);
+});
+
+test.each(CLEAR_STYLES.map((c) => c.id))('the clear button as “%s” clears', async (kind) => {
+  const onClear = jest.fn();
+  await act(async () => {
+    r = create(<ClearButton kind={kind} count={3} look={{}} onClear={onClear} />);
+  });
+  await press('Clear all');
+  // The one with two taps asks first.
+  if (kind === 'two') {
+    expect(onClear).not.toHaveBeenCalled();
+    await press('Clear all, tap to confirm');
+  }
+  expect(onClear).toHaveBeenCalledTimes(1);
 });
 
 /**

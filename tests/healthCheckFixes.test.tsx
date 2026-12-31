@@ -217,7 +217,7 @@ test('HC-08: Cancel on a resting app leaves the screen it was tapped in', async 
 });
 
 test('HC-09: the editor’s preview keeps to the same large-text limit as the lock screen', async () => {
-  const r = await show(<LockScreen config={loadLock()} preview />);
+  const r = await show(<LockScreen config={{ ...loadLock(), widgets: ['battery'] }} preview />);
   // The words as Android gets them. Plain values only: a failure that prints screen nodes never finishes.
   const caps = r.root
     .findAll((n) => (n.type as unknown) === 'Text')
@@ -231,7 +231,7 @@ test('lock screen card: off unless added, and names stay hidden until chosen', a
   store.set('note:n1', JSON.stringify('Shopping\n[x] bread\n[ ] Buy milk\n[ ] Pay the bill'));
   // Saved by the version where the card was there to begin with.
   store.set('lockStyle', JSON.stringify({ version: 3, widgets: ['event', 'weather', 'note', 'buds'], widgetsLow: true, wallpaper: 'same' }));
-  expect(loadLock()).toMatchObject({ version: 5, widgets: [], names: false, wallpaper: 'same' });
+  expect(loadLock()).toMatchObject({ version: 6, widgets: [], names: false, wallpaper: 'same' });
   expect(loadLock()).not.toHaveProperty('widgetsLow');
   const bare = words(await show(<LockScreen config={loadLock()} />));
   expect(bare).not.toContain('Nothing in your note');

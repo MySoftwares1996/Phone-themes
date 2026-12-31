@@ -6,33 +6,35 @@ import { readChoice } from '../wallpaper/wallpapers';
 
 /** Everything about the theme's lock screen the user can change (Settings › Lock screen › Customize). */
 
-export type ClockFont = 'bold' | 'thin' | 'light' | 'stretch' | 'mono' | 'serif' | 'glass';
+/** Whose figures and letters, for the clock and the date (`Face.tsx`). */
+export type ClockFont = 'classic' | 'soft' | 'tall' | 'wide' | 'serif' | 'slab' | 'stencil' | 'bubble' | 'deco' | 'lines' | 'tube' | 'dots' | 'swing' | 'brush' | 'hindi' | 'telugu';
 export type ClockColor = 'white' | 'peach' | 'sky' | 'mint' | 'rose' | 'gold' | 'lilac' | 'sunset' | 'rainbow';
 export type InfoLine = 'weather' | 'event' | 'date';
 export type LockWidget = 'weather' | 'battery' | 'buds' | 'event' | 'world' | 'unread' | 'date' | 'note' | 'highlow' | 'week' | 'year' | 'storage' | 'sound' | 'network' | 'steps';
 export type LockButton = 'torch' | 'camera' | 'timer' | 'calculator' | 'lens' | 'recorder' | 'none';
 export type NoteStyle = 'count' | 'stack' | 'list';
 export type NotePrivacy = 'hide' | 'show' | 'none';
-export type ClockStyle = 'tallGlass' | 'tall' | 'compact' | 'rounded' | 'serif' | 'outline' | 'neon' | 'duo' | 'digital' | 'side';
-export type ClockWeight = 'thin' | 'light' | 'regular' | 'bold' | 'heavy';
+/** Large in one line, hours over minutes, or small beside the date. */
+export type ClockStyle = 'big' | 'lines' | 'small';
+export type ClockWeight = 'light' | 'regular' | 'heavy';
 export type ClockPlace = 'top' | 'middle' | 'lower';
-export type DatePlace = 'above' | 'below' | 'hidden';
+/** A line over or under the clock, the day in large, a calendar's leaf, a glass chip, or beside the clock. */
+export type DatePlace = 'above' | 'below' | 'day' | 'leaf' | 'chip' | 'beside' | 'hidden';
 /** Where the widget row sits. */
 export type WidgetPlace = 'top' | 'bottom';
-export type ClockFinish = 'contrast' | 'texture';
+export type ClockFinish = 'glass' | 'solid' | 'fade' | 'outline' | 'neon' | 'duo';
 
 export type LockConfig = {
-  /** The whole look of the clock; picking one also sets the fine-tuning below to that look's own. */
   style: ClockStyle;
   font: ClockFont;
   color: ClockColor;
-  /** Contrast is solid digits; Texture lets the wallpaper show softly through them. */
+  /** What the figures are made of. */
   finish: ClockFinish;
-  /** How solid the Tall glass digits are, 0 (clearest) to 1. */
+  /** How solid glass figures are, 0 (clearest) to 1. */
   clarity: number;
   /** The music card with a big cover and controls of its own row. */
   bigMedia: boolean;
-  /** How tall the clock is, CLOCK_MIN to CLOCK_MAX. */
+  /** How tall the clock is at most, CLOCK_MIN to CLOCK_MAX. */
   clockSize: number;
   weight: ClockWeight;
   position: ClockPlace;
@@ -76,23 +78,23 @@ export type LockConfig = {
   live: boolean;
   /** Whether the summary card names the next event and the note's words; anyone holding the phone can read them. */
   names: boolean;
-  /** 4 since the card at the foot is off unless added; 5 since the rounded glass clock is the one to begin with. */
+  /** 4 since the card at the foot is off unless added; 5 since the rounded glass clock is the one to begin with; 6 since the clock has faces of its own. */
   version: number;
 };
 
 export const MAX_WIDGETS = 5;
 export const CLOCK_MIN = 40;
-export const CLOCK_MAX = 210;
+export const CLOCK_MAX = 320;
 
 export const DEFAULT_LOCK: LockConfig = {
-  style: 'rounded',
-  font: 'stretch',
+  style: 'big',
+  font: 'soft',
   color: 'lilac',
-  finish: 'contrast',
+  finish: 'glass',
   clarity: 0.3,
   bigMedia: true,
   clockSize: 120,
-  weight: 'light',
+  weight: 'regular',
   position: 'top',
   date: 'above',
   hour24: false,
@@ -117,8 +119,42 @@ export const DEFAULT_LOCK: LockConfig = {
   depth: true,
   live: true,
   names: false,
-  version: 5,
+  version: 6,
 };
+
+/** The clocks from before version 6, each as the new one nearest to it. */
+const OLD_STYLES: Record<string, Pick<LockConfig, 'style' | 'font' | 'finish'> & Partial<Pick<LockConfig, 'weight'>>> = {
+  tallGlass: { style: 'big', font: 'tall', finish: 'glass' },
+  tall: { style: 'big', font: 'tall', finish: 'solid' },
+  compact: { style: 'small', font: 'classic', finish: 'solid', weight: 'heavy' },
+  rounded: { style: 'big', font: 'soft', finish: 'glass', weight: 'regular' },
+  serif: { style: 'big', font: 'serif', finish: 'solid', weight: 'regular' },
+  outline: { style: 'big', font: 'classic', finish: 'outline', weight: 'heavy' },
+  neon: { style: 'big', font: 'tube', finish: 'neon', weight: 'regular' },
+  duo: { style: 'big', font: 'classic', finish: 'duo', weight: 'heavy' },
+  digital: { style: 'big', font: 'dots', finish: 'solid', weight: 'regular' },
+  side: { style: 'lines', font: 'classic', finish: 'solid', weight: 'light' },
+};
+/** The fonts the two tall ones could have. */
+const OLD_FONTS: Record<string, ClockFont> = { bold: 'classic', thin: 'classic', light: 'classic', stretch: 'tall', mono: 'dots', serif: 'serif', glass: 'classic' };
+const OLD_WEIGHTS: Record<string, ClockWeight> = { thin: 'light', light: 'light', regular: 'regular', bold: 'heavy', heavy: 'heavy' };
+
+function fromOld(s: Record<string, unknown>, size: number): Partial<LockConfig> {
+  const id = String(s.style ?? '');
+  const now = Object.hasOwn(OLD_STYLES, id) ? OLD_STYLES[id] : null;
+  // One that was gone already.
+  if (!now) return { style: DEFAULT_LOCK.style, font: DEFAULT_LOCK.font, finish: DEFAULT_LOCK.finish, weight: DEFAULT_LOCK.weight, clockSize: DEFAULT_LOCK.clockSize };
+  const tall = id === 'tall' || id === 'tallGlass';
+  return {
+    weight: OLD_WEIGHTS[String(s.weight)] ?? 'light',
+    ...now,
+    // Their light was as strong as the regular of today.
+    ...(tall ? { font: OLD_FONTS[String(s.font)] ?? 'tall', weight: s.weight === 'heavy' || s.weight === 'bold' ? 'heavy' : 'regular' } : {}),
+    ...(id === 'tall' && s.finish === 'texture' ? { finish: 'fade' } : {}),
+    // Those were drawn out to more than twice their size.
+    clockSize: Math.min(CLOCK_MAX, Math.round(tall || id === 'side' ? size * 2.2 : size)),
+  };
+}
 
 /** Saved settings from any version, made whole (new fields get their defaults, unknown values are dropped). */
 export function normalizeLock(saved: unknown): LockConfig {
@@ -130,21 +166,19 @@ export function normalizeLock(saved: unknown): LockConfig {
     : DEFAULT_LOCK.widgets;
   const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
   // Saved before clock sizes: Normal and Tall become 104 and 136.
-  const size = typeof s.clockSize === 'number' ? s.clockSize : s.size === 'tall' ? 136 : DEFAULT_LOCK.clockSize;
-  // A clock style that is gone (Classic, Stacked and the others): Tall glass, with its own font and size.
-  const gone = !!s.style && !STYLE_IDS.includes(s.style);
+  const size = Math.min(CLOCK_MAX, Math.max(CLOCK_MIN, typeof s.clockSize === 'number' ? s.clockSize : s.size === 'tall' ? 136 : DEFAULT_LOCK.clockSize));
   const several = readTurns(s.several);
   const made: LockConfig = {
     style: pick(s.style, STYLE_IDS, DEFAULT_LOCK.style),
     font: pick(s.font, FONT_IDS, DEFAULT_LOCK.font),
     color: pick(s.color, COLOR_IDS, DEFAULT_LOCK.color),
-    finish: pick(s.finish, ['contrast', 'texture'] as const, DEFAULT_LOCK.finish),
+    finish: pick(s.finish, FINISH_IDS, DEFAULT_LOCK.finish),
     clarity: typeof s.clarity === 'number' ? Math.min(1, Math.max(0, s.clarity)) : DEFAULT_LOCK.clarity,
     bigMedia: bool(s.bigMedia, DEFAULT_LOCK.bigMedia),
-    clockSize: Math.round(Math.min(CLOCK_MAX, Math.max(CLOCK_MIN, size))),
+    clockSize: Math.round(size),
     weight: pick(s.weight, WEIGHT_IDS, DEFAULT_LOCK.weight),
     position: pick(s.position, ['top', 'middle', 'lower'] as const, DEFAULT_LOCK.position),
-    date: pick(s.date, ['above', 'below', 'hidden'] as const, DEFAULT_LOCK.date),
+    date: pick(s.date, DATE_IDS, DEFAULT_LOCK.date),
     hour24: bool(s.hour24, DEFAULT_LOCK.hour24),
     leadingZero: bool(s.leadingZero, DEFAULT_LOCK.leadingZero),
     info: pick(s.info, ['weather', 'event', 'date'] as const, DEFAULT_LOCK.info),
@@ -171,78 +205,45 @@ export function normalizeLock(saved: unknown): LockConfig {
     depth: bool(s.depth, DEFAULT_LOCK.depth),
     live: bool(s.live, DEFAULT_LOCK.live),
     names: bool(s.names, DEFAULT_LOCK.names),
-    version: 5,
+    version: 6,
   };
+  const from = typeof s.version === 'number' ? s.version : 0;
   // The rounded glass clock was asked for as the one to begin with: saves from before take it once.
-  if (saved && (s.version ?? 0) < 5) Object.assign(made, { style: 'rounded', color: 'lilac', clarity: DEFAULT_LOCK.clarity, clockSize: DEFAULT_LOCK.clockSize });
-  if (!gone) return made;
-  const { font, weight, clockSize, leadingZero } = DEFAULT_LOCK;
-  return { ...made, font, weight, clockSize, leadingZero };
+  if (saved && from < 5) return { ...made, ...fromOld({ style: 'rounded' }, DEFAULT_LOCK.clockSize), color: 'lilac', clarity: DEFAULT_LOCK.clarity };
+  return saved && from < 6 && s.style ? { ...made, ...fromOld(s, size) } : made;
 }
 
-/** The styles, each with the fine-tuning it brings (colours, widgets, notifications and buttons stay). */
+/** How the clock stands, each with the size it looks best at. */
 export const STYLES: { id: ClockStyle; label: string; preset: Partial<LockConfig> }[] = [
-  {
-    id: 'tallGlass',
-    label: 'Tall glass',
-    preset: { font: 'stretch', weight: 'light', clockSize: 150, position: 'top', date: 'above', leadingZero: false },
-  },
-  {
-    id: 'tall',
-    label: 'Tall solid',
-    preset: { font: 'stretch', weight: 'light', clockSize: 150, position: 'top', date: 'above', leadingZero: false },
-  },
-  {
-    id: 'compact',
-    label: 'Small on top',
-    preset: { position: 'top', date: 'above', leadingZero: false },
-  },
-  {
-    id: 'rounded',
-    label: 'Rounded',
-    preset: { clockSize: 120, position: 'top', date: 'above', leadingZero: false },
-  },
-  {
-    id: 'serif',
-    label: 'Serif',
-    preset: { clockSize: 130, position: 'top', date: 'above', leadingZero: false },
-  },
-  {
-    id: 'outline',
-    label: 'Outline',
-    preset: { clockSize: 130, position: 'top', date: 'above', leadingZero: false },
-  },
-  {
-    id: 'neon',
-    label: 'Neon',
-    preset: { clockSize: 120, position: 'top', date: 'above', leadingZero: false },
-  },
-  {
-    id: 'duo',
-    label: 'Two colours',
-    preset: { clockSize: 130, position: 'top', date: 'above', leadingZero: false },
-  },
-  {
-    id: 'digital',
-    label: 'Digital',
-    preset: { clockSize: 110, position: 'top', date: 'above', leadingZero: false },
-  },
-  {
-    id: 'side',
-    label: 'Side',
-    preset: { clockSize: 130, position: 'top', date: 'above', leadingZero: true },
-  },
+  { id: 'big', label: 'Large', preset: { clockSize: 120 } },
+  { id: 'lines', label: 'Two lines', preset: { clockSize: 250 } },
+  { id: 'small', label: 'Small', preset: {} },
 ];
 const STYLE_IDS = STYLES.map((s) => s.id);
 
-export const WEIGHTS: { id: ClockWeight; label: string }[] = [
-  { id: 'thin', label: 'Thin' },
-  { id: 'light', label: 'Light' },
-  { id: 'regular', label: 'Regular' },
-  { id: 'bold', label: 'Bold' },
-  { id: 'heavy', label: 'Heavy' },
+export const FINISHES: { id: ClockFinish; label: string }[] = [
+  { id: 'glass', label: 'Glass' },
+  { id: 'solid', label: 'Colour' },
+  { id: 'fade', label: 'Fade' },
+  { id: 'outline', label: 'Outline' },
+  { id: 'neon', label: 'Neon' },
+  { id: 'duo', label: 'Two colours' },
 ];
-const WEIGHT_IDS = WEIGHTS.map((w) => w.id);
+const FINISH_IDS = FINISHES.map((f) => f.id);
+
+export const DATES: { id: DatePlace; label: string }[] = [
+  { id: 'above', label: 'Line above' },
+  { id: 'below', label: 'Line below' },
+  { id: 'day', label: 'Big day' },
+  { id: 'leaf', label: 'Calendar leaf' },
+  { id: 'chip', label: 'Glass chip' },
+  { id: 'beside', label: 'Beside' },
+  { id: 'hidden', label: 'Hidden' },
+];
+const DATE_IDS = DATES.map((d) => d.id);
+
+export const WEIGHTS: ClockWeight[] = ['light', 'regular', 'heavy'];
+const WEIGHT_IDS = WEIGHTS;
 
 /** "9:04", "09:04" or "21:04", as chosen. */
 export function clockText(now: Date, config: Pick<LockConfig, 'hour24' | 'leadingZero'>): string {
@@ -253,14 +254,25 @@ export function clockText(now: Date, config: Pick<LockConfig, 'hour24' | 'leadin
 }
 
 export const FONTS: { id: ClockFont; label: string }[] = [
-  { id: 'bold', label: 'Bold' },
-  { id: 'thin', label: 'Thin' },
-  { id: 'light', label: 'Light' },
-  { id: 'stretch', label: 'Stretch' },
-  { id: 'mono', label: 'Mono' },
+  { id: 'classic', label: 'Classic' },
+  { id: 'soft', label: 'Soft' },
+  { id: 'tall', label: 'Tall' },
+  { id: 'wide', label: 'Wide' },
   { id: 'serif', label: 'Serif' },
-  { id: 'glass', label: 'Glass' },
+  { id: 'slab', label: 'Slab' },
+  { id: 'stencil', label: 'Stencil' },
+  { id: 'bubble', label: 'Bubble' },
+  { id: 'deco', label: 'Deco' },
+  { id: 'lines', label: 'Lines' },
+  { id: 'tube', label: 'Tube' },
+  { id: 'dots', label: 'Dots' },
+  { id: 'swing', label: 'Swing' },
+  { id: 'brush', label: 'Brush' },
+  { id: 'hindi', label: 'Hindi' },
+  { id: 'telugu', label: 'Telugu' },
 ];
+/** Those that come in three thicknesses. */
+export const THICKNESS: ReadonlySet<ClockFont> = new Set(['classic', 'soft', 'tall', 'wide', 'serif', 'stencil', 'hindi', 'telugu']);
 const FONT_IDS = FONTS.map((f) => f.id);
 
 /** A plain colour, or (sunset, rainbow) top-to-bottom colours. */

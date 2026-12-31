@@ -72,7 +72,7 @@ import {
 import { tellLockPicture } from '../wallpaper/phone';
 import { countUnlock, useUnlocks } from '../wallpaper/turns';
 import { LockBackdrop, LockFront, useHang, wallpaperOf } from './LockWallpaper';
-import { LockClock, type ClockLook } from './LockClock';
+import { clockSizeWith, clockWidthWith, LockClock, LockDate, Together, type ClockLook } from './LockClock';
 import { front } from '../dialer/native';
 import { Crossing, SwipeHint } from './SwipeHint';
 
@@ -1109,13 +1109,12 @@ function LockPage({
   // Night or on the charger: a smaller, darker clock with the charge and the next alarm under it.
   const glance = config.glance && !preview && (night || !!status?.charging);
   const dim = config.dim + (config.nightDim && night ? 0.28 : 0) + (glance ? 0.1 : 0);
-  const date = now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
   const stale = weather && weatherAge(weather.at, now.getTime());
   const extra =
     config.info === 'weather' && weather && !config.widgets.includes('weather')
-      ? `  ·  ${describeWeather(weather.code).label} ${weather.temp}°${stale ? ` (${stale})` : ''}`
+      ? `${describeWeather(weather.code).label} ${weather.temp}°${stale ? ` (${stale})` : ''}`
       : config.info === 'event' && event && !config.widgets.includes('event')
-        ? `  ·  ${eventWhen(event, now).line}`
+        ? eventWhen(event, now).line
         : '';
   const look: ClockLook = {
     style: config.style,
@@ -1124,7 +1123,7 @@ function LockPage({
     finish: config.finish,
     clarity: config.clarity,
     weight: config.weight,
-    size: glance ? Math.min(config.clockSize, 110) : config.clockSize,
+    size: glance ? Math.min(config.clockSize, config.style === 'lines' ? 190 : 110) : config.clockSize,
   };
   // A photo hangs where it hangs: a clock further down would be behind what is on it.
   const low = config.position === 'middle' || config.position === 'lower';
@@ -1141,9 +1140,14 @@ function LockPage({
     setSeen((was) => (was && Math.abs(was.top - top) < 1 && Math.abs(was.foot - top - p.tall) < 1 ? was : { top, foot: top + p.tall }));
   };
   const about = insets.top + (edit ? 60 : 8) + 17 + clockTop + (dateAt === 'above' ? 35 : 4);
-  const stretchedClock = look.style === 'tallGlass' || look.style === 'tall';
-  const clockAt = seen ?? { top: about, foot: about + Math.min(clockMost, stretchedClock ? Math.max(120, look.size * 2.2) : look.size * 1.05) };
-  const hang = useHang(picture, { width, height }, depth && config.style !== 'compact' ? clockAt : null, { moving, still: preview });
+  // Only a large clock may have the wallpaper's front over its foot: small words there would be lost.
+  const together = config.style === 'small' || dateAt === 'day' || dateAt === 'leaf' || dateAt === 'beside';
+  // In the editor each of the two has a frame round it.
+  const wide = width - (edit && together ? 90 : 40);
+  const whole = seen ?? { top: about, foot: about + Math.min(clockMost, look.size) };
+  // In two lines only the lower one may be behind the wallpaper's front, and no more of it than of a clock in one.
+  const clockAt = look.style === 'lines' ? { top: (whole.top + whole.foot) / 2, foot: whole.foot } : whole;
+  const hang = useHang(picture, { width, height }, depth && config.style !== 'small' && dateAt !== 'day' ? clockAt : null, { moving, still: preview });
   // Told once it hangs still: what hides the phone's own lock screen for as long as this one is not there yet.
   const { photo } = background;
   const place = hang?.place ?? null;
@@ -1157,18 +1161,13 @@ function LockPage({
   }, [own, picture?.id, photo, place?.left, place?.top, place?.width, dim]);
   // The clock rises a little faster than the page on the swipe up, for depth.
   const clockLift = lift.interpolate({ inputRange: [-height, 0], outputRange: [reduce ? 0 : -height * 0.15, 0], extrapolate: 'clamp' });
-  const infoLine = (
-    <Text style={styles.info} numberOfLines={1}>
-      {date}
-      {extra}
-    </Text>
-  );
+  const infoLine = <LockDate now={now} look={look} place={config.style === 'small' ? 'above' : dateAt} extra={together ? '' : extra} maxWidth={config.style === 'small' ? wide * 0.55 : dateAt === 'beside' ? wide * 0.3 : wide} />;
   const clock = (
     <LockClock
       now={now}
       format={(d) => clockText(d, config)}
-      look={look}
-      maxWidth={width - 40}
+      look={{ ...look, size: clockSizeWith(dateAt, look) }}
+      maxWidth={clockWidthWith(dateAt, look.style, wide)}
       maxHeight={clockMost}
     />
   );
@@ -1202,7 +1201,7 @@ function LockPage({
   };
   // In the editor the date is a part of its own to tap, and is there to tap even while hidden.
   const dateLine = edit ? (
-    <Pressable accessibilityRole="button" accessibilityLabel="Edit date" onPress={edit.onDate} style={styles.dateEdit}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Edit date" onPress={edit.onDate} style={[styles.dateEdit, together && config.date !== 'hidden' && styles.beside]}>
       <Tag>Date</Tag>
       {config.date === 'hidden' ? <Text style={styles.countText}>DATE HIDDEN</Text> : infoLine}
     </Pressable>
@@ -1234,7 +1233,7 @@ function LockPage({
     </Region>
   );
   // The most the size can usefully be: beyond it the digits are as tall as this screen lets them.
-  const tallest = Math.min(CLOCK_MAX, Math.ceil((height * 0.4) / 2.2));
+  const tallest = Math.min(CLOCK_MAX, Math.ceil(height * 0.4));
 
   // Full: the charger is still in, but nothing charges any more.
   const glanceLine = !status?.charging ? '' : status.battery === 100 ? 'Fully charged' : `⚡ Charging${status.battery != null ? ` · ${status.battery}%` : ''}`;
@@ -1334,39 +1333,33 @@ function LockPage({
           <Region preview={preview} id="clock" selected={selected} onRegion={onRegion} style={[styles.clockArea, { marginTop: clockTop }]} onPlace={(area) => measure({ area })}>
             <Arrives order={1}>
             <Animated.View style={{ transform: [{ translateY: clockLift }] }}>
-              {config.style === 'compact' ? (
-                <View style={styles.compact} accessible={!edit} accessibilityRole="header">
-                  {edit ? (
-                    <Pressable accessibilityRole="button" accessibilityLabel="Font and colour" onPress={edit.onClock} style={styles.clockEdit}>
-                      <Tag>Clock</Tag>
-                      <Text style={styles.compactTime}>{clockText(now, config)}</Text>
-                    </Pressable>
-                  ) : (
-                    <Text style={styles.compactTime}>{clockText(now, config)}</Text>
-                  )}
-                  {(config.date !== 'hidden' || !!edit) && dateLine}
-                </View>
-              ) : (
-                <>
-                  {/* Clear of the tall digits, which start at the very top of their own box. */}
-                  {dateAt === 'above' && <View style={styles.dateAbove}>{dateLine}</View>}
-                  <View onLayout={(e) => measure({ box: e.nativeEvent.layout.y, tall: e.nativeEvent.layout.height })}>
-                    {edit ? (
-                      <Pressable accessibilityRole="button" accessibilityLabel="Font and colour" onPress={edit.onClock} style={styles.clockEdit}>
+              {/* Clear of the figures, which start at the very top of their own box. */}
+              {!together && (dateAt === 'above' || dateAt === 'chip') && <View style={styles.dateAbove}>{dateLine}</View>}
+              <View onLayout={(e) => measure({ box: e.nativeEvent.layout.y, tall: e.nativeEvent.layout.height })}>
+                <Together
+                  now={now}
+                  look={look}
+                  place={dateAt}
+                  extra={extra}
+                  maxWidth={wide}
+                  date={(config.date !== 'hidden' || !!edit) && dateLine}
+                  clock={
+                    edit ? (
+                      <Pressable accessibilityRole="button" accessibilityLabel="Font and colour" onPress={edit.onClock} style={[styles.clockEdit, together && styles.beside]}>
                         <Tag>Clock</Tag>
                         {clock}
                       </Pressable>
                     ) : (
                       clock
-                    )}
-                  </View>
-                  {(dateAt === 'below' || (!!edit && config.date === 'hidden')) && dateLine}
-                </>
-              )}
+                    )
+                  }
+                />
+              </View>
+              {!together && (dateAt === 'below' || (!!edit && config.date === 'hidden')) && <View style={styles.dateBelow}>{dateLine}</View>}
             </Animated.View>
             </Arrives>
           </Region>
-          {edit && config.style !== 'compact' && <Grip label="Clock height" value={Math.min(config.clockSize, tallest)} min={CLOCK_MIN} max={tallest} per={2.2} onChange={edit.onResize} />}
+          {edit && config.style !== 'small' && <Grip label="Clock height" value={Math.min(config.clockSize, tallest)} min={CLOCK_MIN} max={tallest} per={1} onChange={edit.onResize} />}
         </Pressable>
         {depth && (
           // The wallpaper's front, over the clock's foot: held still while the page swipes up, as part of the wallpaper.
@@ -1504,8 +1497,8 @@ const styles = StyleSheet.create({
   front: { position: 'absolute', left: 0, top: 0, overflow: 'hidden' },
   shadeTop: { position: 'absolute', left: 0, right: 0, top: 0, height: '40%' },
   shadeFoot: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '45%' },
-  dateAbove: { marginBottom: 10 },
-  info: { color: 'rgba(255,255,255,0.95)', fontSize: 17, fontWeight: '600', textAlign: 'center', paddingHorizontal: 12 },
+  dateAbove: { marginBottom: 14 },
+  dateBelow: { marginTop: 14 },
   widgetArea: { marginTop: 10 },
   widgetRow: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
   tileSlot: { flex: 1, maxWidth: 76 },
@@ -1526,6 +1519,8 @@ const styles = StyleSheet.create({
   inFrame: { marginTop: 0 },
   addBox: { height: 82, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   dateEdit: { alignSelf: 'center', minWidth: 200, alignItems: 'center', marginVertical: 6, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.65)' },
+  // Clock and date side by side, each in a frame no larger than itself.
+  beside: { alignSelf: 'center', minWidth: 0, marginVertical: 0, paddingVertical: 10, paddingHorizontal: 10 },
   tag: { position: 'absolute', top: -10, right: 10, zIndex: 1, backgroundColor: '#0A84FF', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 2 },
   tagText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
   clockEdit: { alignSelf: 'stretch', alignItems: 'center', borderRadius: 20, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.65)', backgroundColor: 'rgba(255,255,255,0.07)', paddingVertical: 8 },
@@ -1544,17 +1539,6 @@ const styles = StyleSheet.create({
   mediaBig: { padding: 14, gap: 10, marginBottom: 10, borderRadius: 36 },
   mediaAbout: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   mediaControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  compact: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-    marginHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 20,
-    ...CRYSTAL,
-  },
-  compactTime: { color: '#fff', fontSize: 17, fontWeight: '800' },
   artEmpty: { backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
   liveTitle: { color: '#fff', fontSize: 15, fontWeight: '600', ...LIFT },
   liveSub: { color: 'rgba(200,210,235,0.9)', fontSize: 13, marginTop: 1, ...LIFT },

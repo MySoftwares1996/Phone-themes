@@ -14,8 +14,8 @@ import { noted } from '../support/errorLog';
 import { findDepth, hangPhoto } from '../wallpaper/choose';
 import { CHOICES, nameOf, Tile } from '../wallpaper/tiles';
 import { CITIES } from '../widgets/parts/clock';
-import { FontPicks, GlassLine, Line, Pick, StylePicks, stretched, Strip, Swatches, tap, ThicknessLine, type Setting } from './clockParts';
-import { BUTTONS, CLOCK_MAX, CLOCK_MIN, MAX_WIDGETS, WIDGETS, type ClockPlace, type DatePlace, type InfoLine, type LockButton, type LockWidget, type WidgetPlace } from './config';
+import { DatePicks, FinishPicks, FontPicks, GlassLine, Line, Pick, StylePicks, Strip, Swatches, tap, ThicknessLine, type Setting } from './clockParts';
+import { BUTTONS, CLOCK_MAX, CLOCK_MIN, MAX_WIDGETS, WIDGETS, type ClockPlace, type InfoLine, type LockButton, type LockWidget, type WidgetPlace } from './config';
 import { wallpaperOf } from './LockWallpaper';
 
 /** What the editor changes, one thing at a time. */
@@ -91,43 +91,42 @@ const CLOCK_TABS = ['style', 'colour', 'size', 'date'] as const;
 type ClockTab = (typeof CLOCK_TABS)[number];
 const CLOCK_TAB_NAMES: Record<ClockTab, string> = { style: 'Style', colour: 'Colour', size: 'Size', date: 'Date' };
 const PLACES: Record<ClockPlace, string> = { top: 'Top', middle: 'Middle', lower: 'Lower' };
-const DATES: Record<DatePlace, string> = { above: 'Above', below: 'Below', hidden: 'Hidden' };
 const BESIDE: Record<InfoLine, string> = { weather: 'Weather', event: 'Next event', date: 'Nothing' };
 const keys = <T extends string>(names: Record<T, string>) => Object.keys(names) as T[];
 
 function ClockPanel({ lock, set, onClose, start }: Setting & { onClose: () => void; start: ClockTab }) {
   const [tab, setTab] = useState(start);
-  const plain = lock.style === 'compact';
+  const small = lock.style === 'small';
   return (
     <Panel title="Clock" onClose={onClose}>
       <Segments dark options={CLOCK_TABS} value={tab} name={(t) => CLOCK_TAB_NAMES[t]} onChange={setTab} />
       {tab === 'style' && (
         <>
+          <FontPicks lock={lock} set={set} />
           <StylePicks lock={lock} set={set} />
-          {stretched(lock) && <FontPicks lock={lock} set={set} />}
         </>
       )}
       {tab === 'colour' && (
         <>
+          <FinishPicks lock={lock} set={set} />
           <Swatches lock={lock} set={set} />
           <GlassLine lock={lock} set={set} />
-          {lock.style === 'tall' && <OnOff name="See-through" value={lock.finish === 'texture'} onChange={(on) => set({ finish: on ? 'texture' : 'contrast' })} />}
         </>
       )}
       {tab === 'size' &&
-        (plain ? (
+        (small ? (
           <Text style={styles.empty}>This clock is always small. Choose another style to change its size.</Text>
         ) : (
           <>
             <Line name="Size" value={(lock.clockSize - CLOCK_MIN) / (CLOCK_MAX - CLOCK_MIN)} onChange={(v) => set({ clockSize: Math.round(CLOCK_MIN + v * (CLOCK_MAX - CLOCK_MIN)) })} />
-            {stretched(lock) && <ThicknessLine lock={lock} set={set} />}
+            <ThicknessLine lock={lock} set={set} />
             <Segments dark label="Place" options={keys(PLACES)} value={lock.position} name={(p) => PLACES[p]} onChange={(position) => set({ position })} />
           </>
         ))}
       {tab === 'date' && (
         <>
-          <Segments dark label="Date" options={keys(DATES)} value={lock.date} name={(d) => DATES[d]} onChange={(date) => set({ date })} />
-          {lock.date !== 'hidden' && (
+          {small ? <OnOff name="Date" value={lock.date !== 'hidden'} onChange={(on) => set({ date: on ? 'above' : 'hidden' })} /> : <DatePicks lock={lock} set={set} />}
+          {!small && lock.date !== 'hidden' && (
             <>
               <Text style={styles.small}>Beside the date</Text>
               <Segments dark label="Beside the date" options={keys(BESIDE)} value={lock.info} name={(i) => BESIDE[i]} onChange={(info) => set({ info })} />

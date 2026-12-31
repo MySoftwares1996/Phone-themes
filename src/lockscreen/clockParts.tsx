@@ -1,13 +1,13 @@
 import { createContext, memo, useContext, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type ScrollViewInstance, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { ScrollView, StyleSheet, View, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Slider } from '../components/Slider';
 import { feel } from '../design/feel';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { SOFT_SCROLL } from '../design/softScroll';
 import { Text } from '../design/systemFont';
-import { COLORS, FONTS, STYLES, WEIGHTS, type ClockFont, type ClockWeight, type LockConfig } from './config';
-import { LockClock } from './LockClock';
+import { COLORS, DATES, FINISHES, FONTS, STYLES, THICKNESS, WEIGHTS, type LockConfig } from './config';
+import { LockClock, LockDate, type ClockLook } from './LockClock';
 
 /** What a clock can be changed by: for the lock screen's editor and the Notification Center's own clock. Drawn on dark. */
 export type Setting = { lock: LockConfig; set: (patch: Partial<LockConfig>) => void };
@@ -88,76 +88,79 @@ export function Pick({ name, on, onPress, children, round = 20, bare }: { name: 
   );
 }
 
-/** The two stretched styles, which alone take a font and a thickness. */
-export const stretched = (lock: Pick<LockConfig, 'style'>) => lock.style === 'tall' || lock.style === 'tallGlass';
-
-const BOX = { width: 92, height: 76 };
 const NINE = new Date(2027, 0, 1, 9, 41);
-/** The style's own clock, small: drawn at a size it is made for, then shrunk. */
-const Sample = memo(function Sample({ id, color }: { id: LockConfig['style']; color: LockConfig['color'] }) {
-  const preset = STYLES.find((s) => s.id === id)!.preset;
-  const tall = id === 'tall' || id === 'tallGlass';
-  const scale = tall ? 0.24 : id === 'side' ? 0.24 : 0.27;
-  const wide = BOX.width / scale;
+/** One of the choices, drawn as the clock would be with it. */
+const Sample = memo(function Sample({ look }: { look: ClockLook }) {
   return (
-    <View style={[BOX, styles.sample]}>
-      {id === 'compact' ? (
-        <Text style={styles.compact}>9:41</Text>
-      ) : (
-        <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ width: wide, transform: [{ scale }] }}>
-          <LockClock
-            now={NINE}
-            format={() => '9:41'}
-            look={{ style: id, font: preset.font ?? 'stretch', weight: preset.weight ?? 'light', color, finish: 'contrast', clarity: 0.45, size: id === 'side' ? 120 : 110 }}
-            maxWidth={wide * 0.94}
-            maxHeight={tall ? 230 : 300}
-          />
-        </View>
-      )}
+    <View style={styles.sample} pointerEvents="none" importantForAccessibility="no-hide-descendants">
+      <LockClock now={NINE} format={() => '9:41'} look={look} maxWidth={76} />
     </View>
   );
 });
+const sampleOf = ({ style, font, color, finish, clarity, weight }: LockConfig): ClockLook => ({ style, font, color, finish, clarity, weight, size: style === 'lines' ? 60 : style === 'small' ? 13 : 34 });
 
-/** Every style of clock. Choosing one brings its own font, size and place; the colour and all else stay. */
-export function StylePicks({ lock, set, without }: Setting & { without?: LockConfig['style'] }) {
+/** Large, in two lines or small. Choosing one brings the size it looks best at; all else stays. */
+export function StylePicks({ lock, set }: Setting) {
   return (
     <Strip>
-      {STYLES.filter((s) => s.id !== without).map((s) => (
-        <Pick key={s.id} name={s.label} on={lock.style === s.id} onPress={() => set({ ...s.preset, style: s.id })}>
-          <Sample id={s.id} color={lock.color} />
+      {STYLES.map((s) => (
+        <Pick key={s.id} name={s.label} on={lock.style === s.id} onPress={() => lock.style !== s.id && set({ ...s.preset, style: s.id })}>
+          <Sample look={sampleOf({ ...lock, style: s.id })} />
         </Pick>
       ))}
     </Strip>
   );
 }
 
-/** The weight that goes with a font, so that Thin and Light show as they are. */
-const FONT_WEIGHT: Partial<Record<ClockFont, ClockWeight>> = { thin: 'thin', light: 'light', bold: 'bold', glass: 'bold' };
-/** How the "12" on each font's card is drawn. */
-const FONT_SAMPLE: Record<ClockFont, TextStyle> = {
-  bold: { fontWeight: '800' },
-  thin: { fontFamily: 'sans-serif-thin', fontWeight: '100' },
-  light: { fontFamily: 'sans-serif-light', fontWeight: '300' },
-  stretch: { fontFamily: 'sans-serif-condensed', fontWeight: '400' },
-  mono: { fontFamily: 'monospace' },
-  serif: { fontFamily: 'serif' },
-  glass: { fontWeight: '800', color: 'rgba(255,255,255,0.45)' },
-};
-
-/** The fonts, for the two stretched styles. */
+/** Whose figures the clock has, and the date with it. */
 export function FontPicks({ lock, set }: Setting) {
   return (
     <Strip>
       {FONTS.map((f) => (
-        <Pick key={f.id} name={f.label} on={lock.font === f.id} onPress={() => set({ font: f.id, ...(FONT_WEIGHT[f.id] ? { weight: FONT_WEIGHT[f.id] } : {}) })}>
-          <View style={styles.font}>
-            <Text style={[styles.fontText, FONT_SAMPLE[f.id]]}>12</Text>
+        <Pick key={f.id} name={f.label} on={lock.font === f.id} onPress={() => set({ font: f.id })}>
+          {/* Plain: sixteen of them made of glass take long to draw. */}
+          <Sample look={sampleOf({ ...lock, font: f.id, style: 'big', finish: 'solid' })} />
+        </Pick>
+      ))}
+    </Strip>
+  );
+}
+
+/** What the figures are made of. */
+export function FinishPicks({ lock, set }: Setting) {
+  return (
+    <Strip>
+      {FINISHES.map((f) => (
+        <Pick key={f.id} name={f.label} on={lock.finish === f.id} onPress={() => set({ finish: f.id })}>
+          <Sample look={sampleOf({ ...lock, finish: f.id, style: 'big' })} />
+        </Pick>
+      ))}
+    </Strip>
+  );
+}
+
+/** How the date stands with the clock. */
+export function DatePicks({ lock, set }: Setting) {
+  return (
+    <Strip>
+      {DATES.map((d) => (
+        <Pick key={d.id} name={d.label} on={lock.date === d.id} onPress={() => set({ date: d.id })}>
+          <View style={styles.sample} pointerEvents="none" importantForAccessibility="no-hide-descendants">
+            {d.id === 'hidden' ? <Text style={styles.none}>–</Text> : <DateSample look={lock} place={d.id} />}
           </View>
         </Pick>
       ))}
     </Strip>
   );
 }
+const DateSample = memo(function DateSample({ look: { font, color }, place }: { look: LockConfig; place: LockConfig['date'] }) {
+  const flat = place === 'above' || place === 'below' || place === 'chip';
+  return (
+    <View style={{ transform: [{ scale: flat ? 0.62 : 0.78 }] }}>
+      <LockDate now={NINE} look={{ font, color, size: 80 }} place={place} extra="" maxWidth={flat ? 130 : 100} />
+    </View>
+  );
+});
 
 export function Swatches({ lock, set }: Setting) {
   return (
@@ -187,23 +190,22 @@ export function Line({ name, value, onChange }: { name: string; value: number; o
   );
 }
 
-/** How see-through the figures are, for the styles made of glass or drawn solid. */
+/** How see-through the figures are, when they are made of glass. */
 export function GlassLine({ lock, set }: Setting) {
-  if (lock.style === 'tallGlass' || lock.style === 'rounded') {
-    return <Line name="Solid" value={lock.clarity} onChange={(v) => set({ clarity: Math.round(v * 20) / 20 })} />;
-  }
-  return null;
+  if (lock.finish !== 'glass') return null;
+  return <Line name="Solid" value={lock.clarity} onChange={(v) => set({ clarity: Math.round(v * 20) / 20 })} />;
 }
 
-/** How thick the figures are, for the two stretched styles. */
+/** How thick the figures are: three steps, for the faces that have more than one. */
 export function ThicknessLine({ lock, set }: Setting) {
-  const at = Math.max(0, WEIGHTS.findIndex((w) => w.id === lock.weight));
+  if (!THICKNESS.has(lock.font)) return null;
+  const at = Math.max(0, WEIGHTS.indexOf(lock.weight));
   return (
     <Line
       name="Thickness"
       value={at / (WEIGHTS.length - 1)}
       onChange={(v) => {
-        const next = WEIGHTS[Math.round(v * (WEIGHTS.length - 1))].id;
+        const next = WEIGHTS[Math.round(v * (WEIGHTS.length - 1))];
         if (next !== lock.weight) set({ weight: next });
       }}
     />
@@ -218,10 +220,8 @@ const styles = StyleSheet.create({
   ringOn: { borderColor: '#FFFFFF' },
   pickName: { color: 'rgba(255,255,255,0.7)', fontSize: 13, maxWidth: 96, textAlign: 'center' },
   pickNameOn: { color: '#FFFFFF', fontWeight: '700' },
-  sample: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)', overflow: 'hidden' },
-  compact: { color: '#FFFFFF', fontSize: 19, fontWeight: '800' },
-  font: { width: 68, height: 60, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
-  fontText: { color: '#FFFFFF', fontSize: 28 },
+  sample: { width: 92, height: 76, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)', overflow: 'hidden' },
+  none: { color: '#FFFFFF', fontSize: 22 },
   swatch: { width: 52, height: 52 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52 },
   lineName: { color: '#FFFFFF', fontSize: 16, fontWeight: '500', width: 82 },

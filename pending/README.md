@@ -7,6 +7,12 @@ Nothing is parked at the moment.
 
 ## After the APK of 30 Dec, 9:30 pm (all of it needs the next APK; the owner: "give permissions whatever you need", "if needed any permission or approval you should take freely")
 
+- **31 Dec, all with the owner's yes to its preview, computer checks only (testing is paused until the owner says "Start testing"):**
+  - *Notification Center:* the row at its foot is Torch, DND, Clear, Camera (`NcFoot.tsx`, `ClearButton.tsx`); Clear is there only while something can go. Six other looks of the button are in its options. Buttons and arrow only where the app brings some, Snooze only for some apps, a swipe to the right clears.
+  - *Clocks:* 16 faces, 3 ways to stand, 6 looks, 7 places of the date, for the lock screen, the Notification Center and the theme packs (`Face.tsx`, `LockClock.tsx`, `config.ts` version 6). A clock chosen before becomes the nearest one.
+  - *Auto brightness of our own* (`AutoLight.kt`, `LightSense.kt`): the phone's own often missed a dark room or the sun. The light sensor is read while the screen is on; brighter after 0.2 to 0.7 s, darker after 1.2 to 2.2 s, a lamp that flickers or a hand over the sensor changes nothing.
+    A move of the slider with auto on is remembered for that kind of light (4 kinds). In direct sun the phone's own auto gets the screen for its extra brightness. Off: the phone's own auto is as it was. The logic was run with made-up days; no real sensor here. Least certain: what ColorOS makes of the brightness it is given.
+  - *Control Center with its page signs at the top* and pages by swipe: only a preview so far, the owner has not answered.
 - **A film on its side stays large** (the owner's film of 30 Dec, 11:13 pm: "if click swipe down it is open notification some times it is open notification center thats why this video came to small video only"). Two causes. The strips at the top edge
   (`TopSwipe.kt`) were as wide as on an upright phone, so beside them the finger pulled the phone's own panel: they are as wide as the lying screen now. And a video app shrinks its film as soon as it is told that the person leaves it
   (`onUserLeaveHint`): the centres open with `FLAG_ACTIVITY_NO_USER_ACTION`, which tells nothing (`PanelActivity.open`). An app that shrinks its film all the same is remembered (`filmsThatShrink`), and its film brought back to its size, from then on before
