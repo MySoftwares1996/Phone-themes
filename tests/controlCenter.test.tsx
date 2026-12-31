@@ -636,23 +636,31 @@ test('Notification Center: right to left leads to Control Center, left to right 
   expect(inControls()).toBe(true);
 });
 
-test('Control Center: left to right leads back, right to left on to the further shortcuts, and each end stops', async () => {
+test('Control Center: left to right leads back, right to left on to the further shortcuts, the music and the connections, and each end stops', async () => {
   manyTiles();
   const swipe = await onPanel('controls');
   expect(inControls()).toBe(true);
   const last = Number(page()!.split(' of ')[1]);
   expect(last).toBeGreaterThan(1);
+  // Which of the three signs at the top is lit.
+  const lit = () => r!.root.findAll((n) => n.props.accessibilityRole === 'tab' && n.props.accessibilityState?.selected)[0].props.accessibilityLabel;
+  const sign = (at: number) => (at <= last ? 'Controls page' : at === last + 1 ? 'Music page' : 'Connections page');
   // Ten one way: a page each, and it stays on the last one. It never comes round to the notifications.
   for (let i = 1; i <= 10; i++) {
     await swipe({ dx: -60, vx: -1.5 });
     expect(inControls()).toBe(true);
+    expect(lit()).toBe(sign(i + 1));
     expect(page()).toBe(`Shortcuts, page ${Math.min(last, i + 1)} of ${last}`);
   }
   // Ten back: the pages again, then the notifications, and there it stays.
-  for (let i = 1; i <= 10; i++) {
+  for (let at = last + 1; at > -5; at--) {
     await swipe({ dx: 60, vx: 1.5 });
-    if (i < last) expect(page()).toBe(`Shortcuts, page ${last - i} of ${last}`);
-    else expect(inNotifications()).toBe(true);
+    if (at < 1) {
+      expect(inNotifications()).toBe(true);
+      continue;
+    }
+    expect(lit()).toBe(sign(at));
+    expect(page()).toBe(`Shortcuts, page ${Math.min(at, last)} of ${last}`);
   }
 });
 
@@ -672,7 +680,6 @@ test('a small drag, one taken back and one that is mostly up or down turn nothin
   for (const drag of [{ dx: 40 }, { dx: 150, vx: -1 }, { dx: 30, dy: 100 }, { dx: 30, dy: -100 }, { dy: 200 }, { dy: -200 }, { dy: 300, from: 0.1 }]) {
     await swipe(drag);
     expect(inControls()).toBe(true);
-    // The music and the connections open by a tap only.
     expect(onShow('Aeroplane mode') && onShow('Brightness')).toBe(true);
   }
 });

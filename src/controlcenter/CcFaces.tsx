@@ -1,9 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image, StyleSheet, View, type ViewStyle } from 'react-native';
+import { useMemo } from 'react';
+import { Animated, Image, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Slider } from '../components/Slider';
 import { Text } from '../design/systemFont';
 import { useNowPlaying } from '../widgets/useWidgetData';
+import type { Row } from './row';
 import { Soft } from './Soft';
 import { LIT, Picture, type TileLook } from './TileViews';
 import type { IconName } from './tiles';
@@ -18,10 +20,31 @@ const FACES: { id: Face; icon: IconName; name: string }[] = [
 /** The colour of a connection's circle while it is on. */
 const BLUE = '#2F95FF';
 
-/** The small signs down the right edge: which page is on show. A tap on one goes there. `low`: the screen lies on its side. */
-export function Rail({ face, onChange, low }: { face: Face; onChange: (face: Face) => void; low?: boolean }) {
+/** Which page of the row a face is, after `count` pages of controls. */
+export const pageOf = (face: Face, count: number) => (face === 'main' ? 1 : face === 'music' ? count + 1 : count + 2);
+export const faceAt = (page: number, count: number): Face => (page <= count ? 'main' : page === count + 1 ? 'music' : 'links');
+
+/** The three pages at the top, between the + and the power button. The light behind the one on show goes along with the finger. */
+export function Tabs({ row, count, face, onChange, look }: { row: Row; count: number; face: Face; onChange: (face: Face) => void; look: ViewStyle }) {
+  const translateX = useMemo(() => row.at.interpolate({ inputRange: [count, count + 2], outputRange: [0, 2 * TAB], extrapolate: 'clamp' }), [row, count]);
   return (
-    <View hitSlop={12} style={[styles.rail, low && styles.middle]}>
+    <View accessibilityRole="tablist" style={[styles.tabs, look]}>
+      <Animated.View style={[styles.light, { transform: [{ translateX }] }]} />
+      {FACES.map((f) => (
+        <Soft key={f.id} accessibilityRole="tab" accessibilityLabel={f.name} accessibilityState={{ selected: face === f.id }} hitSlop={{ top: 10, bottom: 10 }} onPress={() => onChange(f.id)} style={[styles.tab, face !== f.id && styles.faint]}>
+          <Ionicons name={f.icon} size={19} color="#FFFFFF" />
+        </Soft>
+      ))}
+    </View>
+  );
+}
+/** How wide one of the three is. */
+const TAB = 56;
+
+/** On a screen that lies on its side, where the top has no room: small signs down the right edge. */
+export function Rail({ face, onChange }: { face: Face; onChange: (face: Face) => void }) {
+  return (
+    <View hitSlop={12} style={styles.rail}>
       {FACES.map((f) => (
         <Soft key={f.id} accessibilityRole="tab" accessibilityLabel={f.name} accessibilityState={{ selected: face === f.id }} hitSlop={10} onPress={() => onChange(f.id)} style={[styles.sign, face !== f.id && styles.faint]}>
           <Ionicons name={f.icon} size={16} color="#FFFFFF" />
@@ -56,7 +79,7 @@ export function LinkTile({ tile, onPress, onLongPress, look, big, low }: Link & 
       onLongPress={onLongPress}
       style={[big ? [styles.square, low ? styles.lowSquare : styles.even] : [styles.pill, low && styles.lowPill], look, tile.dim && styles.faint]}
     >
-      <Circle tile={tile} />
+      <Circle tile={tile} size={big || low ? 52 : 44} />
       <View style={big ? undefined : styles.words}>
         <Text numberOfLines={1} style={styles.name}>{tile.name}</Text>
         <Text numberOfLines={1} style={styles.state}>{tile.state}</Text>
@@ -127,17 +150,19 @@ export function MusicPage({ look, low, level, onLevel, onLevelEnd, onOutput }: {
 }
 
 const styles = StyleSheet.create({
-  rail: { width: 24, alignSelf: 'stretch', alignItems: 'center', paddingTop: 214, gap: 8 },
-  middle: { paddingTop: 0, justifyContent: 'center' },
+  tabs: { height: 46, borderRadius: 23, padding: 3, flexDirection: 'row' },
+  tab: { width: TAB, height: 40, alignItems: 'center', justifyContent: 'center' },
+  light: { position: 'absolute', left: 3, top: 3, width: TAB, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.24)' },
+  rail: { width: 24, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: 8 },
   sign: { width: 24, height: 40, alignItems: 'center', justifyContent: 'center' },
   faint: { opacity: 0.45 },
   circle: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
   // Two to a row, as wide as the boxes on the first page.
   square: { flexGrow: 1, borderRadius: 40, padding: 16, justifyContent: 'space-between' },
-  even: { flexBasis: '40%', aspectRatio: 1 },
+  even: { flexBasis: '40%', aspectRatio: 1.24 },
   lowSquare: { flexBasis: '20%', height: 122, borderRadius: 34 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 78, borderRadius: 39, paddingHorizontal: 14 },
-  lowPill: { flexGrow: 1, flexBasis: '40%' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 62, borderRadius: 31, paddingHorizontal: 9 },
+  lowPill: { flexGrow: 1, flexBasis: '40%', minHeight: 78, borderRadius: 39, paddingHorizontal: 14 },
   words: { flex: 1, minWidth: 0 },
   name: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   state: { color: 'rgba(255,255,255,0.72)', fontSize: 13 },

@@ -13,7 +13,8 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
   - Done since: two copies of one app stand apart, Bluetooth battery beside the signal (look 1, the owner's choice); both only with the new APK.
   - **Paused since 31 Dec, about 10 am: "Present pause the testing until I told. Start testing."** No virtual phone until the owner says so. The same message asks for all pending features, "with Air and apk build as well".
   - In the app since then (first section of `pending/README.md`): notifications, clocks, the Clear button in the bottom row, internet speed on the battery side, auto brightness.
-  - Waits for the owner's yes: the Control Center's page signs at the top between + and power, with swipes (preview sent). It is JavaScript only: an air update to the APK of 31 Dec.
+  - The Control Center's page signs at the top, with swipes: the owner's yes on 31 Dec ("Add Control Center buttons, and preview all five ideas"), in the code, sent by air to the APK of 31 Dec.
+  - Waits for the owner's yes: five ideas (`preview/five-ideas/README.md`).
   - Of the copies: `t_copy.py` failed on the slow virtual phone (front card, back to the copy, closing it); not known whether by slowness. Repeat it first.
 - **Newest APK** (30 Dec, 9:30 pm; "Start apk as of now complete with completed as of now items"): run 52784976126 (`05a9fc1`), artifact 18255674006, fingerprint `4c9bf0d67bb48d9fa0cc3c580c802926732fb2ac`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52784976126/artifacts/18255674006 . New in it: Photos widget, move and zoom, Hidden folder, double tap to lock, the pill that stays small, and all mends of the complete test up to then (top of `pending/README.md`).

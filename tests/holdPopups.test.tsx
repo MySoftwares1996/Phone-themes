@@ -93,15 +93,21 @@ test('connections sit in their box, the rest all on the one page', async () => {
   await draw();
   // Every shortcut that is not placed above has its own button, however many there are.
   for (const name of ['Torch', 'Camera', 'Calculator', 'Alarms', 'Screenshot', 'Lock phone', 'Calendar', 'Cast']) expect(find(name).length).toBeGreaterThan(0);
-  // The other two pages are behind the signs at the side.
-  const sign = (label: string) => act(async () => find(label).find((n) => n.props.onPress)!.props.onPress());
+  // The other two pages lie beside it, behind the signs at the top: out of sight they are out of reach too.
+  const sign = (label: string) => act(async () => {
+    find(label).find((n) => n.props.onPress)!.props.onPress();
+    await new Promise((done) => setTimeout(done, 1200));
+  });
+  const reached = (label: string) => find(label).some((n) => {
+    for (let up: typeof n | null = n; up; up = up.parent) if (up.props.accessibilityElementsHidden) return false;
+    return true;
+  });
   await sign('Connections page');
-  expect(find('Mobile data').length).toBeGreaterThan(0);
-  expect(find('Torch')).toHaveLength(0);
+  expect([reached('Mobile data'), reached('Sound output'), reached('Torch')]).toEqual([true, false, false]);
   await sign('Music page');
-  expect(find('Sound output').length).toBeGreaterThan(0);
+  expect([reached('Mobile data'), reached('Sound output'), reached('Torch')]).toEqual([false, true, false]);
   await sign('Controls page');
-  expect(find('Torch').length).toBeGreaterThan(0);
+  expect([reached('Sound output'), reached('Torch')]).toEqual([false, true]);
 });
 
 test('with a large display size every button still fits its place', async () => {

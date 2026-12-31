@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { themed } from '../pixel/md';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
+import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
 import { Animated, Linking, PermissionsAndroid, Pressable, type StyleProp, ToastAndroid, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,11 +27,11 @@ import { controlCenter, readSaved, writeSaved, type PhoneState } from './native'
 import { MusicCard } from './MusicCard';
 import { Button, local, Note, Pills } from './parts';
 import { EditBar } from '../components/editParts';
-import { LinkTile, MusicPage, Rail, type Face } from './CcFaces';
+import { faceAt, LinkTile, MusicPage, pageOf, Rail, Tabs, type Face } from './CcFaces';
 import { allow, notAllowed, notYetAsked, setAsked, WHY, type NameKind } from './names';
 import { readPhone as read, usePhoneState } from './phoneState';
 import { Sent } from './sent';
-import { Row as SwipeRow } from './row';
+import { along, Row as SwipeRow } from './row';
 import { Shortcuts } from './Shortcuts';
 import { Soft } from './Soft';
 import { useStepBack } from './useStepBack';
@@ -251,22 +251,35 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [laid, setLaid] = useState(0);
-  // Which of the three pages is on show.
-  const [face, setFace] = useState<Face>('main');
-  // Which page of shortcuts is on show, when there are more than fit on one.
+  // Which page is on show: those of the shortcuts, then the music, then the connections.
   const at = useSyncExternalStore(row.subscribe, row.resting);
+  // How many pages of shortcuts there are, as last drawn.
+  const [count, setCount] = useState(1);
+  const face = faceAt(at, count);
+  // The two pages beside the controls are made once these lie still, or as one of them is asked for.
+  const [beside, setBeside] = useState(false);
+  const setFace = useCallback((to: Face) => {
+    if (to !== 'main') setBeside(true);
+    row.go(pageOf(to, count));
+  }, [row, count]);
+  useEffect(() => {
+    if (!shown || beside) return;
+    const soon = setTimeout(() => startTransition(() => setBeside(true)), BESIDE_MS);
+    return () => clearTimeout(soon);
+  }, [shown, beside]);
+  const [tall, setTall] = useState({ music: 0, links: 0 });
   // Back goes a step, the nearest first: a tool's sheet, then the editor or the further settings.
   const back = useCallback(() => {
     if (sheet) return setSheet(null);
     setEditing(false);
     setMore(false);
     setFace('main');
-  }, [sheet]);
+  }, [sheet, setFace]);
   useStepBack(shown && (editing || more || !!sheet || face !== 'main'), back);
   // These have the page to themselves: no swipe leads away from them.
   const alone = editing || more || !!sheet;
   // What is on show now. The first one comes in with the centre itself, the others softly in its place.
-  const view = editing ? 'editor' : sheet ? 'sheet' : more ? 'more' : face;
+  const view = editing ? 'editor' : sheet ? 'sheet' : more ? 'more' : 'pages';
   const [viewed, setViewed] = useState(view);
   const [turned, setTurned] = useState(false);
   if (viewed !== view) {
@@ -539,7 +552,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   const missing = state.nfc === null ? ['nfc'] : [];
   // On its side there is little height and much width: the boxes and the bars stand to the left, the shortcuts to the right.
   const lies = window.width > window.height;
-  const all = laid || Math.min(window.width, lies ? ACROSS : COLUMN) - 60;
+  const all = laid || Math.min(window.width, lies ? ACROSS : COLUMN) - (lies ? 60 : 32);
   const wide = lies ? Math.floor((all - HALVES) / 2) : all;
   const high = window.height - insets.top - insets.bottom - EDGES;
   const boxH = lies ? Math.max(LOW_BOX, Math.min(BOX, Math.floor((high - GRID_GAP) / 2))) : BOX;
@@ -548,16 +561,26 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   const column = (wide - 3 * GRID_GAP) / 4 - 0.02;
   // Every button has its name under it. What is left of the screen says how large they are, and how many go on a page.
   const name = nameRoom();
-  const count = arrange(settings.tiles, missing, 999).pages[0].length;
+  const shortcuts = arrange(settings.tiles, missing, 999).pages[0].length;
   const { size, rows } = lies
-    ? fitAcross({ box: boxH, height: high - CORNER - GRID_GAP, column, name, count })
-    : fitRows({ height: window.height - AROUND - BOX - 3 * GRID_GAP, column, name, count });
+    ? fitAcross({ box: boxH, height: high - CORNER - GRID_GAP, column, name, count: shortcuts })
+    : fitRows({ height: window.height - AROUND - BOX - 3 * GRID_GAP, column, name, count: shortcuts });
   const places = arrange(settings.tiles, missing, rows * 4);
-  // The music and the connections have one page each; only under the controls are there more to swipe to.
-  const pages = face === 'main' ? places.pages.length : 1;
+  // The music and the connections come after the shortcuts, in the same row.
+  const pages = places.pages.length;
+  if (pages !== count) setCount(pages);
   useLayoutEffect(() => {
-    row.reach(pages, face === 'main' && !alone);
-  }, [row, pages, face, alone]);
+    row.reach(pages + 2, !alone);
+  }, [row, pages, alone]);
+  const apart = lies ? all + HALVES * 2 : window.width;
+  const slides = useMemo(
+    () => ({
+      main: { transform: [{ translateX: along(row.at, { from: pages, to: pages + 2, wide: apart }) }] },
+      music: { transform: [{ translateX: along(row.at, { from: pages, to: pages + 2, wide: apart, start: apart }) }] },
+      links: { transform: [{ translateX: along(row.at, { from: pages, to: pages + 2, wide: apart, start: 2 * apart, after: true }) }] },
+    }),
+    [row, pages, apart],
+  );
 
   if (editing) {
     return (
@@ -822,16 +845,21 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   const corners = (
     <Arrives order={0} style={styles.top}>
       {corner('Edit controls', 'add', beginEditing)}
+      {!lies && <Tabs row={row} count={pages} face={face} onChange={setFace} look={pane} />}
       {corner('Power menu', 'power', () => press('powerMenu'))}
     </Arrives>
   );
+  /** Out of sight, no finger and no screen reader finds it. */
+  const unseen = (on: boolean) =>
+    ({ pointerEvents: on ? 'auto' : 'none', accessibilityElementsHidden: !on, importantForAccessibility: on ? 'auto' : 'no-hide-descendants' }) as const;
+  const grown = (which: 'music' | 'links', height: number) => setTall((was) => (was[which] === height ? was : { ...was, [which]: height }));
   return (
     <Animated.View style={[styles.frame, goes]}>
       {/* Press and hold any empty space to edit, as well as the + at the top. */}
       <Pressable testID="controls-page" accessible={false} collapsable={false} onLongPress={beginEditing} onLayout={(e) => setLaid(e.nativeEvent.layout.width)} style={[styles.page, styles.front]}>
         {!lies && corners}
-        {face === 'main' && (
-          <Rising key={view} still={!turned} style={[styles.face, lies && styles.halves]}>
+        <Rising key={view} still={!turned} style={[styles.deck, face !== 'main' && { minHeight: tall[face] }]}>
+          <Animated.View {...unseen(face === 'main')} style={[styles.face, lies && styles.halves, slides.main]}>
             <View style={lies ? styles.half : styles.upper}>
               <View style={styles.row}>
                 <Arrives order={1} side={-1} style={styles.beside}>
@@ -923,37 +951,45 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
             </View>
             <View style={lies ? styles.side : styles.lower}>
               {lies && corners}
-              <Shortcuts row={row} pages={places.pages} wide={wide} column={column} gap={GRID_GAP} down={ROW_GAP} apart={lies ? wide + HALVES : window.width} page={Math.max(1, Math.min(places.pages.length, at))} spot={(id) => round(id, size, room)} />
+              <Shortcuts row={row} pages={places.pages} wide={wide} column={column} gap={GRID_GAP} down={ROW_GAP} apart={lies ? wide + HALVES : window.width} ends={false} page={Math.max(1, Math.min(places.pages.length, at))} spot={(id) => round(id, size, room)} />
             </View>
-          </Rising>
-        )}
-        {face === 'music' && (
-          <Rising key={view} style={[styles.face, lies ? styles.wide : styles.single]}>
-            <MusicPage look={pane} low={lies} level={media ? partOf(media) : null} onLevel={setMedia} onLevelEnd={lifted} onOutput={() => press('output')} />
-          </Rising>
-        )}
-        {face === 'links' && (
-          <Rising key={view} style={lies ? styles.flat : [styles.links, styles.single]}>
-            {!lies && link('airplane')}
-            <View style={[styles.squares, lies && styles.across]}>{['wifi', 'hotspot', 'mobileData', 'bluetooth'].map((id) => link(id, true))}</View>
-            {lies && link('airplane')}
-            {link('location')}
-            {link('vpn')}
-            {state.nfc !== null && link('nfc')}
-          </Rising>
-        )}
+          </Animated.View>
+          {(beside || face !== 'main') && (
+            <Animated.View {...unseen(face === 'music')} style={[styles.next, slides.music]}>
+              <View onLayout={(e) => grown('music', e.nativeEvent.layout.height)} style={lies ? styles.wide : styles.single}>
+                <MusicPage look={pane} low={lies} level={media ? partOf(media) : null} onLevel={setMedia} onLevelEnd={lifted} onOutput={() => press('output')} />
+              </View>
+            </Animated.View>
+          )}
+          {(beside || face !== 'main') && (
+            <Animated.View {...unseen(face === 'links')} style={[styles.next, slides.links]}>
+              <View onLayout={(e) => grown('links', e.nativeEvent.layout.height)} style={lies ? styles.flat : [styles.links, styles.single]}>
+                {!lies && link('airplane')}
+                <View style={[styles.squares, lies && styles.across]}>{['wifi', 'hotspot', 'mobileData', 'bluetooth'].map((id) => link(id, true))}</View>
+                {lies && link('airplane')}
+                {link('location')}
+                {link('vpn')}
+                {state.nfc !== null && link('nfc')}
+              </View>
+            </Animated.View>
+          )}
+        </Rising>
         {popup}
         {/* Over the page, which stays as it is under it. */}
         <Said text={ask ? '' : message} />
         {asked && <Rising style={styles.said}>{asked}</Rising>}
       </Pressable>
-      <Arrives order={2} side={1}>
-        <Rail face={face} onChange={setFace} low={lies} />
-      </Arrives>
+      {lies && (
+        <Arrives order={2} side={1}>
+          <Rail face={face} onChange={setFace} />
+        </Arrives>
+      )}
     </Animated.View>
   );
 }
 
+/** So much later than the centre the pages beside it are made, in ms. */
+const BESIDE_MS = 600;
 /** How long a press may take in the phone's own quick settings before the page tells what the phone says again. */
 const HOPED_MS = 6000;
 /** The phone's recorder may count down first, and there is a second way to it. */
@@ -980,6 +1016,9 @@ const styles = themed(() => ({
   // No side padding of its own: the centre around it already has one, and two left a wide empty strip.
   page: { flexGrow: 1, gap: GRID_GAP },
   face: { flexGrow: 1, gap: GRID_GAP },
+  // The pages side by side; those after the first lie over it, a screen further on.
+  deck: { flexGrow: 1 },
+  next: { position: 'absolute', left: 0, right: 0, top: 0 },
   upper: { gap: GRID_GAP },
   lower: { flexGrow: 1, gap: GRID_GAP },
   // On a screen that lies on its side. A page of shortcuts on its way goes out of sight at the edge of its half.
@@ -1002,7 +1041,7 @@ const styles = themed(() => ({
   // The pages, and the small signs for them down the right edge.
   frame: { flexGrow: 1, flexDirection: 'row', gap: 6 },
   front: { flex: 1 },
-  top: { flexDirection: 'row', justifyContent: 'space-between' },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   corner: { width: CORNER, height: CORNER, borderRadius: CORNER / 2, alignItems: 'center', justifyContent: 'center' },
   cluster: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'space-between', justifyContent: 'space-between' },
   middle: { alignContent: 'center', alignItems: 'center', justifyContent: 'space-evenly' },

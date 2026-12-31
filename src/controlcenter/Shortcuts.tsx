@@ -8,7 +8,7 @@ import { along, type Row } from './row';
  * The round shortcuts, as many to a page as there is room for. Their pages come after Control Center in the same row, so the one swipe that
  * leads from centre to centre goes on to them; the controls above stay where they are. The dots say which page is on show.
  */
-export function Shortcuts({ row, pages, wide, column, gap, down, apart, page, spot }: {
+export function Shortcuts({ row, pages, wide, column, gap, down, apart, page, spot, ends = true }: {
   row: Row;
   pages: string[][];
   /** The width of a page. */
@@ -23,10 +23,12 @@ export function Shortcuts({ row, pages, wide, column, gap, down, apart, page, sp
   /** The one on show, from 1. */
   page: number;
   spot: (id: string) => ReactNode;
+  /** Nothing comes after the last page. */
+  ends?: boolean;
 }) {
   const count = pages.length;
   const pictures = use(AsPictures);
-  const translateX = useMemo(() => along(row.at, { from: 1, to: count, wide: apart, after: true }), [row, count, apart]);
+  const translateX = useMemo(() => along(row.at, { from: 1, to: count, wide: apart, after: ends }), [row, count, apart, ends]);
   // Each dot lights up as its page comes, and goes out as it leaves.
   const lit = useMemo(
     () => pages.map((_, i) => row.at.interpolate({ inputRange: [i, i + 1, i + 2], outputRange: [i === 0 ? 1 : 0, 1, i === count - 1 ? 1 : 0], extrapolate: 'clamp' })),
