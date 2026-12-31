@@ -5,7 +5,7 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 Parked now: nothing. The owner, 31 Dec: "If any apk is required include next build itself." The APK is still started only when the owner says so.
 
-## By air to the APK e8bbd645 (*not sent yet*)
+## By air to the APK e8bbd645 (sent 31 Dec, run 52945175874, group 49282f08)
 
 - *Softer Messages* (the owner: "Also Improve the Message app User interface with Smoot & Soft", then "Yes, make it softer" to the film "now / softer"): chats as rounded cards with a count for new ones, softer colours and faces, soft bubbles, the list steps back as a chat glides over it, rows and bubbles come in gently. JavaScript only. Seen in a browser with made-up chats, not on a phone. Unlike the film, older bubbles step up at once.
 
