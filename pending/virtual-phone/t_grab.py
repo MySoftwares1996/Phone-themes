@@ -5,7 +5,8 @@ from t_rec import *
 import t_rec
 GR=None; KIND='all'; OUT=f'{S}/snap/grab-{SER[-4:]}.txt'; OWN=f'{S}/snap/own-{SER[-4:]}.png'
 KINDS={'all':{},'deaf':dict(strip=False,apps=False),'mute':dict(strip=False,apps=False,sign=False),'old':dict(take=False,listen=False,appsFrom=30)}
-BASE=dict(hold=2600,wait=250,most=15000,late=20000,patience=12,cover=15000)
+# patience: a window that takes 0.1 to 0.4 s on a real phone took 13 to 32 s here (seen in the log): as many times longer all of the launcher's own waits have to be.
+BASE=dict(hold=2600,wait=250,most=26000,late=26000,patience=20,cover=26000)
 def ungrab(): sh("su 0 pkill -f 'app_process / Grab'; true")
 def grab(low=24,after=0,rest=4800):
     """rest: 0.4 s on a real phone. This one is a dozen times slower (`patience`), and so is the maker's launcher on it: anything shorter would be no fair race."""
@@ -36,7 +37,7 @@ def reference():
 def tied():
     """The phone's own launcher is connected to Android's system screens, or neither its list nor its gestures come at all."""
     # Asked of Android itself: a question to the system screens keeps them busy for a minute on this slow phone.
-    c=lambda: 'received=true' in sh('dumpsys activity services com.google.android.apps.nexuslauncher | grep -A40 TouchInteractionService')
+    c=lambda: 'received=true' in sh('dumpsys -t 60 activity services com.google.android.apps.nexuslauncher | grep -A40 TouchInteractionService')
     if until(c,40,3): return True
     sh('pm enable com.google.android.apps.nexuslauncher; kill $(pidof com.android.systemui)'); time.sleep(40); ok=until(c,240,6); print('connected',ok,flush=True); return ok
 def setting(on):
@@ -81,7 +82,9 @@ def hold_(b,name,want='ours',to=560,ms=260,x=X,n=6):
 def flick_(b,name,want,to=420,ms=130):
     note(name); put(X,H-3); time.sleep(.05); move(X,to,ms); up(); r=film(b,name,n=5); im=judge(name,r,want); b.add(im,f'{name}: at the end')
 def leave(): sh('input keyevent KEYCODE_HOME'); until(lambda: not ours() and 'MainActivity' in top(),60); time.sleep(3)
-def openapp(a='com.example.pillbox/.Front'): leave(); sh(f'cmd activity start-activity -n {a} >/dev/null'); front(a.split('/')[0],60); time.sleep(6)
+def openapp(a='com.example.pillbox/.Front'):
+    # A large app goes on loading for a while: on a real phone that is over before a finger is back at the foot.
+    leave(); sh(f'cmd activity start-activity -n {a} >/dev/null'); front(a.split('/')[0],60); time.sleep(20 if 'settings' in a else 6)
 def home_():
     b=Sheet(f'grab-{KIND}-home',9); leave(); hold_(b,'home, up and rest'); leave(); hold_(b,'home again, at once'); flick_(b,'a flick in the list','home'); leave(); flick_(b,'home, a flick','home'); b.save()
 def app_():

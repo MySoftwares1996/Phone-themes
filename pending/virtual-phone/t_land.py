@@ -17,7 +17,7 @@ def red(im):
     s=im.resize((108,237)); d=list(s.getdata()); return sum(1 for r,g,b in d if r>120 and g<90 and b<90)/len(d)
 def film(mode):
     home(); sh(f'am force-stop {F}'); sh('logcat -c'); sh(f'cmd activity start-activity -n {F}/.Player --es mode {mode} >/dev/null'); front('films'); ok=until(lambda: red(look())>.8,60); time.sleep(5); return ok
-def state(): return sh("dumpsys activity activities | grep -E 'topResumed|mode=pinned' | head -4")
+def state(): return sh("dumpsys -t 60 activity activities | grep -E 'topResumed|mode=pinned' | head -4")
 def small(): return 'is small true' in flog(60)
 def pull(b,name,x,most=60,keep=1):
     """Down from the upper edge at x (dp of the lying screen)."""

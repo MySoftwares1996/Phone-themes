@@ -15,7 +15,7 @@ def row(g,y):
 def off(g,bar):
     a,b=row(g,bar-8),row(g,bar+10)
     return max(max(abs(p-q) for p,q in zip(u,v)) for u,v in zip(a,b)),a,b
-def top(): return sh("dumpsys activity activities | grep -m1 topResumed").split('u0 ')[-1].split(' ')[0].rstrip('}')
+from eyes import top
 T=time.time(); say=lambda *a: print(f'{time.time()-T:5.0f}',*a,flush=True)
 APPS=['com.android.settings/.Settings','com.google.android.contacts/com.android.contacts.activities.PeopleActivity','com.google.android.deskclock/com.android.deskclock.DeskClock','com.google.android.calculator/com.android.calculator2.Calculator']
 def pull(side): sh(f"input swipe {200 if side=='n' else 880} 6 {200 if side=='n' else 880} 600 1000")

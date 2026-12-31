@@ -11,7 +11,7 @@ def controls(): return pull('controls','Brightness')
 def notes(): return pull('notes',['Clear all','~No (new )?notifications','Clock style','Do not disturb'])
 def g(key,where='global'): return sh(f'settings get {where} {key}')
 STATES={'Wi-Fi':lambda: g('wifi_on')!='0','Bluetooth':lambda: g('bluetooth_on')!='0','Mobile data':lambda: g('mobile_data')!='0','Aeroplane mode':lambda: g('airplane_mode_on')!='0','Do not disturb':lambda: g('zen_mode')!='0',
- 'Auto rotate':lambda: g('accelerometer_rotation','system')!='0','Dark mode':lambda: 'yes' in sh('cmd uimode night'),'Hotspot':lambda: 'ENABLED' in sh("dumpsys tethering | grep -m1 -iE 'wlan|softap|Tether state' "),'Battery saver':lambda: g('low_power')!='0'}
+ 'Auto rotate':lambda: g('accelerometer_rotation','system')!='0','Dark mode':lambda: 'yes' in sh('cmd uimode night'),'Hotspot':lambda: 'ENABLED' in sh("dumpsys -t 60 tethering | grep -m1 -iE 'wlan|softap|Tether state' "),'Battery saver':lambda: g('low_power')!='0'}
 def look_cc():
     b=Sheet('c-open',8); home(); n=controls(); b.add(still(10),'Control Center'); says(n,'a swipe down on the right opens it',top()); [print('  ',x) for x in names() if x.name]; drag(180,640,180,250,450,150); time.sleep(1); b.add(still(6),'further down'); [print('  ',x) for x in names() if x.name and x.can]; b.save()
 def tile(name): return next((n for n in names() if n.can and (n.name==name or n.name.startswith(name+',') or n.name.startswith(name+' '))),None)
@@ -69,7 +69,7 @@ def record():
     """Screen record: starts the phone's own recorder at a tap. This phone's own asks first; then it is lit, and a second tap ends it."""
     b=Sheet('c-record',9); home(); controls(); n=tile('Screen record'); R.tap(n.x,n.y); time.sleep(7); b.add(still(8),'tapped'); l=[x.name for x in names() if x.name]; print(top(),l[:24]); q=find('~^(Start recording|Record screen|Share screen|Start|Next|Record one app)$'); b.save()
     if q: R.tap(q.x,q.y); time.sleep(8); b.add(still(8),'after '+q.name); l=[x.name for x in names() if x.name]; print(top(),l[:24])
-    on=lambda: '0' != sh("dumpsys activity services com.android.systemui | grep -c 'RecordingService'"); ok=until(on,20); says(ok,'button Screen record','it records'); home(); controls(); m=tile('Screen record'); time.sleep(2); b.add(still(8),'in the Control Center'); print(m); says(m and (m.on or 's' in m.flags or 'ecording' in m.name),'button Screen record is lit',m and m.name)
+    on=lambda: '0' != sh("dumpsys -t 60 activity services com.android.systemui | grep -c 'RecordingService'"); ok=until(on,20); says(ok,'button Screen record','it records'); home(); controls(); m=tile('Screen record'); time.sleep(2); b.add(still(8),'in the Control Center'); print(m); says(m and (m.on or 's' in m.flags or 'ecording' in m.name),'button Screen record is lit',m and m.name)
     if m and ok: R.tap(m.x,m.y); z=until(lambda: not on(),30); time.sleep(3); b.add(still(8),'tapped again'); says(z,'button Screen record ends it',top())
     sh('am stopservice com.android.systemui/.screenrecord.RecordingService >/dev/null 2>&1'); home(); b.save()
 def edit():
@@ -77,6 +77,23 @@ def edit():
     b=Sheet('c-edit',8); first(); go_to('Control Center','Buttons'); b.add(still(6),'Buttons'); n=[x.name for x in names() if x.can]; print(n); scroll_to('Add Timer 5 min'); press('Add Timer 5 min'); time.sleep(1); b.add(still(6),'Timer added'); home(); controls(); ok=tile('Timer 5 min') or (drag(180,600,180,260,450,150),time.sleep(.8),tile('Timer 5 min'))[-1]; b.add(still(6),'in the Control Center'); says(ok,'an added button is there')
     if ok: R.tap(ok.x,ok.y); time.sleep(4); b.add(still(8),'the timer runs'); print(top()); home(); time.sleep(3); b.add(still(6),'pill with the timer')
     first(); go_to('Control Center','Buttons'); scroll_to('Remove Timer 5 min'); press('Remove Timer 5 min'); time.sleep(1); home(); b.save()
+def puts(*which):
+    """Buttons that an earlier test took out are put on again, as they are in a new app."""
+    first(); go_to('Control Center','Buttons'); on=lambda: [x.name[7:] for x in names() if x.name.startswith('Remove ') and x.can]; until(on,20); print('on',on())
+    for name in which or ('Camera','Scan QR','Cast','Calculator'):
+        if name in on(): continue
+        for k in range(16):
+            a=find('Add '+name)
+            if a and 120<a.y<700: break
+            drag(180,600,180,350,500,300); time.sleep(.6)
+        a=rested('Add '+name)
+        if not a: print('no such button',name); continue
+        R.tap(a.x,a.y); time.sleep(1.5)
+        for k in range(16):
+            if find('Find a control or an app'): break
+            drag(180,300,180,620,450,200); time.sleep(.5)
+        print(name,'put on',name in on())
+    home()
 def tiles():
     """The editor of the buttons: "−" takes out the one it stands on, and no other; "+" puts one on."""
     b=Sheet('c-tiles',10); first(); go_to('Control Center','Buttons'); on=lambda: [x.name[7:] for x in names() if x.name.startswith('Remove ') and x.can]
@@ -106,8 +123,8 @@ def nc():
     says(len(l)==3,'the group shows all of them',l); q=find('Show less')
     if q: R.tap(q.x,q.y); until(lambda: not find('Show less'),15); time.sleep(1)
     h=find('~Hello')
-    if h: put(60,h.y); move(330,h.y,900); up(); ok=until(lambda: not find('~Hello'),12); b.add(still(6),'swiped to the right'); says(ok,'a swipe to the right clears one',sh("dumpsys notification | grep -c 'pkg=com.example.pillbox'"))
-    c=find('Clear all'); c and R.tap(c.x,c.y); ok=until(lambda: sh("dumpsys notification | grep -c 'pkg=com.android.shell'")=='0',15); time.sleep(1); b.add(still(8),'Clear all'); says(c and ok,'Clear all clears them',[x.name for x in names() if x.can and x.t>500][:6]); b.save(); home()
+    if h: put(60,h.y); move(330,h.y,900); up(); ok=until(lambda: not find('~Hello'),12); b.add(still(6),'swiped to the right'); says(ok,'a swipe to the right clears one',sh("dumpsys -t 60 notification | grep -c 'pkg=com.example.pillbox'"))
+    c=find('Clear all'); c and R.tap(c.x,c.y); ok=until(lambda: sh("dumpsys -t 60 notification | grep -c 'pkg=com.android.shell'")=='0',15); time.sleep(1); b.add(still(8),'Clear all'); says(c and ok,'Clear all clears them',[x.name for x in names() if x.can and x.t>500][:6]); b.save(); home()
 def black(im):
     """How much of the band just under the small pill (46 to 92 dp, nearly the whole width) is pure black, in per cent: the large card fills it."""
     p=im.crop((24*3,46*3,336*3,92*3)).resize((156,23)); d=list(p.getdata()); return round(100*sum(max(x)<12 for x in d)/len(d))
@@ -135,12 +152,12 @@ def pill():
     home(); b.save()
 def volume():
     """The phone's own volume keys: the theme's bar of glass comes, the volume follows, and the bar goes again."""
-    b=Sheet('c-volume',6); home(); v=lambda: re.findall(r'volume is (\d+)',sh('cmd media_session volume --stream 3 --get')); there=lambda: 'PhoneThemesVolume' in sh('dumpsys window windows | grep PhoneThemesVolume')
+    b=Sheet('c-volume',6); home(); v=lambda: re.findall(r'volume is (\d+)',sh('cmd media_session volume --stream 3 --get')); there=lambda: layers('PhoneThemesVolume')
     ev=re.search(r'add device \d+: (\S+)(?:(?!add device).)*?KEY_VOLUMEUP',sh('getevent -pl'),re.S); ev=ev and ev.group(1); print('keys at',ev)
     def key(k): c=115 if 'UP' in k else 114; sh(f'sendevent {ev} 1 {c} 1; sendevent {ev} 0 0 0; sleep 0.12; sendevent {ev} 1 {c} 0; sendevent {ev} 0 0 0')
     v0=v(); key('KEY_VOLUMEUP'); time.sleep(1.2); im=look(); t=there(); v1=v(); b.add(im,f'louder {v0} → {v1}'); key('KEY_VOLUMEDOWN'); time.sleep(.8); b.add(look(),'quieter'); key('KEY_VOLUMEDOWN'); time.sleep(.8); v2=v(); b.add(look(),f'quieter {v2}'); print(v0,v1,v2,t,[x.name for x in names() if 'olume' in x.name])
     says(t and v1!=v0 and v2!=v1,'the volume keys show the theme’s bar',f'{v0} {v1} {v2}'); time.sleep(6); b.add(look(),'later'); b.save()
-PARTS=dict(tiles=tiles,rights=rights,volume=volume,look=look_cc,switches=switches,sliders=sliders,opens=opens,record=record,edit=edit,nc=nc,pill=pill)
+PARTS=dict(puts=puts,tiles=tiles,rights=rights,volume=volume,look=look_cc,switches=switches,sliders=sliders,opens=opens,record=record,edit=edit,nc=nc,pill=pill)
 def main(parts):
     for p in sys.argv[1:]:
         print('==',p,flush=True)

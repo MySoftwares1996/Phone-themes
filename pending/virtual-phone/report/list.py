@@ -45,7 +45,7 @@ AREAS=[
  picks('Phone calls',('Built-in phone app','switch Built-in phone app'),('Ask before calling','switch Ask before calling'))+
  picks('Charging',('Charging animation','switch Charging animation'),('Remind me at 80%','switch Remind me at 80%'))),
 ('Home screen, dock and search','home','#1B9ED6',[
- ('Bottom icon 1: Phone','Opens at a tap','dock: Dialer'),('Bottom icon 2: Messages','Opens at a tap','dock: Messages'),('Bottom icon 3: Browser','Opens at a tap','dock: Browser'),('Bottom icon 4: Camera','Opens at a tap','dock: Camera'),
+ ('Bottom icon 1: Phone','Opens at a tap','dock: Phone'),('Bottom icon 2: Messages','Opens at a tap','dock: Messages'),('Bottom icon 3: Browser','Opens at a tap','dock: Browser'),('Bottom icon 4: Camera','Opens at a tap','dock: Camera'),
  ('Search finds an app','“cam” finds Camera','search finds an app'),('The first result opens','At a tap','the top hit opens'),('Search works out a sum','12*7 gives 84','a sum is worked out'),('Back leaves the search','','Back leaves the search'),('Search lies on frosted glass','The home screen behind it is blurred','one*/the search page is frosted'),
  ('Menu of an app has every row','Touch and hold','the menu has every row'),('Add to home screen','The icon is there','its icon stands on the home screen'),('Remove from home screen','The icon is gone','and goes again'),
  ('Rest this app','It is greyed out and says so','the app rests'),('Stop resting','','and is awake again'),('A group of your own','Made out of the app’s menu','a group of one’s own'),('App info','Opens Android’s page','App info opens'),
@@ -124,6 +124,7 @@ CANNOT=[
  ('How smooth it feels','The virtual phone is much slower than yours')]
 # Rows whose state I set by hand: name -> (state, words). States: ok mended again todo.
 HAND={
+ 'Search lies on frosted glass':('ok','Seen on the phone, before and after a wait of three minutes'),
  'Block an app':('ok','Seen on the phone: its notification is gone, “Blocked apps (1)” stands below'),
  'Let it in again':('again','My test tapped beside the row; to be tried again'),
  'Every wallpaper can be chosen':('again','20 of 20 could be chosen; my test counted a switch below them as a picture. To be tried again'),
@@ -145,7 +146,7 @@ FOUND=[
  ('Page “Widgets”','Time, network and battery were white on white. After the first repair it still came back now and then on a busy phone; mended a second time.','mended and seen again: right on every page'),
  ('Black pill, large card during a call','The phone’s own status bar looked out above it.','mended and tried again: nothing to be seen for 18 seconds'),
  ('Small weather widget','Its button “Try again” was cut off while widgets are moved.','mended and seen again'),
- ('Small world clock on a very full home screen','City names were cut: “New…”, “Lon…”. It now shows as many cities as have room for their names.','mended, to be looked at again'),
+ ('Small world clock on a very full home screen','City names were cut: “New…”, “Lon…”. It now shows as many cities as have room for their names.','mended and seen again: four cities, every name whole'),
  ('Music widget on a full home screen','The play button was cut off at the bottom. It stands beside the words there now.','mended, to be looked at again'),
  ('Widgets of other apps','While Android asks its question, the button “Add widget” was white and empty.','mended'),
  ('Editor of the Control Center','For blind people, who hear the names read out, “−” was told at the place of the button beside it.','mended and tried again: it takes out the right one'),
@@ -156,11 +157,12 @@ FOUND=[
  ('Status bar over a film on its side','Time and signs were seen twice, one over the other.','mended, to be looked at again'),
  ('Settings with Android’s largest letters','Names beside a choice were broken into single letters.','mended, to be looked at again'),
  ('Control Center with Android’s largest letters','“Do not disturb” was cut on its button.','mended, to be looked at again'),
- ('Card of a widget and the Home button','The card stayed open after Home, and no swipe went through any more.','mended, to be looked at again'),
- ('Search page','What lies behind it was sharp instead of frosted glass, so words were hard to read.','mended, to be looked at again'),
+ ('Card of a widget and the Home button','The card stayed open after Home, and no swipe went through any more.','mended and tried again: it closes, and swiping works'),
+ ('Search page','What lies behind it was sharp instead of frosted glass, so words were hard to read.','mended and seen again: frosted'),
  ('Recent apps on a slow phone','The photo of the app could come too late, and showed the phone’s own empty list inside the theme’s card.','mended, to be looked at again'),
  ('Bottom icon without an app','Nothing happened at all when the phone has no app for it. It says so now.','mended; tried on the computer'),
  ('Recent apps after a new version','The list opened once by itself as the home screen came back.','mended, to be looked at again'),
+ ('Recent apps out of a page that is still loading','Out of Android’s Settings page the phone’s own list was seen once, on the busy test phone.','mended, to be looked at again'),
  ('Something else opens while recent apps is open','On a slow phone it stayed hidden under the list, a call too.','mended, to be looked at again'),
  ('A film on its side, swipe down','The film shrank into a small window, and left and right did different things now and then.','mended and tried again: the film stays large at all five places'),
 ]

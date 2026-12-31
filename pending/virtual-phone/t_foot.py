@@ -6,7 +6,7 @@ def clear():
     """Nothing of the list before is left."""
     sh('input keyevent KEYCODE_HOME'); until(lambda: not ours() and 'MainActivity' in top(),40); time.sleep(2)
 def openapp(a='com.android.settings/.Settings'):
-    clear(); sh(f'cmd activity start-activity -n {a} >/dev/null'); front(a.split('/')[0]); until(lambda: 'PhoneThemesFoot' in sh('dumpsys window windows | grep -o PhoneThemesFoot | head -1'),40); until(lambda: a.split('/')[0] in top(),30); time.sleep(4)
+    clear(); sh(f'cmd activity start-activity -n {a} >/dev/null'); front(a.split('/')[0]); until(lambda: layers('PhoneThemesFoot'),40); until(lambda: a.split('/')[0] in top(),30); time.sleep(4)
 def frames(sheet,name,secs,n):
     r=changes(secs,2.5); [sheet.add(im,f'{name} {t:.1f}s') for t,im in pick(r,n)]; return r
 def phonelist(): return 'RecentsActivity' in top() or 'Launcher' in top()

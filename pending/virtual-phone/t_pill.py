@@ -1,5 +1,6 @@
 # The pill's own page in Settings: every choice, and what the pill then does. One sheet of the top of the screen.
 from t_adv import *
+from eyes import top
 APP='com.example.pillbox'
 def box(cmd,n=0): sh(f'cmd activity start-foreground-service -n {APP}/{APP}.Box --es do {cmd} --es n {n} >/dev/null 2>&1')
 class Strips:
@@ -67,7 +68,7 @@ def wide(im):
         n=n+1 if v else 0; best=max(best,n)
     return round(best/3)
 def taps():
-    b=Strips('pill-taps',3,2374); page(); box('clear'); b.add('chosen: open the app',choice(309,1,2,'tap','app')); box('play'); wait(True); tap(180,26); time.sleep(3); im=still(12,1.5); f=sh('dumpsys window | grep mCurrentFocus'); b.add('tap on the pill',im); print('PASS' if APP in f else 'FAIL','a tap opens the app',f[-70:],flush=True)
+    b=Strips('pill-taps',3,2374); page(); box('clear'); b.add('chosen: open the app',choice(309,1,2,'tap','app')); box('play'); wait(True); tap(180,26); time.sleep(3); im=still(12,1.5); f=top(); b.add('tap on the pill',im); print('PASS' if APP in f else 'FAIL','a tap opens the app',f[-70:],flush=True)
     home(); a=look(); put(180,26); time.sleep(1.2); up(); im=still(10,1.2); b.add('touch and hold on the pill',im); print('see: the card is open',flush=True)
     tap(180,600); page(); choice(309,0,2,'tap','card'); tap(180,26); im=still(10,1.2); b.add('card chosen again, tap',im); tap(180,600); box('clear'); b.save()
 def hidden():

@@ -8,4 +8,4 @@ echo $! > $S/emu-$N.pid; echo "$(date +%T) $N on $PORT"
 # More time for every wait of the system, before that has begun: it would think itself stuck and start again.
 until $A shell true 2>/dev/null; do sleep 1; done; $A root >/dev/null; sleep 2; until $A shell true 2>/dev/null; do sleep 1; done
 $A shell 'setprop ro.hw_timeout_multiplier 30; stop; sleep 1; start'; echo "$(date +%T) $N has more time"
-until $A shell 'dumpsys window 2>/dev/null | grep mCurrentFocus' 2>/dev/null | grep -qE "phonethemes|NotificationShade|Launcher"; do sleep 5; done; echo "$(date +%T) $N shows its first screen"
+until $A shell 'dumpsys -t 60 window displays 2>/dev/null | grep mCurrentFocus' 2>/dev/null | grep -qE "phonethemes|NotificationShade|Launcher"; do sleep 5; done; echo "$(date +%T) $N shows its first screen"

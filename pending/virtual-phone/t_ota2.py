@@ -37,7 +37,7 @@ def turn():
     b=Sheet('ota2-turn',7); home(); post(2); b.add(pull('notes'),'Notification Center')
     for a,z,what in ((320,60,'left: Control Center'),(60,320,'right: Notification Center'),(60,320,'right again: stays'),(320,60,'left'),(320,60,'left again: stays')):
         move(z,500,450,a,500); up(); time.sleep(1); b.add(rest(),what)
-    print(letters()); ok('Panel' in sh('dumpsys window | grep mCurrentFocus'),'still open'); move(180,300,500,180,735); up(); ok(front('MainActivity',30),'swipe up closes'); b.add(rest(),'closed'); b.save()
+    print(letters()); ok('Panel' in top(),'still open'); move(180,300,500,180,735); up(); ok(front('MainActivity',30),'swipe up closes'); b.add(rest(),'closed'); b.save()
 def controls():
     b=Sheet('ota2-controls',7); home(); b.add(pull('controls'),'Control Center')
     a=look(); sure(lambda: tap(34,73,True),lambda i: far(a,i)); b.add(rest(),'editor'); a=look(); tap(306,772,True); b.add(rest(),'one more'); tap(303,84,True); b.add(rest(),'Done'); 

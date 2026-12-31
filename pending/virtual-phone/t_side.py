@@ -9,7 +9,7 @@ def off(): sh('cmd activity start-activity -n com.oplus.screenrecorder/com.examp
 def setup():
     for f in ('Bar','Rec'): subprocess.run(ADB+['install','-r','-g',f'{S}/sidebar/{f}.apk'],capture_output=True)
     sh('cmd appops set com.example.bar SYSTEM_ALERT_WINDOW allow; cmd appops set com.oplus.screenrecorder SYSTEM_ALERT_WINDOW allow'); tune(**BASE); sh(f"sed -i '/recorderStart/d;/recorderStop/d' {XML}"); subprocess.run(['bash',S+'/on.sh'],capture_output=True); home(); off(); bar(); time.sleep(3); print(listed('recentsTune'),flush=True)
-def running(): return 'com.oplus.screenrecorder' in sh('dumpsys notification | grep -E "pkg=com.oplus" | head -2')
+def running(): return 'com.oplus.screenrecorder' in sh('dumpsys -t 60 notification | grep -E "pkg=com.oplus" | head -2')
 def ways(): return sh(f"grep -oE 'recorderSt(art|op)\">[^<]*' {XML}")
 def start():
     """The Control Center's button starts it."""

@@ -4,8 +4,9 @@ from t_pill import box
 P='com.phonethemes.launcher'; W,H=360,791; CW,CH=W*.68,H*.68; TOPY=H*.134; MID=TOPY+CH/2; PILL=TOPY+CH+(H-TOPY-CH)*.44; X=W/2
 XML=f'/data/data/{P}/shared_prefs/launcher_kit.xml'
 def says(ok,what,more=''): print(f'{time.time()-T0:5.0f}s','PASS' if ok else 'FAIL',what,more,flush=True); return ok
-def top(): return sh('dumpsys window | grep -m1 mCurrentFocus').split('u0 ')[-1].rstrip('}')
-def windows(): return sh("dumpsys window windows | grep -oE 'PhoneThemes(Recents|StatusBar)' | sort | uniq -c").split()
+from eyes import top, layers
+def windows():
+    l=sh('dumpsys -t 60 SurfaceFlinger --list'); return [x for n in ('PhoneThemesRecents','PhoneThemesStatusBar') for x in [str(len(re.findall(r'\{[0-9a-f]+ '+n+'#',l)))] if x!='0' for x in (x,n)]
 def ours(): return 'PhoneThemesRecents' in windows()
 def listed(key):
     import json; m=re.search(rf'setting:{key}">([^<]*)',sh('cat '+XML)); return json.loads(m.group(1).replace('&quot;','"')) if m else None
@@ -34,7 +35,7 @@ def setup():
         sh(f'cmd activity start-activity -n {a} >/dev/null'); front(a.split('/')[0]); time.sleep(5); sh('input keyevent KEYCODE_HOME'); front(P); time.sleep(2)
     print(windows(),listed('recentsTune'))
 def up_hold(to=600,ms=350,x=X): put(x,H-2); time.sleep(.05); move(x,to,ms)
-def opened(most=14):
+def opened(most=45):
     """The cards are there: the first one's middle is no longer the home screen, and the words Close all are on their pill."""
     t=time.time()
     while time.time()-t<most:
@@ -47,9 +48,9 @@ def pill(im):
     said=sh("logcat -d -s PhoneThemes | grep 'recents:' | tail -4")  # over another app it stands on the phone's own list: that one's window is the word
     if ' cards ' not in said and not ('RecentsActivity' in said and 'up from the edge' not in said): return False
     c=im.crop((int((X-34)*3),int((PILL-9)*3),int((X+34)*3),int((PILL+9)*3))).convert('L').tobytes(); return max(c)-min(c)>90
-def until(what,most=14,every=.5):
-    """Waits for it: this phone answers when it can."""
-    t=time.time()
+def until(what,most=60,every=.5):
+    """Waits for it: this phone answers when it can. Never less than a minute: that costs time only where something is really wrong."""
+    t=time.time(); most=max(most,60)
     while time.time()-t<most:
         v=what()
         if v: return v
@@ -93,8 +94,8 @@ def menu():
     dots(); tap(X,rows['lock']); l=until(lambda: listed('recentsLocked')) or []; b.add(still(),'Lock'); says(len(l)==1,'Lock',l); dots(); tap(X,rows['lock']); says(until(lambda: not listed('recentsLocked')),'Unlock'); still()
     dots(); tap(X,rows['info']); ok=front('SpaActivity',70); until(lambda: not ours(),20); time.sleep(4); b.add(look(),'App info'); says(ok and not ours(),'App info opens',top()); said(n=6)
     im=edge(); dots(); tap(X,rows['manage']); until(lambda: not ours()); time.sleep(6); m=b.add(still(),'Manage'); says(not ours() and 'MainActivity' in top() and far(m,HOME[0]),'Manage opens the page in Settings',top())
-    home(); edge(); dots(); tap(X,rows['float']); time.sleep(7); b.add(look(),'Floating window'); time.sleep(8); b.add(look(),'8 s later'); said(n=8); print(sh("dumpsys activity activities | grep -E 'mode=freeform|windowingMode=5|mWindowingMode=freeform' | head -4"))
-    home(); time.sleep(2); edge(); dots(); tap(X,rows['split']); b.add(still(),'Split View: choose'); tap(X,MID); time.sleep(12); b.add(look(),'the two'); said(n=8); print(sh("dumpsys activity activities | grep -oE 'mode=multi-window|split-screen[a-z-]*' | sort | uniq -c | head -4")); home(); b.save()
+    home(); edge(); dots(); tap(X,rows['float']); time.sleep(7); b.add(look(),'Floating window'); time.sleep(8); b.add(look(),'8 s later'); said(n=8); print(sh("dumpsys -t 60 activity activities | grep -E 'mode=freeform|windowingMode=5|mWindowingMode=freeform' | head -4"))
+    home(); time.sleep(2); edge(); dots(); tap(X,rows['split']); b.add(still(),'Split View: choose'); tap(X,MID); time.sleep(12); b.add(look(),'the two'); said(n=8); print(sh("dumpsys -t 60 activity activities | grep -oE 'mode=multi-window|split-screen[a-z-]*' | sort | uniq -c | head -4")); home(); b.save()
 def menu_top(im):
     """The menu's upper edge, by its light or dark box beside the middle of the card."""
     col=[mean(im,X+20,y,2) for y in range(90,420,3)]; best=max(range(1,len(col)),key=lambda i:abs(col[i]-col[i-1])); return 90+3*best
@@ -113,7 +114,7 @@ def keeps():
     home(); im=edge(); b.add(im,'opened again'); drag(X,MID-60,X,MID+100,600,300); until(lambda: len(listed('recentsLocked') or [])==n); home(); b.save()
 def split():
     """Split View alone: two apps, one above the other."""
-    b=Sheet('rec-split',6); setup_apps(); edge(); a=look(); tap(X+CW/2-14,TOPY-32); m=b.add(still(before=a),'menu'); y=menu_top(m)+8+50+25; tap(X,y); b.add(still(),'choose'); tap(X,MID); halves=lambda: int(sh("dumpsys activity activities | grep -c 'mode=multi-window'").strip() or 0)>1
+    b=Sheet('rec-split',6); setup_apps(); edge(); a=look(); tap(X+CW/2-14,TOPY-32); m=b.add(still(before=a),'menu'); y=menu_top(m)+8+50+25; tap(X,y); b.add(still(),'choose'); tap(X,MID); halves=lambda: int(sh("dumpsys -t 60 activity activities | grep -c 'mode=multi-window'").strip() or 0)>1
     ok=until(halves,60); time.sleep(8); b.add(look(),'the two'); t=log('recents',30,240); print(t); says(ok and 'split screen by way of' in t,'Split View: two apps at once',top()); home(); b.add(still(),'home again'); b.save()
 def from_app():
     b=Sheet('rec-app',8); setup_apps(); sh('cmd activity start-activity -n com.example.pillbox/.Front >/dev/null'); front('.Front'); time.sleep(4); note('from another app'); up_hold(560,500); r=changes(12,3); up(); [b.add(im,f'{t:.1f}s') for t,im in pick(r+changes(9,3),13)]
@@ -149,7 +150,7 @@ def quick(x,y):
 def covered():
     """The picture over the phone's own panel is up: a press is still being done."""
     # Two of that name are the strips a centre is pulled from.
-    return sh('dumpsys window windows | grep "Window #"').count('u0 com.phonethemes.launcher}')>2
+    return layers('com.phonethemes.launcher')>2
 def switch():
     """Flight mode, pressed in the phone's own panel under a picture of the page: that panel is never seen, the button is lit at once and says how it stands."""
     b=Sheet('rec-switch',9); home(); until(lambda: not covered(),60,2); sh('cmd connectivity airplane-mode disable'); time.sleep(8); home(); a=look(); centre('controls'); until(lambda: 'PanelActivity' in top(),30); until(lambda: light(look(),204,375)>180,60); im=still(30,2.5); b.add(im,'open'); on=lambda: sh('settings get global airplane_mode_on').strip()
@@ -216,11 +217,11 @@ def lock():
     try:
         for turn in (1,2):
             tap(X,600); time.sleep(1); sh('input keyevent KEYCODE_SLEEP'); time.sleep(12); sh('input keyevent KEYCODE_WAKEUP'); r=changes(30,4); [b.add(im,f'{turn}. wake {t:.1f}s') for t,im in pick(r,7)]; says('LockScreenActivity' in top(),f'{turn}. the lock screen is in front',top()); im=until(lambda: (lambda i: light(i,X,130,60)>8 and i)(look()),60) or look(); time.sleep(6); says(light(im,X,130,60)>8,'its clock is there',round(light(im,X,130,60)))
-            im=look(); sh('input motionevent DOWN %d %d; input motionevent MOVE %d %d; input motionevent UP %d %d'%(X*3,650*3,X*3,200*3,X*3,200*3)); asked=until(lambda: far(im,look()) and 'ouncerShowing=true' in sh('dumpsys window | grep -i bouncer; dumpsys activity service SystemUIService 2>/dev/null | grep -i BouncerShowing'),40); says(asked,f'{turn}. one quick swipe up asks for the PIN'); time.sleep(14); b.add(look(),'swiped up'); sh('input text 1234; input keyevent KEYCODE_ENTER'); r=changes(26,5); [b.add(im,f'unlocked {t:.1f}s') for t,im in pick(r,6)]
+            im=look(); sh('input motionevent DOWN %d %d; input motionevent MOVE %d %d; input motionevent UP %d %d'%(X*3,650*3,X*3,200*3,X*3,200*3)); asked=until(lambda: far(im,look()) and 'ouncerShowing=true' in sh('dumpsys -t 60 window | grep -i bouncer; dumpsys -t 60 activity service SystemUIService 2>/dev/null | grep -i BouncerShowing'),40); says(asked,f'{turn}. one quick swipe up asks for the PIN'); time.sleep(14); b.add(look(),'swiped up'); sh('input text 1234; input keyevent KEYCODE_ENTER'); r=changes(26,5); [b.add(im,f'unlocked {t:.1f}s') for t,im in pick(r,6)]
             until(lambda: 'MainActivity' in top(),25); until(lambda: not far(a0,look()),40); im=b.add(look(),'home'); says('MainActivity' in top() and not far(a0,im),f'{turn}. home comes forward, as bright as before',top())
     finally:
         # The parts after this one need a phone that is open.
-        sh('locksettings clear --old 1234; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); locked=lambda: 'isKeyguardShowing=true' in sh('dumpsys window | grep isKeyguardShowing')
+        sh('locksettings clear --old 1234; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard'); locked=lambda: 'isKeyguardShowing=true' in sh('dumpsys -t 60 window | grep isKeyguardShowing')
         for _ in range(3):
             if until(lambda: not locked(),20): break
             sh(f'input swipe {X*3} {650*3} {X*3} {200*3} 250; wm dismiss-keyguard')

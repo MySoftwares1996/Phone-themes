@@ -68,7 +68,7 @@ def several():
 def one():
     page('Wallpaper'); to_top(); press('One'); time.sleep(1.5); says((kept('launcherSettings') or {}).get('wallpaper')!='several','back to one',(kept('launcherSettings') or {}).get('wallpaper'))
 def switches():
-    b=Sheet('w-switches',6); page('Wallpaper'); switch('Wallpaper','Festival looks',b); switch('Wallpaper','Also the phone’s wallpaper',b); print(sh("dumpsys wallpaper | grep -iE 'mWallpaperComponent|mName|crop' | head -6")); b.save()
+    b=Sheet('w-switches',6); page('Wallpaper'); switch('Wallpaper','Festival looks',b); switch('Wallpaper','Also the phone’s wallpaper',b); print(sh("dumpsys -t 60 wallpaper | grep -iE 'mWallpaperComponent|mName|crop' | head -6")); b.save()
 def themes():
     b=Sheet('w-themes',10); page('Themes'); time.sleep(3); t=[n.name for n in names() if n.can and n.name!='Back' and 130<n.y<760]; print(t); bad=[]
     for name in ('Aurora','Sunset','Forest','Midnight','Original'):

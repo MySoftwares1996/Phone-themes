@@ -129,7 +129,15 @@ def back(): sh('input keyevent KEYCODE_BACK')
 def go_home(): sh('input keyevent KEYCODE_WAKEUP; input keyevent KEYCODE_HOME')
 def says(ok,what,more=''): print(f'{time.time()-T0:5.0f}s','PASS' if ok else 'FAIL',what,more,flush=True); FAILS.append(what) if not ok else None; return ok
 FAILS=[]
-def top(): return sh('dumpsys window | grep -m1 mCurrentFocus').split('u0 ')[-1].rstrip('}')
+def top():
+    """The window that has the keys, out of Android's own log: a question to its windows keeps a slow phone busy for up to 40 s."""
+    for t in ('-t 1500',''):
+        m=re.findall(r'Focus (entering|leaving) \w+ (.+?) \(server\)',sh(f"logcat -b events -d {t} -s input_focus | grep -aE 'Focus (entering|leaving)' | tail -1"))
+        if m: return m[-1][1] if m[-1][0]=='entering' else ''
+    return sh('dumpsys -t 60 window displays | grep -m1 mCurrentFocus').split('u0 ')[-1].rstrip('}')
+def layers(name):
+    """How many windows of that name there are, asked of the part that draws them."""
+    return len(re.findall(r'\{[0-9a-f]+ '+re.escape(name)+'#',sh('dumpsys -t 60 SurfaceFlinger --list')))
 def kept(key):
     """What the launcher has stored under that name."""
     import html, json
@@ -138,7 +146,7 @@ def kept(key):
     v=html.unescape(m.group(1))
     try: return json.loads(v)
     except ValueError: return v
-def until(what,most=20,every=.5):
+def until(what,most=45,every=.5):
     t=time.time()
     while time.time()-t<most:
         v=what()

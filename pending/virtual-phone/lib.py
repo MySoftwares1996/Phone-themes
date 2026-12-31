@@ -7,7 +7,7 @@ def plainly():
 def camera():
     """This phone has no camera: its Camera app starts and ends itself at once. That it was started is what counts."""
     return 'amera' in top() or re.search(r'(START u0|Start proc|Displayed).*com\.android\.camera2',sh("logcat -d -s ActivityTaskManager ActivityManager | grep camera2 | tail -5"))
-def asleep(): return 'Awake' not in sh("dumpsys power | grep -m1 'mWakefulness='")
+def asleep(): return 'Awake' not in sh("dumpsys -t 60 power | grep -m1 'mWakefulness='")
 def library():
     """The App Library, by a swipe up."""
     for k in range(4):
@@ -79,9 +79,9 @@ def hidden():
         return find('Unlock your hidden apps')
     n=foot(); b.add(still(6),'its last box'); says(n and not find('Clock'),'a locked box, and the app itself is not seen',[x.name for x in names() if x.can and x.name][-12:])
     if n:
-        R.tap(n.x,n.y); ok=until(lambda: 'iometric' in sh('dumpsys window | grep -m1 mCurrentFocus') or 'onfirm' in top() or find('~[Ee]nter PIN|Open your hidden|Verify|^PIN'),25); time.sleep(2); b.add(look(),'asks for the lock'); says(ok,'asks for the phone’s lock',top())
+        R.tap(n.x,n.y); ok=until(lambda: 'iometric' in top() or 'onfirm' in top() or find('~[Ee]nter PIN|Open your hidden|Verify|^PIN'),25); time.sleep(2); b.add(look(),'asks for the lock'); says(ok,'asks for the phone’s lock',top())
         back(); time.sleep(2.5); b.add(still(8),'Back: not opened'); says(not find('Clock'),'not opened without it')
-        n=foot(); R.tap(n.x,n.y); until(lambda: 'iometric' in sh('dumpsys window | grep -m1 mCurrentFocus') or 'onfirm' in top() or find('~[Ee]nter PIN|Open your hidden|Verify|^PIN'),25); time.sleep(3); sh('input text 1234'); time.sleep(1); sh('input keyevent 66'); c=wait('Clock',30); b.add(still(8),'open'); says(c,'opens with the PIN',[x.name for x in names() if x.can and x.name][-8:])
+        n=foot(); R.tap(n.x,n.y); until(lambda: 'iometric' in top() or 'onfirm' in top() or find('~[Ee]nter PIN|Open your hidden|Verify|^PIN'),25); time.sleep(3); sh('input text 1234'); time.sleep(1); sh('input keyevent 66'); c=wait('Clock',30); b.add(still(8),'open'); says(c,'opens with the PIN',[x.name for x in names() if x.can and x.name][-8:])
         if c: R.tap(c.x,c.y); ok=until(lambda: 'clock' in top().lower(),70); time.sleep(2); b.add(still(10),'its app'); says(ok,'the hidden app opens',top())
     home(); press('Search apps and web',then='Search field'); field('cloc'); time.sleep(1.5); b.add(still(6),'search'); says(not find('~^Top hit: Clock') and not any(x.name=='Clock' and x.can for x in names()),'the search does not find it'); home()
     b.save()

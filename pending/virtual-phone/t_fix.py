@@ -1,12 +1,13 @@
 # The repairs of 29 Dec, evening, tried on the virtual phone. Parts: film, note, again, icon, back, keys, feel, speed, dark
 import os
 from t_adv import *
+from eyes import top
 from t_pill import Strips, box
 TOPCUT=(0,0,1080,136)
 def front(what,most=40):
     t=time.time()
     while time.time()-t<most:
-        if what in sh('dumpsys window | grep mCurrentFocus'): return True
+        if what in top(): return True
         time.sleep(.3)
     return False
 def which(im):
@@ -36,7 +37,7 @@ def note():
     y=float(os.environ.get('Y','290'))
     tap(180,y); r=changes(45,13,cut=(0,0,1080,400))
     for t,im in pick(r,9): b.add(f'tapped {t:.1f}s',im)
-    b.save(); print(log('PhoneThemes',8)); print(sh('dumpsys window | grep mCurrentFocus'))
+    b.save(); print(log('PhoneThemes',8)); print(top())
 def icon():
     """An app grows out of its icon, and the bar goes with it. Twice: the first time its colour is not known yet."""
     for k in range(2):
@@ -46,13 +47,13 @@ def icon():
 def edge(y0=400,x1=200,ms=500): put(1,y0); move(x1,y0,ms)
 def back():
     b=Sheet('fix-back',7); home(); move(294,200,500,294,3); up(); b.add(there(),'Control Center'); sh('logcat -c')
-    put(1,400); move(40,400,400); time.sleep(1.5); b.add(look(),'finger 40 dp'); move(110,400,400); time.sleep(1.5); b.add(look(),'110 dp'); move(200,400,400); time.sleep(1.5); b.add(look(),'200 dp'); move(3,400,700); time.sleep(.5); up(); b.add(still(12,2.5),'taken back'); print('still open' if 'Panel' in sh('dumpsys window | grep mCurrentFocus') else 'CLOSED',flush=True)
+    put(1,400); move(40,400,400); time.sleep(1.5); b.add(look(),'finger 40 dp'); move(110,400,400); time.sleep(1.5); b.add(look(),'110 dp'); move(200,400,400); time.sleep(1.5); b.add(look(),'200 dp'); move(3,400,700); time.sleep(.5); up(); b.add(still(12,2.5),'taken back'); print('still open' if 'Panel' in top() else 'CLOSED',flush=True)
     put(1,400); move(200,400,400); time.sleep(1); b.add(look(),'again'); up()
     for t,im in pick(changes(20,4),6): b.add(im,f'let go {t:.1f}s')
-    b.save(); print('PASS' if 'MainActivity' in sh('dumpsys window | grep mCurrentFocus') else 'FAIL','let go closes it'); print(log('PhoneThemes|ReactNativeJS',6))
+    b.save(); print('PASS' if 'MainActivity' in top() else 'FAIL','let go closes it'); print(log('PhoneThemes|ReactNativeJS',6))
 def keys():
     """The Back key: closes a centre; in the editor it only leaves the editor."""
-    b=Sheet('fix-keys',6); home(); move(294,200,500,294,3); up(); there(); b.add(tap(34,73,True),'editor'); b.add(still(15,3),'editor at rest'); sh('input keyevent KEYCODE_BACK'); b.add(still(20,3),'Back: editor left'); print('PASS' if 'Panel' in sh('dumpsys window | grep mCurrentFocus') else 'FAIL','Back leaves only the editor',flush=True); sh('input keyevent KEYCODE_BACK'); b.add(still(20,3),'Back: closed'); print('PASS' if 'MainActivity' in sh('dumpsys window | grep mCurrentFocus') else 'FAIL','Back closes the centre'); b.save()
+    b=Sheet('fix-keys',6); home(); move(294,200,500,294,3); up(); there(); b.add(tap(34,73,True),'editor'); b.add(still(15,3),'editor at rest'); sh('input keyevent KEYCODE_BACK'); b.add(still(20,3),'Back: editor left'); print('PASS' if 'Panel' in top() else 'FAIL','Back leaves only the editor',flush=True); sh('input keyevent KEYCODE_BACK'); b.add(still(20,3),'Back: closed'); print('PASS' if 'MainActivity' in top() else 'FAIL','Back closes the centre'); b.save()
 def feel():
     print(sh("dumpsys vibrator_manager | grep -iE 'phonethemes' | tail -12 | cut -c1-260"))
 def speed(): print(sh("dumpsys window windows | grep -E 'Window #|preferredRefreshRate' | grep -B1 preferredRefreshRate | cut -c1-200"))
