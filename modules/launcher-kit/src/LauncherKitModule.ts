@@ -55,8 +55,6 @@ declare class LauncherKitModule extends NativeModule<{
 
   // Saved on the phone
   getSetting(key: string): string | null;
-  /** Whether the App Library or Search lies over the home screen. */
-  setHomeCovered?(covered: boolean): void;
   setSetting(key: string, value: string): void;
 
   // The phone

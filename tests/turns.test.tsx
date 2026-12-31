@@ -7,7 +7,7 @@ import { backdropOf, useScenery } from '../src/scenery';
 import { readHomeOptions } from '../src/settings/homeOptions';
 import { tellPhoneWallpaper } from '../src/wallpaper/phone';
 import { Swap, useReady } from '../src/wallpaper/Swap';
-import { changeTurns, countUnlock, NO_TURNS, PACES, readTurns, stepOf, turnOf, type Turns } from '../src/wallpaper/turns';
+import { changeTurns, countUnlock, isOften, NO_TURNS, PACES, readTurns, stepOf, turnOf, type Turns } from '../src/wallpaper/turns';
 import { wallpaperById } from '../src/wallpaper/wallpapers';
 
 const mockSaved: Record<string, string> = {};
@@ -105,11 +105,15 @@ test('what was saved is made good: nothing unknown, nothing twice, and none at a
   expect(readHomeOptions({ wallpaper: 'petals-rose', several: { ids: ['glass-copper'] } })).toMatchObject({ wallpaper: 'petals-rose', several: { ids: ['glass-copper'] } });
 });
 
-test('the phone’s own wallpaper is the one whose turn it is', () => {
-  const tell = (id: string) => tellPhoneWallpaper({ picture: wallpaperById(id)!, photo: '' }, { width: 360, height: 791 });
-  tell('glass-copper');
-  tell('petals-ocean');
-  expect(mockTell.mock.calls.map((c) => c[0])).toEqual(['glass-copper|360|791', 'petals-ocean|360|791']);
+test('the phone’s own wallpaper is a quiet one behind quick turns, never one whose turn is over; it follows slow ones', () => {
+  const tell = (id: string, often: boolean) => tellPhoneWallpaper({ picture: wallpaperById(id)!, photo: '' }, { width: 360, height: 791 }, often);
+  tell('glass-copper', true);
+  tell('petals-ocean', true);
+  expect(mockTell.mock.calls[0]).toEqual(mockTell.mock.calls[1]);
+  expect(mockTell.mock.calls[0][0]).toBe('quiet|360|791');
+  tell('petals-ocean', false);
+  expect(mockTell.mock.calls[2][0]).toBe('petals-ocean|360|791');
+  expect(PACES.filter(isOften)).toEqual(['unlock', '15m', '30m', '1h']);
 });
 
 test('on a festival the turns go on, with its greeting; one picture makes way for the day’s', () => {

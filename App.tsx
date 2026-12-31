@@ -44,6 +44,7 @@ import { Recents } from './src/components/Recents';
 import { makeDialerReady } from './src/dialer/ready';
 import { watchPhoneRecents } from './src/phoneRecents';
 import { tellPhoneWallpaper } from './src/wallpaper/phone';
+import { isOften } from './src/wallpaper/turns';
 import { hideRecentsForHome, showRecentsForPhone, tellRecentsGround, useRecentsOpen } from './src/recents';
 import { setRecentsInPlace } from './src/recentsInPlace';
 import { runBackLayer } from './src/backStack';
@@ -131,7 +132,8 @@ function HomeScreen() {
   }, [settings.replaceRecents]);
   useEffect(() => watchPhoneRecents(settings.replaceRecents), [settings.replaceRecents]);
   useEffect(() => tellRecentsGround({ picture, photo }, Dimensions.get('window')), [picture, photo]);
-  useEffect(() => tellPhoneWallpaper(settings.phoneWallpaper ? { picture, photo } : null, Dimensions.get('window')), [picture, photo, settings.phoneWallpaper]);
+  const often = settings.wallpaper === 'shuffle' || (settings.wallpaper === 'several' && isOften(settings.several.pace));
+  useEffect(() => tellPhoneWallpaper(settings.phoneWallpaper ? { picture, photo } : null, Dimensions.get('window'), often), [picture, photo, settings.phoneWallpaper, often]);
   const { homeHandlers, drawer } = useHomeSheets({
     onPanel: openPanel,
     drawerOn: settings.appDrawer,
@@ -139,10 +141,6 @@ function HomeScreen() {
     onDrawerOpened: settings.swipeHintSeen ? undefined : markSwipeHintSeen,
   });
   const { controller: drawerController, hide: hideDrawer } = drawer;
-  // No picture of the home screen is kept for the way back while something lies over it.
-  useEffect(() => {
-    LauncherKit?.setHomeCovered?.(drawer.open || searchOpen);
-  }, [drawer.open, searchOpen]);
   const stepBack = useStepBack(drawerController.translateY);
   const doubleTap = useDoubleTap();
   // Covered widgets stop their timers: once the app drawer is there, and until it has gone.
