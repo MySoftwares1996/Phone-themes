@@ -23,6 +23,14 @@ PAGES={
       ('Charging',[],['Charging animation','Remind me at 80%']),
       ('Phone check',[],[]),('Save and restore',[],[]),('About and updates',[],[])]}
 SLIDES={'Control Center':['Frosted glass','See-through'],'Widgets':['Darkness']}
+PAGES['n']=[('Movement and touch',[],['Tap the back twice']),
+      ('Home screen',[],['Earphones card']),
+      ('iPhone status bar',[],['Bluetooth battery','Fill the empty space']),
+      ('Notification Center',['Clear button'],[]),
+      ('Focus',[],[]),('Focus>Work',['Calls','Messages','Wallpaper'],['Two calls in a row','At a set time']),('Focus>Driving',[],[]),('Focus>Sleep',[],[]),('Focus>Personal',[],[]),
+      ('Screen time',[],[]),('Messages',[],['Unknown senders apart','Delete codes after a day','Delivered sign']),
+      ('Keyboard',['Light or dark','Size','Vibration'],['Comma and full stop','Numbers on the top row','Next words','Fix typing mistakes','Slide to type','Capital letters by itself','Two spaces make a full stop','Sound','Large letter over the finger','Learn my words','Copied words']),
+      ('Keyboard>Short words',[],[]),('Charging',[],['Charging clock'])]
 PAGES['y']=[('Control Center',[],['Volume keys']),('Widgets',[],[])]
 def first(top=True):
     """Settings on its first page, at its top."""

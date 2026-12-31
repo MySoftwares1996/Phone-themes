@@ -33,6 +33,10 @@ def setup():
     subprocess.run(['bash',S+'/on.sh'],capture_output=True); sh(f'cmd appops set {P} GET_USAGE_STATS allow')
     for a in ('com.android.settings/.Settings','com.example.pillbox/.Front','com.google.android.documentsui/com.android.documentsui.LauncherActivity'):
         sh(f'cmd activity start-activity -n {a} >/dev/null'); front(a.split('/')[0]); time.sleep(5); sh('input keyevent KEYCODE_HOME'); front(P); time.sleep(2)
+    # A phone this busy takes the access away minutes after the stop: looked at once more, when all has settled.
+    for _ in range(3):
+        if 'phonethemes' in sh('settings get secure enabled_accessibility_services') and until(lambda: 'PhoneThemesStatusBar' in str(windows()),40): break
+        subprocess.run(['bash',S+'/on.sh'],capture_output=True)
     print(windows(),listed('recentsTune'))
 def up_hold(to=600,ms=350,x=X): put(x,H-2); time.sleep(.05); move(x,to,ms)
 def opened(most=45):

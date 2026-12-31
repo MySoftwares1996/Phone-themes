@@ -14,13 +14,14 @@ html{scroll-padding-top:72px;scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,"SF Pro Text",Roboto,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
 main{max-width:760px;margin:auto;padding:28px 16px 64px}
 h1{font-size:clamp(32px,7vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px}
+p b{color:var(--ink)}
 p{margin:0;color:var(--dim);max-width:62ch}
 .ion{font:normal 1em/1 ion}
-.pill{display:flex;align-items:center;gap:16px;background:#000;color:#fff;border-radius:44px;padding:14px 26px 14px 14px;margin:22px 0 14px;box-shadow:0 14px 34px rgba(60,40,70,.18)}
+.pill{display:flex;align-items:center;gap:14px;background:#000;color:#fff;border-radius:44px;padding:14px 26px 14px 14px;margin:22px 0 14px;box-shadow:0 14px 34px rgba(60,40,70,.18)}
 .pill svg{width:60px;height:60px;flex:none;transform:rotate(-90deg)}
-.pill b{font-size:clamp(22px,6vw,30px);line-height:1.1;display:block;font-weight:700}
+.pill b{font-size:clamp(19px,5.2vw,30px);line-height:1.1;display:block;font-weight:700}
 .pill span{color:#B9B6C2;font-size:15px}
-.pill strong{margin-left:auto;font-size:clamp(24px,7vw,38px);font-weight:700;color:#4CD071}
+.pill strong{margin-left:auto;flex:none;font-size:clamp(22px,6vw,38px);font-weight:700;color:#4CD071}
 h3{font-size:15px;font-weight:600;color:var(--dim);margin:20px 16px 8px}
 li i.now{font-style:normal;font-size:14px;color:var(--orange);display:block}
 .mended i.now{color:var(--green)}
@@ -57,8 +58,8 @@ section.none{display:none}
 <body data-f="all">
 <main>
 <h1>Phone Themes test report</h1>
-<p>{{DAY}}, as of {{WHEN}} India time. The whole app is tried from scratch on two virtual phones. A green check mark means the test is done and it works.</p>
-<div class="pill"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" fill="none" stroke="#2E2C33" stroke-width="7"/><circle cx="30" cy="30" r="26" fill="none" stroke="#4CD071" stroke-width="7" stroke-linecap="round" stroke-dasharray="{{ARC}}"/></svg><div><b>{{DONE}} of {{ALL}} tests done</b><span>{{TODO}} still to do, {{AGAIN}} to be tried again</span></div><strong>{{PERCENT}}%</strong></div>
+<p>{{DAY}}, {{WHEN}} India time. A green check mark means: tried on a virtual phone or on the computer, and it works. The day and time stand beside it. Marks older than 1 January, 2 am belong to earlier versions of the app; tonight the newest version is tried. <b>Phone tests passed on the newest version so far: {{FRESH}}.</b> A round arrow means: it did not pass yet, or could not be judged, and is tried again.</p>
+<div class="pill"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" fill="none" stroke="#2E2C33" stroke-width="7"/><circle cx="30" cy="30" r="26" fill="none" stroke="#4CD071" stroke-width="7" stroke-linecap="round" stroke-dasharray="{{ARC}}"/></svg><div><b>{{DONE}} of {{ALL}} tests passed</b><span>{{AGAIN}} did not pass yet and are tried again, {{TODO}} still to come</span></div><strong>{{PERCENT}}%</strong></div>
 <div class="top2">
 <h3>Now on the phones</h3>
 <ul>{{NOW}}</ul>

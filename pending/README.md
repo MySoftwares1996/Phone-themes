@@ -5,7 +5,9 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 The owner, 31 Dec: "If any apk is required include next build itself." The APK is still started only when the owner says so.
 
-Parked now: nothing.
+Parked now:
+
+- `keyboard-foot.patch`: the keyboard comes up at its right height at once. It learnt the room for the phone's own line only after it stood, so it was too low for a moment, with that line across the space bar (seen on a virtual phone, 1 Jan). Not compiled yet, not tried.
 
 **The newest APK** (the owner, 1 Jan 2027, ~00:40 am: "Add the glass clock and build APK"): run 53024623961, artifact 18355047503, fingerprint ee9c973b1031d96d118558aff797a0e21e89baa8. Air updates from here reach only this one.
 Tried on the computer only (Kotlin compiles, Robolectric, `scripts/check.sh`), nothing of it on a phone.

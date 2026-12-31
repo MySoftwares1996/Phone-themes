@@ -3,13 +3,22 @@
 def pages(*l): return [(n,d,f'page {k}$' if not k.startswith('ok@') else k) for n,d,k in l]
 def picks(where,*l): return [(n,where,k) for n,k in l]
 AREAS=[
+('New in the app of 1 January','sparkles','#BF5AF2',[
+ ('Liquid Glass clock on the lock screen','','new-glass*/the lock screen the'),('Nothing says that the glass could not be drawn','','new-glass*/nothing says that the glass'),('Slider from Clear to Tinted','','new-glass*/the slider goes'),
+ ('Settings opened right after a start','At once','new-fresh*/start 1: Settings'),('Settings opened soon after a start','After 8 seconds','new-fresh*/start 2: Settings'),('Settings opened a little later','After 25 seconds','new-fresh*/start 3: Settings'),
+ ('An app with music goes home','It leaves for the pill','new-app*/the finger brings it home'),('A tap on its bar opens the app','','new-app*/a tap on its bar'),('Stopwatch of a clock app in the pill','','new-app*/the stopwatch in the pill'),('Stopwatch stopped on its own page','It stands still in the pill, or is gone','new-*/stopped on its page'),('The same in the Notification Center','','new-app*/and in the Notification Center'),
+ ('Focus button in the Control Center','','new-focus*/the Focus button'),('Focus “Work” switches the silence on','','new-focus*/Work switches'),('Its page in Settings knows it','','new-focus*/its page knows'),('Focus off again','','new-focus*/off again'),('Page “About and updates”','','new-focus*/the page About'),
+ ('Keyboard opens','','new-keys*/the keyboard is'),('Typing a word, letter by letter','','new-keys*/five letters'),('Space','','new-keys*/space'),('A typing mistake is mended','“teh” becomes “the”','new-keys*/a mistake'),('Delete key','','new-keys*/the delete key'),('Numbers','','new-keys*/a number'),
+ ('A message comes in','','new-sms*/the message stands'),('A tap opens the talk','','new-sms*/a tap opens the talk'),('Answering it','','new-sms*/the answer stands'),
+ ('New pages: Focus','','new-pages*/page Focus$'),('New pages: Screen time','','new-pages*/page Screen time'),('New pages: Messages','','new-pages*/page Messages'),('New pages: Keyboard','','new-pages*/page Keyboard$'),('New pages: Charging','','new-pages*/page Charging')]),
 ('Checks on the computer','laptop','#8E8E93',[
- ('732 automatic tests of the app’s code','All 732 pass','ok@15:49'),
- ('Type check of the whole code','No mistake','ok@15:50'),
- ('Code rules','No mistake, no warning','ok@15:50'),
+ ('852 automatic tests of the app’s code','All pass, with the app of 1 January','ok@31-19:22'),
+ ('Type check of the whole code','No mistake','ok@31-19:22'),
+ ('Code rules','No mistake, no warning','ok@31-19:22'),
  ('Every widget at every size','15 kinds of widgets, 40 states, drawn at every size a home screen can give them','ok@15:50'),
- ('The Android part can be built','Built without a mistake','ok@13:47'),
- ('An air update can be made out of it','Made without a mistake','ok@15:50')]),
+ ('The glass clock drawn with Android’s own graphics','12 cases: wallpapers, clear, tinted, colours, pressed, a minute change','ok@31-19:22'),
+ ('The Android part can be built','Built without a mistake','ok@31-20:27'),
+ ('An air update can be made out of it','Made without a mistake','ok@31-19:22')]),
 ('First start and permissions','rocket','#F07A13',[
  ('First start on a fresh phone','The cards that help with the first steps come one after the other','ok@13:05'),
  ('Phone Themes becomes the home app','Android asks once; after that the home button opens it','ok@13:06'),
@@ -40,7 +49,7 @@ AREAS=[
  picks('Black pill',('Show the pill','Show the pill'),('Length','Length'),('Light edge','Light edge'),('A tap opens','A tap opens'),('Music','switch Music '),('Phone calls','switch Phone calls'),('Timers and recordings','switch Timers and recordings'),('Downloads','switch Downloads'),('Directions','switch Directions'),('Food, cabs and scores','switch Food, cabs and scores'))+
  picks('Lock screen',('Darker at night','switch Darker at night'),('Night clock','switch Night clock'))+
  picks('Lock screen: Notifications',('Before unlocking','Before unlocking'),('Show them','Show them'),('Darker cards','switch Darker cards'),('Large album cover','switch Large album cover'),('Music player','switch Music player'))+
- picks('Notification Center',('Notification Center','switch Notification Center'),('In every app','switch In every app'),('Large clock','switch Large clock'),('Group by app','switch Group by app'))+
+ picks('Notification Center',('Notification Center','switch Notification Center'),('In every app','switch In every app'),('Group by app','switch Group by app'))+
  picks('Control Center',('Blur behind it','Blur behind it'),('Frosted glass','slide Frosted glass'),('See-through','slide See-through'),('Volume keys','switch Volume keys'),('Control Center','switch Control Center'))+
  picks('Phone calls',('Built-in phone app','switch Built-in phone app'),('Ask before calling','switch Ask before calling'))+
  picks('Charging',('Charging animation','switch Charging animation'),('Remind me at 80%','switch Remind me at 80%'))),
@@ -139,6 +148,11 @@ HAND={
  'Screen record':('again','To be tried again with one phone alone: two at once are too slow for it'),
  'Editor: “−” takes out the right button':('again','A finger hits the right one. For blind people the place was told wrongly; mended, to be tried again'),
 }
+AREAS+=[('From 31 December, only tried on the computer','sparkles','#BF5AF2',[
+ ('Torch, DND, Clear, Camera in one row','Notification Center','new row'),('New clocks and dates','Lock screen and Notification Center','new clocks'),
+ ('Auto brightness: dark room, day, sun, night','Tried with made-up light only; a test phone on the computer has no real light sensor','new light'),
+ ('Swipe right clears one notification of the small list','','new swipe'),('Internet speed on the battery side','','new speed'),('Bluetooth sign with its battery','No real Bluetooth here either','new blue'),
+ ('Both copies of one app side by side','Tried once: the copy was there, opening it from recent apps failed on the slow test phone','new copies')])]
 FOUND=[
  ('Bottom icons in Settings','White signs on a white page could not be seen. They have a grey round ground now.','mended and seen again'),
  ('Widgets','A widget stayed a little too large after its corner was pulled.','mended and tried again: it lands at its right size'),
@@ -164,5 +178,6 @@ FOUND=[
  ('Recent apps after a new version','The list opened once by itself as the home screen came back.','mended, to be looked at again'),
  ('Recent apps out of a page that is still loading','Out of Android’s Settings page the phone’s own list was seen once, on the busy test phone.','mended, to be looked at again'),
  ('Something else opens while recent apps is open','On a slow phone it stayed hidden under the list, a call too.','mended, to be looked at again'),
+ ('Suggestions widget','On some screen widths its four icons stood in one column and were cut off.','mended, not sent yet, to be looked at again'),
  ('A film on its side, swipe down','The film shrank into a small window, and left and right did different things now and then.','mended and tried again: the film stays large at all five places'),
 ]

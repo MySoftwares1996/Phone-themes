@@ -14,6 +14,9 @@ def begin(u): sh(f'cmd activity start-activity --user {u} -n {Q} >/dev/null'); f
 def ofuser():
     """The app in front and whose copy it is: 'u0 com…'."""
     m=re.search(r'topResumedActivity=ActivityRecord\{\S+ (u\d+) (\S+)',sh('dumpsys -t 60 activity activities')); return m.group(1)+' '+m.group(2) if m else ''
+def lean():
+    """The second account without the heavy apps that came along with it: they start again and again and choke this phone. Only this test phone, only its second account."""
+    U=user(); sh(f"for p in $(pm list packages -e --user {U} | cut -d: -f2 | grep -E 'com.google.android.(apps|gm|youtube|googlequicksearchbox|calendar|dialer|contacts|documentsui|videos|as|tts|ext.services|settings.intelligence)|com.android.(chrome|managedprovisioning|imsserviceentitlement|cellbroadcast|traceur|dreams|wallpaper)' | grep -v nexuslauncher); do pm disable-user --user {U} $p >/dev/null 2>&1; done",170); print('left',sh(f'pm list packages -e --user {U} | wc -l').strip())
 def cards2():
     """Both used: two cards, the later one first, and each opens its own."""
     global U; U=user(); b=Sheet('copy-cards',8); begin(0); b.add(look(),'the first one'); home(); time.sleep(3); begin(U); b.add(look(),'the copy'); home(); time.sleep(3)

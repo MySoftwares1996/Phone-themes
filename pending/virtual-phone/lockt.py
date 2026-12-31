@@ -4,7 +4,7 @@ def cfg():
     """The lock screen in use, as it is stored."""
     s=kept('lockScreens'); 
     if isinstance(s,dict): l=s.get('screens') or s.get('list') or []; return l[s.get('at',0)] if l else {}
-    return kept('lockConfig') or kept('lock') or {}
+    return kept('lockStyle') or {}
 def sheet(name): return next((n for n in names() if n.name==name or n.name.startswith(name+' ')),None)
 def editor():
     first(); go_to('Lock screen'); press('Customize',then='Done'); time.sleep(1)
@@ -44,9 +44,15 @@ def more():
     if n: R.tap(n.x,n.y); time.sleep(3); b.add(still(8),'new'); d=find('Done'); d and press('Done'); time.sleep(2); l=(kept('lockScreens') or {}); says(len(l.get('screens',[]))==2,'two lock screens',len(l.get('screens',[]))); b.add(still(6),'two of them'); scroll_to('Delete this lock screen'); press('Delete this lock screen',then='Cancel'); time.sleep(.6); b.add(still(5),'asks'); press('Delete'); time.sleep(2); l=(kept('lockScreens') or {}); says(len(l.get('screens',[]))==1,'deleted again',len(l.get('screens',[])))
     b.save()
 def on(want=True):
-    first(); go_to('Lock screen'); w=lambda: next((x for x in names() if x.cls=='Switch' and x.name=='Lock screen'),None); s=w(); 
-    if s.on!=want: R.tap(s.x,s.y); time.sleep(1.5)
-    return w() and w().on==want
+    """The switch, as it is stored: on a busy phone the screen says it late, and a second tap would take the first one back."""
+    is_=lambda: (kept('lockScreenOn')=='on')==want
+    if is_(): return True
+    first(); go_to('Lock screen')
+    for go in range(3):
+        n=next((x for x in names() if x.cls=='Switch' and x.name=='Lock screen'),None)
+        if n: R.tap(n.x,n.y)
+        if until(is_,60,1): return True
+    return is_()
 def off_on(wait_=5): sh('input keyevent KEYCODE_SLEEP'); time.sleep(wait_); sh('input keyevent KEYCODE_WAKEUP')
 def ours(most=60): return until(lambda: 'LockScreenActivity' in top(),most,.4)
 def main_():

@@ -7,6 +7,7 @@
     <activity android:name=".Front" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar">
       <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
     </activity>
+    <activity android:name="com.example.pillbox.Watch" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
     <activity android:name=".Film" android:exported="true" android:theme="@android:style/Theme.Material.NoActionBar" />
     <service android:name=".Box" android:exported="true" android:foregroundServiceType="mediaPlayback" />
   </application>

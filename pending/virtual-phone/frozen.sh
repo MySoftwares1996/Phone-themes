@@ -1,0 +1,3 @@
+# frozen.sh <phone 5556|5558>: why a page of the app is not seen: what its window, its frame clock and its main thread do.
+A="$S/sdk/platform-tools/adb -s emulator-$1"
+timeout 55 $A shell 'dumpsys -t 30 activity com.phonethemes.launcher/.MainActivity | grep -E "Choreographer|FrameScheduled|mStopped|TraversalScheduled|ReportNext|mResumed" | sort | uniq -c; dumpsys -t 30 gfxinfo com.phonethemes.launcher framestats | grep -aE "^Window|Total frames|^[0-9]+,[0-9]+,[0-9]+" | tail -3 | cut -c1-200; dumpsys -t 30 window windows | grep -A40 "Window #.*MainActivity" | grep -E "mDrawState|shown=|Requested|BLAST|sync|Sync" | head; P=$(pidof com.phonethemes.launcher); logcat -d --pid=$P -t 60 | grep -vE "ApkAssets" | cut -c1-200'
