@@ -8,6 +8,8 @@ The owner, 31 Dec: "If any apk is required include next build itself." The APK i
 Parked now: nothing. What follows goes into the APK that the owner approved on 31 Dec, ~9:15 pm (the owner, 31 Dec: "Implement expect 1", all of the
 eight ideas but App lock; and "In the night time it is very light"). Nothing of it was tried on a phone.
 
+APK: run 52993634065, artifact 18341932992, fingerprint 6e07bd17 (valid to 30 Jan 2027). Air updates from here reach only this one.
+
 - **Focus** (`FocusModes.kt`, `src/focus.ts`): Work, Driving, Sleep, Personal. Who may call and write goes through Android's own Do not disturb
   (starred, contacts, everyone; whoever calls twice); its settings of before are kept and come back. By hand from the Control Center or at set hours
   (alarm). With the Night routine the two hand over to each other. A wallpaper of its own is JavaScript.
@@ -23,7 +25,7 @@ eight ideas but App lock; and "In the night time it is very light"). Nothing of 
 
 What follows went into the APK before it, approved on 31 Dec, ~7:30 pm ("Build look 5 and APK"). Nothing of it was tried on a phone.
 
-APK: run 52982790027, artifact 18336988861, fingerprint c2efb045 (valid to 30 Jan 2027). Air updates from here reach only this one.
+APK: run 52982790027, artifact 18336988861, fingerprint c2efb045 (valid to 30 Jan 2027). Its last air update: d07c17b.
 
 - **Lower keyboard, look 5** (`modules/keyboard`): no row under the keys (312 → 266 dp), the space bar as long as before. The comma key held opens
   the emoji, the 123 key held the menu (languages, settings, other keyboards, one hand, emoji), the microphone stands over the keys at the right. Android's own
