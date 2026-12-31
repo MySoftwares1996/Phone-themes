@@ -5,11 +5,20 @@ import { noted } from '../support/errorLog';
 
 /** A launcher is rarely restarted, so also check when it returns to the front, at most this often (a check is one small request). */
 const RESUME_CHECK_INTERVAL_MS = 60 * 1000;
+/** On a bad network a request can hang for minutes: after this long it counts as failed, and can be tried again. */
+export const CHECK_LIMIT_MS = 20 * 1000;
+export const DOWNLOAD_LIMIT_MS = 90 * 1000;
+
+const within = <T,>(ms: number, work: Promise<T>) =>
+  new Promise<T>((done, fail) => {
+    const late = setTimeout(() => fail(new Error('No answer in time')), ms);
+    work.then(done, fail).finally(() => clearTimeout(late));
+  });
 
 /** True in release builds that are wired to EAS Update (not in dev or Expo Go). */
 const otaSupported = Updates.isEnabled && !__DEV__;
 
-type ManualCheckResult = 'idle' | 'checking' | 'up-to-date' | 'downloaded' | 'error';
+type ManualCheckResult = 'idle' | 'checking' | 'downloading' | 'up-to-date' | 'downloaded' | 'error';
 
 /**
  * Over-the-air updates through EAS Update: checks on launch and on resume and downloads in the background. The app
@@ -17,16 +26,17 @@ type ManualCheckResult = 'idle' | 'checking' | 'up-to-date' | 'downloaded' | 'er
  * the next time Android starts the app afresh).
  */
 export function useOtaUpdates() {
-  const { currentlyRunning, downloadedUpdate, isUpdatePending, isChecking, isDownloading } = Updates.useUpdates();
+  const { currentlyRunning, downloadedUpdate, isUpdatePending } = Updates.useUpdates();
   const [manual, setManual] = useState<ManualCheckResult>('idle');
   const lastCheck = useRef(0);
 
-  const checkAndFetch = useCallback(async (): Promise<boolean> => {
+  const checkAndFetch = useCallback(async (found?: () => void): Promise<boolean> => {
     if (!otaSupported) return false;
     lastCheck.current = Date.now();
-    const result = await Updates.checkForUpdateAsync();
+    const result = await within(CHECK_LIMIT_MS, Updates.checkForUpdateAsync());
     if (!result.isAvailable) return false;
-    await Updates.fetchUpdateAsync();
+    found?.();
+    await within(DOWNLOAD_LIMIT_MS, Updates.fetchUpdateAsync());
     return true;
   }, []);
 
@@ -46,7 +56,7 @@ export function useOtaUpdates() {
   const checkNow = useCallback(async () => {
     setManual('checking');
     try {
-      setManual((await checkAndFetch()) ? 'downloaded' : 'up-to-date');
+      setManual((await checkAndFetch(() => setManual('downloading'))) ? 'downloaded' : 'up-to-date');
     } catch {
       setManual('error');
     }
@@ -65,7 +75,8 @@ export function useOtaUpdates() {
     isUpdatePending,
     /** When the waiting update was published, or null. */
     readyDate: downloadedUpdate?.createdAt ?? null,
-    busy: isChecking || isDownloading || manual === 'checking',
+    // Only what was asked for by hand: a check in the background that hangs must not lock the row.
+    busy: manual === 'checking' || manual === 'downloading',
     manual,
     checkNow,
     apply,

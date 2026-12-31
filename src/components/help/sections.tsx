@@ -10,6 +10,7 @@ import { Card, Hero, Row, styles, TINTS } from './ui';
 const MANUAL_TEXT = {
   idle: '',
   checking: 'Checking…',
+  downloading: 'Downloading…',
   'up-to-date': 'You have the latest version.',
   downloaded: 'Update downloaded.',
   error: 'Could not check. Are you online?',
@@ -69,13 +70,13 @@ const versionOf = (updates: ReturnType<typeof useOtaUpdates>) =>
 
 /** The row that looks for an update, or restarts into one already downloaded. */
 export function UpdatesRow({ updates }: { updates: ReturnType<typeof useOtaUpdates> }) {
-  const status = updates.manual !== 'checking' ? MANUAL_TEXT[updates.manual] : '';
+  const status = updates.busy ? '' : MANUAL_TEXT[updates.manual];
   if (updates.isUpdatePending) {
     return <Row title="Restart to update" subtitle="An update is ready" icon="refresh" tint={TINTS.green} onPress={updates.apply} chevron />;
   }
   return (
     <Row
-      title={updates.busy ? 'Checking…' : 'Check for updates'}
+      title={updates.busy ? MANUAL_TEXT[updates.manual] : 'Check for updates'}
       icon="refresh"
       tint={TINTS.grey}
       onPress={updates.busy ? undefined : updates.checkNow}
