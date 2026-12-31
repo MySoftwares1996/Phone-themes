@@ -299,7 +299,7 @@ internal object HomeEdge {
     val wanted = ears(own) && may(own) && (Build.VERSION.SDK_INT == 34 || RecentList.tune(own).optBoolean("ears", RecentList.OPPO) || kept(own).getBoolean("ears", false))
     if (wanted == ready || listens) return
     ready = wanted
-    own.hear(false, ready)
+    quick.post { if (!listens) own.hear(false, wanted) }
     Log.w(TAG, "recents: ${if (ready) "ready to follow a finger that the phone takes" else "no ears of its own"}")
   }
 
@@ -317,9 +317,11 @@ internal object HomeEdge {
     lost++
     if (!ready) { main.post { learn(own) }; return false }
     if (!ears(own)) return false
-    listen(own)
+    // What is on the screen lies over everything at once, just as it is: whatever the phone does with this finger is not seen.
+    val now = MotionEvent.obtain(e)
+    main.post { runCatching { RecentApps.gone(now) }; now.recycle() }
+    listen(own, takes = !got)
     val end = MotionEvent.obtain(e)
-    if (!got) quick.postDelayed(takes, FIRST_MS)
     quick.postDelayed({
       if (!follows) main.post { taken = got; over(end, ends = !listens); end.recycle() } else end.recycle()
     }, slowly(own, HEARD_MS))
@@ -338,21 +340,27 @@ internal object HomeEdge {
     quick.post { got = false }
     if (!ready) { learn(own); return false }
     if (!ears(own) || listens) return false
-    listen(own)
     adopts = true
-    quick.postDelayed(takes, FIRST_MS)
+    listen(own, takes = true)
     return true
   }
   /** The phone's launcher loses it only once it is heard here: a flick that ended in between would be nobody's. */
-  private val takes = Runnable { if (listens) taps(anew = true) }
+  private val taking = Runnable { if (listens) taps(anew = true) }
   /** What is heard first of such a finger has no beginning. */
   private var adopts = false
 
-  private fun listen(own: LockScreenService) {
+  /** [takes]: and the phone's launcher is to lose it. */
+  private fun listen(own: LockScreenService, takes: Boolean) {
     listens = true
     follows = false
     listenedAt = SystemClock.uptimeMillis()
-    own.hear(true, true)
+    // Android is told on the quick thread, always: it may take its time to answer, and the main one has the list to bring.
+    val tells = Runnable {
+      if (!listens) return@Runnable
+      own.hear(true, true)
+      if (takes) quick.postDelayed(taking, FIRST_MS)
+    }
+    if (Looper.myLooper() === quick.looper) tells.run() else quick.post(tells)
     main.removeCallbacks(silent)
     // Nothing at all heard of it for this long, and it is over.
     main.postDelayed(silent, slowly(own, DEAF_MS))
@@ -370,6 +378,9 @@ internal object HomeEdge {
       Log.w(TAG, "recents: listened for too long")
       listens = false
       LockScreenService.instance?.hear(false, ready)
+      // Its end will not be heard any more: what waits for that is free again, unless the next finger is down.
+      val of = lastDown
+      main.post { if (!listens && held && lastDown == of) ended() }
     }
   }
 
@@ -380,14 +391,17 @@ internal object HomeEdge {
     if (!listens) return
     listens = false
     follows = false
-    LockScreenService.instance?.hear(false, ready)
+    quick.post { if (!listens) LockScreenService.instance?.hear(false, ready) }
   }
 
   private val silent = Runnable {
     if (!listens) return@Runnable
     val had = follows
     deafen()
-    if (!had && !held) return@Runnable
+    if (had || held) ended()
+  }
+  /** A finger of which no more is heard. */
+  private fun ended() {
     val now = SystemClock.uptimeMillis()
     MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0).let { over(it); it.recycle() }
   }

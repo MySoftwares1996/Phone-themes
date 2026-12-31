@@ -619,13 +619,21 @@ internal object RecentApps : RecentsView.Owner {
   private fun lost(home: Activity?, e: MotionEvent): Boolean {
     // The phone's launcher has told of it first.
     if (state == State.PEEK && signed) { lostAt = SystemClock.uptimeMillis(); return true }
-    if (state != State.READY || e.eventTime - e.downTime > 250) return false
+    if (state != State.READY) return false
     val own = service ?: return false
+    if (e.eventTime - e.downTime > slowly(own, RESTED_MS)) return false
     lostAt = SystemClock.uptimeMillis()
     veils(own, "the phone took the finger ${e.eventTime - e.downTime} ms after it came down", LOST_MS)
     if (lostAt - signedAt < 500) moves(own)
     else if (home != null && !home.hasWindowFocus()) moves(own)
     return true
+  }
+
+  /** The same, at once: whether the finger is heard again (HomeEdge) is not known for a moment yet. One that was on its way up says so itself. */
+  fun gone(e: MotionEvent) {
+    if (state != State.READY) return
+    if (!fromHome) { if (push?.let { !it.ours && !it.not } == true) lost(null, e) }
+    else if (watch?.let { !it.ours && !it.along } == true) OwnScreens.front?.takeIf { atHome() }?.let { lost(it, e) }
   }
 
   /** What was made ready lies over everything. It looks as the screen does: nothing is seen of it until it is clear what comes. */
@@ -766,7 +774,7 @@ internal object RecentApps : RecentsView.Owner {
     if (apps == null) { waiting = true; return }
     state = State.OPEN
     opened = SystemClock.uptimeMillis()
-    Log.w(TAG, "recents: ${apps.size} cards ${opened - began} ms after the finger, home screen behind them ${view?.hasHome}")
+    Log.w(TAG, "recents: ${apps.size} cards ${opened - began} ms after the finger, home screen behind them ${view?.hasHome}, window in $made ms")
     main.removeCallbacks(goesBack)
     main.removeCallbacks(rested)
     if (fromApp && shownAt == 0L) service?.let(::shows)
@@ -1182,6 +1190,8 @@ internal object RecentApps : RecentsView.Owner {
 
   private const val STILL = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
 
+  /** For the problem report: how long this phone took for the window, in ms. */
+  private var made = 0L
   private fun add(own: LockScreenService): Boolean {
     remove()
     val o = RecentList.options(own)
@@ -1195,7 +1205,9 @@ internal object RecentApps : RecentsView.Owner {
     leftFor = null
     brought = 0
     return runCatching {
+      val from = SystemClock.uptimeMillis()
       own.getSystemService(WindowManager::class.java).addView(v, params(own, STILL))
+      made = SystemClock.uptimeMillis() - from
       view = v
       service = own
       turn++
@@ -1792,6 +1804,8 @@ internal object RecentApps : RecentsView.Owner {
   private const val STAYS = 430L
   /** A finger that the phone took at once: so long nothing is known of it, and the screen lies over everything as it is. */
   private const val LOST_MS = 1200L
+  /** As long as this it may lie still before the phone takes it: it rested on the line first, or went up slowly. */
+  private const val RESTED_MS = 900L
   /** The phone's launcher follows one: so long it takes at most until something has come of it. */
   private const val TOLD_MS = 1300L
   /** So long the app in front goes on under the open list, and so long the phone's own list is waited for, once it was called. */

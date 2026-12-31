@@ -416,6 +416,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
    */
   fun whole(then: (Bitmap?) -> Unit, tries: Int = 0, all: Boolean = false) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return then(null)
+    // A busy phone takes its time to tell which windows there are: a finger waits on the main thread.
+    if (Looper.myLooper() === Looper.getMainLooper()) return asker.execute { whole(then, tries, all) }
     val at = Rect()
     val window = if (all || Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) null else runCatching {
       service.windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.sortedByDescending { it.layer }.firstOrNull {
@@ -439,7 +441,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     runCatching {
       if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) service.takeScreenshotOfWindow(window.id, worker, shot)
       else service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, shot)
-    }.onFailure { then(null) }
+    }.onFailure { main.post { then(null) } }
   }
 
   /** A camera is in front: there the volume keys take the picture. */
@@ -1635,6 +1637,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     private const val SHOT_GAP_MS = 350L
     /** Never shut down: a picture asked for earlier may still arrive on it. */
     private val worker by lazy { Executors.newSingleThreadExecutor() }
+    /** Only for the picture that a finger waits for. */
+    private val asker by lazy { Executors.newSingleThreadExecutor { Thread(it, "strip-asks").apply { priority = Thread.MAX_PRIORITY } } }
 
     /** How tall Android's status bar is, in pixels. */
     fun heightOf(context: Context): Int {
