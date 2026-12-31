@@ -139,13 +139,13 @@ function Layers({ stage, fill }: { stage: Stage; fill: Animated.Value }) {
   );
 }
 
-/** Soft colour that slowly goes round behind the layers. */
+/** Soft colour that slowly goes round behind the layers. No further out than 126, and faint there: the page is cut off at its top, also when it is scrolled a little. */
 function Glow({ dim }: { dim: boolean }) {
   const turn = useLoop(9000);
   const spots = [
-    { id: 'violet', color: VIOLET, x: 212, y: 150 },
-    { id: 'blue', color: BLUE, x: 119, y: 204 },
-    { id: 'cyan', color: CYAN, x: 119, y: 96 },
+    { id: 'violet', color: VIOLET, x: 197, y: 150 },
+    { id: 'blue', color: BLUE, x: 126, y: 191 },
+    { id: 'cyan', color: CYAN, x: 126, y: 109 },
   ];
   return (
     <Animated.View pointerEvents="none" style={[styles.glow, { opacity: dim ? 0.2 : 0.75, transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }]}>
@@ -153,13 +153,14 @@ function Glow({ dim }: { dim: boolean }) {
         <Defs>
           {spots.map((s) => (
             <RadialGradient key={s.id} id={`about-${s.id}`} cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor={s.color} stopOpacity="0.6" />
+              <Stop offset="0" stopColor={s.color} stopOpacity="0.8" />
+              <Stop offset="0.6" stopColor={s.color} stopOpacity="0.27" />
               <Stop offset="1" stopColor={s.color} stopOpacity="0" />
             </RadialGradient>
           ))}
         </Defs>
         {spots.map((s) => (
-          <Circle key={s.id} cx={s.x} cy={s.y} r={95} fill={`url(#about-${s.id})`} />
+          <Circle key={s.id} cx={s.x} cy={s.y} r={79} fill={`url(#about-${s.id})`} />
         ))}
       </Svg>
     </Animated.View>
