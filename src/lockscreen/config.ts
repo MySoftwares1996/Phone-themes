@@ -167,9 +167,9 @@ function fromOld(s: Record<string, unknown>, size: number): Partial<LockConfig> 
 }
 
 /** Glass clocks from before Liquid Glass take its figures, its clearness and its size once (the owner, 1 Jan: "Add the glass clock"). */
-export function inLiquidGlass<T extends Pick<LockConfig, 'style' | 'font' | 'finish' | 'clarity'> & { clockSize?: number }>(look: T): T {
+function inLiquidGlass(look: LockConfig): LockConfig {
   if (look.finish !== 'glass' || look.style === 'small') return look;
-  const tall = look.style === 'big' && look.clockSize !== undefined ? { clockSize: Math.max(DEFAULT_LOCK.clockSize, look.clockSize) } : {};
+  const tall = look.style === 'big' ? { clockSize: Math.max(DEFAULT_LOCK.clockSize, look.clockSize) } : {};
   return { ...look, font: DEFAULT_LOCK.font, clarity: DEFAULT_LOCK.clarity, ...tall };
 }
 

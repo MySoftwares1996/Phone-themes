@@ -10,9 +10,10 @@ Parked now: nothing.
 **The newest APK** (the owner, 1 Jan 2027, ~00:40 am: "Add the glass clock and build APK"): run 53024623961, artifact 18355047503, fingerprint ee9c973b1031d96d118558aff797a0e21e89baa8. Air updates from here reach only this one.
 Tried on the computer only (Kotlin compiles, Robolectric, `scripts/check.sh`), nothing of it on a phone.
 
+- **No clock in the Notification Center** (the owner, 1 Jan: "Delete the notification center clock.", look 1 of the preview: no date either). JavaScript only, sent by air to the newest APK. The switch "Large clock" went with it: off, it had only made the clock another size. What was saved for that clock is passed over.
 - **Liquid Glass clock** (`LiquidGlass.kt`: the view, its shader and the light; `GlassField.kt`: the shape as distances; `src/lockscreen/LiquidGlass.tsx`, `figures.ts`). The approved look of `preview/liquid-clock/ios.html`, written over as AGSL.
   The view draws what lies behind it once more (a view named by its `nativeID`), blurs it and looks at it through the shader. From Android 13 on; below that, in samples and where nothing is named (`GlassOver`) the drawn glass of before stays.
-  Lock screen: clock, date, torch and camera, the notification and music cards. Notification Center: its large clock; the phone does not say what it blurs behind that window, so the glass takes the wallpaper's colours from a picture that is not shown.
+  Lock screen: clock, date, torch and camera, the notification and music cards. The Notification Center's large clock had it too, until it was taken out (below).
   Saves from before version 8 take the new figures ("Sleek"), the middle of Clear to Tinted and at least 184 dp once, where the clock was of glass. At night the smaller clock is 150 dp with glass (110 before).
   `keyboard-tests/GlassDraw.kt.txt` (belongs to `modules/launcher-kit`) draws the real view with Android's own graphics into a picture; its shapes come from `keyboard-tests/glass-parts.cjs`, its wallpapers are named there. `preview/liquid-clock/face.cjs` and `face.py` made `faces/sleek.json`.
   Not known before the phone: how smoothly it runs (each glass is blurred anew while the wallpaper drifts), and how the light feels as the phone is tilted.

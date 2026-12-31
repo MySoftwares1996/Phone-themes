@@ -5,6 +5,7 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 
 ## Where it stands
 
+- **1 Jan 2027, about 1:40 am (IST): the complete test goes on** ("Start the testing"), on two virtual phones, with the APK of 1 Jan plus everything new since the pause. The pause below is over for this job. Ask before an air update or an APK.
 - **31 Dec, about 7 am (IST): the complete test goes on**, on the owner's word ("Continue", 5:15 am), with these wishes of 30 Dec on top of it: a film on its side must not shrink at a swipe down; "Final output should be 100% recent apps features should
   work properly without android default recent apps screens"; "give permissions whatever you need", "if needed any permission or approval you should take freely". So the next APK is approved: it is built once the repairs since run 52784976126 are tried
   (first section of `pending/README.md`), and its link goes to the owner. Everything native since then needs it; an air update from here would not reach the phones that have the APK of 30 Dec, 9:30 pm.

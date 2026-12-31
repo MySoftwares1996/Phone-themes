@@ -1,5 +1,5 @@
 import { CLEAR_STYLES, type ClearStyle } from '../../controlcenter/ClearButton';
-import { CLOCK, loadNc, saveNc, type NcLook } from '../../controlcenter/NcLook';
+import { loadNc, saveNc, type NcLook } from '../../controlcenter/NcLook';
 import { unmuteApp, useMutedApps } from '../../controlcenter/muted';
 import { useSaved } from '../../controlcenter/useSaved';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
@@ -63,7 +63,6 @@ export function NotificationSettings() {
       </Card>
       {!settings.notificationCenter && <Footer>Your phone’s own notifications open instead.</Footer>}
       <Card icons>
-        <SwitchRow title="Large clock" icon="time" tint={TINTS.violet} value={look.clock > 0} onValueChange={(on) => change({ ...look, clock: on ? CLOCK.usual : 0 })} />
         <SwitchRow title="Group by app" icon="layers" tint={TINTS.orange} value={look.stack} onValueChange={(stack) => change({ ...look, stack })} />
         <Choice title="Clear button" icon="close-circle" tint={TINTS.grey} options={CLEAR_IDS} value={look.clear} name={(id) => CLEAR_STYLES.find((c) => c.id === id)!.label} onChange={(clear: ClearStyle) => change({ ...look, clear })} />
       </Card>

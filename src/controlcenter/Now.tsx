@@ -15,8 +15,7 @@ import { useLatest } from '../hooks/useLatest';
 import { AppBadge } from './AppBadge';
 import { Arrives } from './Arrives';
 import { CallCard } from './CallCard';
-import { NcClock } from './NcClock';
-import { loadNc, saveNc } from './NcLook';
+import { loadNc } from './NcLook';
 import { NcFoot } from './NcFoot';
 import { useStepBack } from './useStepBack';
 import { crystal, readGlass } from './glass';
@@ -170,7 +169,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
   }, []);
 
   // The owner's own set-up of this page.
-  const [nc, setNc] = useState(loadNc);
+  const [nc] = useState(loadNc);
   const [items, swept] = useLeftovers(all);
   const id = (n: AppNotification) => `${n.key} ${n.postTime}`;
   const muted = useMutedApps();
@@ -253,21 +252,6 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
           {undoes ? <UndoButton ms={UNDO_MS} onUndo={undo} /> : <ClearButton kind={nc.clear} count={clearable.length} look={pane} onClear={clearAll} />}
         </Fading>
       )}
-    </View>
-  );
-  const clock = (
-    <View>
-      <Text style={styles.date}>{new Date(now).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')}</Text>
-      <NcClock
-        now={now}
-        size={nc.clock || 96}
-        face={nc.face}
-        onChange={(face) => {
-          const next = { ...nc, face };
-          saveNc(next);
-          setNc(next);
-        }}
-      />
     </View>
   );
 
@@ -448,7 +432,6 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
     ...(open
       ? fanned(open)
       : [
-          { key: 'clock', node: clock },
           { key: 'heading', node: heading },
           { key: 'call', node: <CallCard /> },
           ...(nc.stack ? byApp(shown).flatMap(stacked) : shown.map((n) => ({ key: n.key, node: card(n) }))),
@@ -492,7 +475,6 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
 
 const styles = themed(() => ({
   page: { flexGrow: 1, gap: space.md },
-  date: { color: '#FFFFFF', fontSize: 18, fontWeight: '700', textAlign: 'center', marginTop: space.sm, marginBottom: space.sm },
   close: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
   count: { position: 'absolute', top: -7, right: -7, minWidth: 19, height: 19, paddingHorizontal: 4, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8E8EE' },
   countText: { color: '#222222', fontSize: 12, fontWeight: '700' },

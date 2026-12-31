@@ -254,8 +254,8 @@ test('a question is closed by Back without an answer, and a tap on the answer in
 });
 
 test('the Notification Center’s choices are saved, and words of an app are hidden', async () => {
-  await s.go('Notification Center', 'Large clock', 'Group by app', 'Hide message words', 'Chat');
-  expect(loadNc()).toMatchObject({ clock: 64, stack: false, hidden: ['p'] });
+  await s.go('Notification Center', 'Group by app', 'Hide message words', 'Chat');
+  expect(loadNc()).toEqual({ stack: false, hidden: ['p'], clear: 'foot' });
 });
 
 test('one centre switched off leaves the swipe to the other; both off give it back to Android', async () => {

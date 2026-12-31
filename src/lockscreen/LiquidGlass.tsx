@@ -42,9 +42,6 @@ export const GlassOver = ({ id, children }: { id: string; children: ReactNode })
 /** Whether real glass can be drawn here. Elsewhere (samples, older phones) the drawn one stays. */
 export const useLiquid = () => !!useContext(Behind) && !!Native;
 
-/** Whether this phone and this build of the app can draw it at all. */
-export const GLASS_HERE = !!Native;
-
 /** Room round the figures for their shadow, and for the gel under a finger. It takes no room in the layout. */
 const PAD = 14;
 const round2 = (n: number) => +n.toFixed(4);

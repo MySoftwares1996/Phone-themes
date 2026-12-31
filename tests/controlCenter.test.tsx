@@ -3,7 +3,7 @@ import { AppState, Dimensions, PanResponder, type GestureResponderEvent, type Pa
 import { dropIndex, moveTo } from '../src/controlcenter/EditGrid';
 // Both centres and their pages in Settings: the logic, and the screens against a stand-in for the Android side.
 import { atEnd, beganLow, isUp } from '../src/controlcenter/Panel';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 import { shared as mockFake } from './helpers';
 import { openSettings, type Tree } from './settingsTree';
@@ -613,15 +613,17 @@ async function onPanel(kind: 'notifications' | 'controls', onClose: () => void =
     return !!taken;
   };
 }
+/** The heading of the page with the notifications. */
+const isHeading = (n: ReactTestInstance) => typeof n.type === 'string' && n.props.accessibilityRole === 'header' && n.props.children === 'Notification Center';
 /** Whether something with this label is there and not on a page out of sight. */
 const onShow = (label: string) =>
-  r!.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === label).some((n) => {
+  r!.root.findAll((n) => typeof n.type === 'string' && (label === 'Notification Center' ? isHeading(n) : n.props.accessibilityLabel === label)).some((n) => {
     for (let up: typeof n | null = n; up; up = up.parent) if (up.props.accessibilityElementsHidden) return false;
     return true;
   });
 const page = () => r!.root.findAll((n) => typeof n.type === 'string' && /^Shortcuts, page/.test(n.props.accessibilityLabel ?? ''))[0]?.props.accessibilityLabel;
-const inNotifications = () => onShow('Clock style') && !onShow('Edit controls');
-const inControls = () => onShow('Edit controls') && !onShow('Clock style');
+const inNotifications = () => onShow('Notification Center') && !onShow('Edit controls');
+const inControls = () => onShow('Edit controls') && !onShow('Notification Center');
 const manyTiles = () => {
   store.set('moreShortcuts', 3);
   store.set('settings', { tiles: [...DEFAULT_TILES, ...searchControls('').map((c) => c.id)] });
@@ -630,6 +632,8 @@ const manyTiles = () => {
 test('Notification Center: right to left leads to Control Center, left to right leads nowhere', async () => {
   const swipe = await onPanel('notifications');
   expect(inNotifications()).toBe(true);
+  // No clock of its own (the owner, 1 Jan 2027): the status bar has the time.
+  expect(onShow('Clock style')).toBe(false);
   await swipe({ dx: 200 });
   expect(inNotifications()).toBe(true);
   await swipe({ dx: -200 });
@@ -706,7 +710,7 @@ test('with one centre switched off there is nothing to go to', async () => {
   kit.getSetting = getSetting;
   await swipe({ dx: 300, vx: 2 });
   expect(inControls()).toBe(true);
-  expect(r!.root.findAll((n) => n.props.accessibilityLabel === 'Clock style')).toHaveLength(0);
+  expect(r!.root.findAll(isHeading)).toHaveLength(0);
 });
 
 test('a drag up from low down closes a centre, once; from anywhere else it does nothing', async () => {
