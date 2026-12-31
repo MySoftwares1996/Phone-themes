@@ -3,7 +3,7 @@
 Native changes need a new APK (they change the runtime fingerprint). Until the owner approves a build they are kept here as
 patches: `git apply pending/<name>.patch`, then delete the file.
 
-Parked now, waits for the owner's yes to an APK:
+Parked now. The owner, 31 Dec: "If any apk is required include next build itself." So all of it goes into the next APK, which is still started only when the owner says so:
 
 - `bar-room.patch` (31 Dec; "8 automatic", then "Implement all 8", "based on the space on status bar and which one is priority wise as well"): the free room of the status bar. Pictures and wishes: `preview/bar-space`.
   `RoomRules.kt` decides (no Android in it but colours): hot, no internet, missed calls, next event (1 h), earbuds under 20 %, time to full, next alarm (8 h), rain (4 h); then storage under 2 GB, mobile data today, steps from 10,000 and the weather take turns, a minute each.
