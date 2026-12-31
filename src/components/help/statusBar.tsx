@@ -6,7 +6,7 @@ import { Text } from '../../design/systemFont';
 import { useInstalledApps } from '../../hooks/useInstalledApps';
 import { themed } from '../../pixel/md';
 import { DIALER_ID, MESSAGES_ID } from '../../recents';
-import { BAR_CHOICES, BATTERY_SIZES, PILL_KINDS, PLACES, showInPill, useBarLook, usePillApps, type BarLook, type PillKind } from '../../settings/barLook';
+import { BAR_CHOICES, BATTERY_SIZES, PILL_KINDS, PLACES, ROOM_KINDS, showInPill, useBarLook, usePillApps, type BarLook, type PillKind, type RoomKind } from '../../settings/barLook';
 import { useKept } from '../../settings/kept';
 import { SmallIcon } from './AppList';
 import { Choice } from './choice';
@@ -31,6 +31,21 @@ const KINDS: Record<PillKind, { title: string; icon: IconName; tint: string }> =
   directions: { title: 'Directions', icon: 'navigate', tint: TINTS.cyan },
   live: { title: 'Food, cabs and scores', icon: 'fast-food', tint: TINTS.yellow },
   battery: { title: 'Low battery', icon: 'battery-dead', tint: TINTS.red },
+};
+
+const ROOM: Record<RoomKind, { title: string; subtitle: string; icon: IconName; tint: string }> = {
+  hot: { title: 'Phone is hot', subtitle: 'Until it has cooled down', icon: 'thermometer', tint: TINTS.red },
+  offline: { title: 'No internet', subtitle: 'Wi-Fi is on, but nothing loads', icon: 'cloud-offline', tint: TINTS.orange },
+  missed: { title: 'Missed calls', subtitle: 'Until you have seen them', icon: 'call', tint: TINTS.red },
+  event: { title: 'Next event', subtitle: 'One hour before it', icon: 'calendar', tint: TINTS.red },
+  buds: { title: 'Earbuds low', subtitle: 'Under 20%', icon: 'headset', tint: TINTS.orange },
+  charge: { title: 'Charging time', subtitle: 'How long until it is full', icon: 'flash', tint: TINTS.green },
+  alarm: { title: 'Next alarm', subtitle: '8 hours before it', icon: 'alarm', tint: TINTS.orange },
+  rain: { title: 'Rain is coming', subtitle: 'In the next 4 hours', icon: 'rainy', tint: TINTS.cyan },
+  storage: { title: 'Storage nearly full', subtitle: 'Under 2 GB free', icon: 'server', tint: TINTS.orange },
+  data: { title: 'Data used today', subtitle: 'Only on mobile data', icon: 'swap-vertical', tint: TINTS.blue },
+  steps: { title: 'Steps', subtitle: 'From 10,000 on', icon: 'footsteps', tint: TINTS.green },
+  weather: { title: 'Weather', subtitle: 'Where Location is allowed', icon: 'partly-sunny', tint: TINTS.yellow },
 };
 
 /** The top of the home screen as each choice shows it. */
@@ -123,6 +138,7 @@ export function StatusBarSettings() {
               <SwitchRow title="Bluetooth battery" subtitle="Shows while connected" icon="bluetooth" tint={TINTS.blue} value={look.bluetooth} onValueChange={(bluetooth) => change({ bluetooth })} />
             )}
             <SwitchRow title="Second SIM" subtitle="Shows its signal too" icon="cellular" tint={TINTS.teal} value={look.second} onValueChange={(second) => change({ second })} />
+            {!!LauncherKit?.supportsBarRoom?.() && <Go page="barRoom" title="Empty space" value={look.room ? 'Automatic' : 'Off'} icon="sparkles" tint={TINTS.violet} />}
           </Card>
           <Card icons>
             <Choice title="Size" icon="text" tint={TINTS.violet} options={BAR_CHOICES.size} value={look.size} name={(s) => SIZE[s]} onChange={(size) => change({ size })} />
@@ -139,6 +155,34 @@ export function StatusBarSettings() {
             <Go page="pill" title="Black pill" value={PILL[look.pill]} icon="ellipse" tint={TINTS.dark} />
           </Card>
           <Footer>The bar at the top of the screen shows each choice at once.</Footer>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Settings → iPhone status bar → Empty space: what may stand there, in the order of its importance. */
+export function BarRoomSettings() {
+  const [look, change] = useBarLook();
+  return (
+    <>
+      <Card icons>
+        <SwitchRow title="Fill the empty space" subtitle="With what is useful just now" icon="sparkles" tint={TINTS.violet} value={look.room} onValueChange={(room) => change({ room })} />
+      </Card>
+      {look.room && (
+        <>
+          <Heading>Most important first</Heading>
+          <Card icons>
+            {ROOM_KINDS.map((kind) => (
+              <SwitchRow
+                key={kind}
+                {...ROOM[kind]}
+                value={!look.leaves.includes(kind)}
+                onValueChange={(shown) => change({ leaves: ROOM_KINDS.filter((k) => (k === kind ? !shown : look.leaves.includes(k))) })}
+              />
+            ))}
+          </Card>
+          <Footer>One at a time, and only while there is room for it. The last four take turns. A tap on it opens it.</Footer>
         </>
       )}
     </>

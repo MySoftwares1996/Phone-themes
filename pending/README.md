@@ -3,9 +3,15 @@
 Native changes need a new APK (they change the runtime fingerprint). Until the owner approves a build they are kept here as
 patches: `git apply pending/<name>.patch`, then delete the file.
 
-Nothing is parked now.
+Parked now, waits for the owner's yes to an APK:
 
-## In the APK of 31 Dec, evening (the owner: "Send the update, build APK and give me the download link"; computer checks only, nothing tried on a phone)
+- `bar-room.patch` (31 Dec; "8 automatic", then "Implement all 8", "based on the space on status bar and which one is priority wise as well"): the free room of the status bar. Pictures and wishes: `preview/bar-space`.
+  `RoomRules.kt` decides (no Android in it but colours): hot, no internet, missed calls, next event (1 h), earbuds under 20 %, time to full, next alarm (8 h), rain (4 h); then storage under 2 GB, mobile data today, steps from 10,000 and the weather take turns, a minute each.
+  `StatusStripView.chooses` takes the first that has room: whole words, short words, the sign alone; on the right beside the camera, else on the left before the pill (with the pill always there and many icons there is often no room, and nothing shows).
+  `BarRoom.kt` reads it all, only with the screen on, and opens the page or app at a tap (`TopSwipe.kt`). Weather: the widget's own reading, or fetched the same way into the same place. Missed calls are seen once the Phone app is open, the call is answered by a call, or their notification is put away.
+  The page in Settings (`barRoom`) is in the JavaScript already and hidden until the app says `supportsBarRoom`. Tried on the computer: rules, words, weather, missed calls, changes and pictures of the bar (8 tests on a stand-in for Android); not on a phone. Least certain: ColorOS's time to full (else guessed from how fast it fills).
+
+## In the APK of 31 Dec, evening ([download](https://github.com/MySoftwares1996/Phone-themes/actions/runs/52921105944/artifacts/18310974168), fingerprint ab989129; the owner: "Send the update, build APK and give me the download link"; computer checks only, nothing tried on a phone)
 
 - *Keyboard* (`modules/keyboard`, Kotlin; `src/keyboard.ts`, `help/keyboard.tsx`): as in the film of `preview/keyboard-messages`. One switch: with the theme's service on, `putKeyboard` puts it on and chooses it; else Android's list and question.
   The keyboard of before is kept for the way back. Words and guesses stay on the phone; nothing is learnt in password fields. Grey words stand in the bar over the keys, not in the other app's field. Telugu and Hindi are guessed, not mended.

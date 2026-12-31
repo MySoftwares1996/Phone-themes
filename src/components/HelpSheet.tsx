@@ -39,7 +39,7 @@ import { SaveRestore } from './help/saveRestore';
 import { SettingsFound } from './help/search';
 import { About } from './help/sections';
 import { SetupCheck } from './help/setupCheck';
-import { PillApps, PillSettings, StatusBarSettings } from './help/statusBar';
+import { BarRoomSettings, PillApps, PillSettings, StatusBarSettings } from './help/statusBar';
 import { ThemeSettings } from './help/themes';
 import { INK, PAGE, styles } from './help/ui';
 import { WallpaperSettings } from './help/wallpaper';
@@ -71,6 +71,7 @@ const PAGES: Record<SettingsPage, Page> = {
   easyApp: { title: easyTitle, draw: (at) => <EasyPlace at={at} />, list: true },
   widgets: { title: 'Widgets', draw: (_, { onAddWidgets }) => <WidgetSettings onAdd={onAddWidgets} /> },
   statusBar: { title: 'iPhone status bar', draw: () => <StatusBarSettings /> },
+  barRoom: { title: 'Empty space', draw: () => <BarRoomSettings /> },
   pill: { title: 'Black pill', draw: () => <PillSettings /> },
   pillApps: { title: 'Apps in the pill', draw: () => <PillApps /> },
   lock: { title: 'Lock screen', draw: () => <LockScreenSettings /> },

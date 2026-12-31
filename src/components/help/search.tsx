@@ -11,7 +11,7 @@ import { useOpenPage, type SettingsPage } from './nav';
 import { BankSwitch } from './service';
 import { Card, Footer, Row, TINTS, type IconName } from './ui';
 
-type Needs = 'lock' | 'control' | 'charging' | 'statusBar' | 'appsOpen' | 'screenSpeed' | 'batterySize' | 'bluetoothBattery' | 'blackBar' | 'canLock' | 'night' | 'keyboard' | 'messages';
+type Needs = 'lock' | 'control' | 'charging' | 'statusBar' | 'appsOpen' | 'screenSpeed' | 'batterySize' | 'bluetoothBattery' | 'blackBar' | 'barRoom' | 'canLock' | 'night' | 'keyboard' | 'messages';
 export type OwnSetting = {
   title: string;
   /** Other words a person might type for it. */
@@ -65,6 +65,7 @@ const ENTRIES: (OwnSetting | Here)[] = [
   { title: 'Battery size', words: 'small normal large big bigger icon', page: 'statusBar', icon: 'battery-full', tint: TINTS.green, where: BAR, needs: 'batterySize' },
   { title: 'Internet speed', words: 'kb/s network data wi-fi wifi', page: 'statusBar', icon: 'speedometer', tint: TINTS.blue, where: BAR, needs: 'statusBar' },
   { title: 'Bluetooth battery', words: 'earbuds headphones watch connected device percent', page: 'statusBar', icon: 'bluetooth', tint: TINTS.blue, where: BAR, needs: 'bluetoothBattery' },
+  { title: 'Empty space', words: 'status bar automatic free room fill weather alarm missed call event data steps storage rain hot internet', page: 'barRoom', icon: 'sparkles', tint: TINTS.violet, where: BAR, needs: 'barRoom' },
   { title: 'Black pill', words: 'dynamic island camera timer music live edge length customize', page: 'pill', icon: 'ellipse', tint: TINTS.dark, where: BAR, needs: 'statusBar' },
   { title: 'Apps in the pill', words: 'hide block show dynamic island', page: 'pillApps', icon: 'apps', tint: TINTS.cyan, where: 'Black pill', needs: 'statusBar' },
   { title: 'Notification Center', words: 'large clock stack group swipe top down clear button', page: 'alerts', icon: 'notifications', tint: TINTS.red, needs: 'control' },
@@ -108,6 +109,7 @@ const here = (): Has => ({
   batterySize: !!LauncherKit?.supportsBatterySize?.(),
   bluetoothBattery: !!LauncherKit?.supportsBluetoothBattery?.(),
   blackBar: !!LauncherKit?.supportsBlackBar?.(),
+  barRoom: !!LauncherKit?.supportsBarRoom?.(),
   canLock: canLock(),
   night: hasNight(),
   keyboard: !!Keyboard,

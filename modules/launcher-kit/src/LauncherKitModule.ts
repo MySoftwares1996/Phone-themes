@@ -137,6 +137,8 @@ declare class LauncherKitModule extends NativeModule<{
   supportsExtraDim?(): boolean;
   /** "Low battery" in the pill. */
   supportsLowBattery?(): boolean;
+  /** Something useful in the free room of the status bar, by itself. Missing in older builds. */
+  supportsBarRoom?(): boolean;
   /** Makes a keyboard of this app the one of every app; false where Android wants the person to do it. Missing in older builds. */
   putKeyboard?(id: string): boolean;
   /** The keyboard in use, by its name for Android. */

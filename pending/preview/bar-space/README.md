@@ -3,6 +3,5 @@
 The owner: "status bar is having more space, to fill this is there any option to fill. But those should usefull. Preview first", then "8 automatic", then "Also add few more options in the 8. automatic. Preview first".
 
 - Chosen: **Automatic**. One thing at a time, the most important one: time to full (charging), the alarm (near), rain (coming), else the weather. A tap opens it, only where there is room, a switch for each in Settings.
-- Asked with `more.cjs.txt`, waits for the owner's numbers: 1 next event, 2 missed call, 3 no internet, 4 phone hot, 5 earbuds low, 6 mobile data today, 7 steps (goal reached), 8 storage nearly full. Nothing is written yet, and it needs an APK.
-- For the code: the front camera is in that empty middle (a screenshot does not show it), so it stands beside it: leftmost of the signs on the right (`StatusStripView.right`), else between the icons and the camera. With the owner's look there are 138 dp for all signs on the right;
-  "48 min" makes them about a tenth smaller. The weather is read by JavaScript only while a widget is up (`weatherCache:c`), so the Android side has to fetch it itself.
+- `more.cjs.txt` offered eight more: next event, missed call, no internet, phone hot, earbuds low, mobile data today, steps (goal reached), storage nearly full. The owner: "Implement all 8", then "Implement all 8 based on the space on status bar and which one is priority wise as well." Written: `pending/README.md`, `bar-room.patch`.
+- `RoomTest.kt.txt`: the computer's tests of it (Robolectric; goes to the module's `src/test/java/expo/modules/launcherkit`, needs that dependency added).

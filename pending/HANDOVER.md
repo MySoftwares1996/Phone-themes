@@ -19,7 +19,7 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 - **Newest APK** (31 Dec, about 11:10 am; "Yes, build the APK and give me the download link"): run 52910368578 (`fda209f`), artifact 18307676613, fingerprint `edb1f7721b3ba047851480a93e445a252dbd551b`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52910368578/artifacts/18307676613 . Computer checks only. New in it: Extra dim, low battery in the pill, the sturdier swipe up (what was parked before).
 - **Six ideas** ("Build all six ideas", 31 Dec): 1 to 5 went out by air (run 52915284437), 6 is in the code. The keyboard, the Messages app and new signs for ring, vibrate and silent have the owner's yes too: all in the code for the APK of 31 Dec, evening (first
-  section of `README.md`). Open: useful things for the empty space in the status bar: `preview/bar-space/README.md`, nothing before the owner picks from the second picture.
+  section of `README.md`). Written and parked, waits for a yes to an APK: the free room of the status bar (`bar-room.patch`).
 - **The APK before it** (31 Dec, about 10:45 am; "Implement all pending new features as of now with Air and apk build as well"): run 52905612218 (`82d950a`), artifact 18305517440, fingerprint `16c580474f218ede5677679a8c356ae34c715d4e`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52905612218/artifacts/18305517440 . Computer checks only. New in it: the first section of `pending/README.md`. The Control Center's signs at the top came after it, by air (`e9bfcd9`).
 - **The APK before it** (30 Dec, 9:30 pm; "Start apk as of now complete with completed as of now items"): run 52784976126 (`05a9fc1`), artifact 18255674006, fingerprint `4c9bf0d67bb48d9fa0cc3c580c802926732fb2ac`:

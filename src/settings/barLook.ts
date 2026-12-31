@@ -28,6 +28,13 @@ export const BAR_CHOICES = {
 export const PILL_KINDS = ['music', 'calls', 'timers', 'downloads', 'directions', 'live', 'battery'] as const;
 export type PillKind = (typeof PILL_KINDS)[number];
 
+/**
+ * What can stand in the bar's free room, the most important first; RoomRules.kt decides by the same names. The last four
+ * take turns.
+ */
+export const ROOM_KINDS = ['hot', 'offline', 'missed', 'event', 'buds', 'charge', 'alarm', 'rain', 'storage', 'data', 'steps', 'weather'] as const;
+export type RoomKind = (typeof ROOM_KINDS)[number];
+
 /** So many dp lower than it comes; higher where it is less than 0. */
 export const PLACES = [-4, -2, 0, 2, 4] as const;
 
@@ -42,6 +49,9 @@ export type BarLook = Choices & {
   bluetooth: boolean;
   /** The other SIM's signal. */
   second: boolean;
+  /** Something useful in the free room, by itself; and what never. */
+  room: boolean;
+  leaves: RoomKind[];
   down: number;
   /** What is not to be in the pill. */
   hides: PillKind[];
@@ -49,7 +59,7 @@ export type BarLook = Choices & {
 
 const DEFAULTS: BarLook = {
   ground: 'screen', percent: 'off', size: 'normal', battery: 'normal', apps: 'capsule', pill: 'always', length: 'normal', edge: 'thin', tap: 'card',
-  speed: true, bluetooth: true, second: true, down: 0, hides: [],
+  speed: true, bluetooth: true, second: true, room: true, leaves: [], down: 0, hides: [],
 };
 
 const KEY = 'barLook';
@@ -67,9 +77,10 @@ export function readBarLook(text: string): BarLook {
   }
   const look: Record<string, unknown> = { ...DEFAULTS };
   for (const [name, all] of Object.entries(BAR_CHOICES)) if ((all as readonly unknown[]).includes(said[name])) look[name] = said[name];
-  for (const name of ['speed', 'bluetooth', 'second']) if (typeof said[name] === 'boolean') look[name] = said[name];
+  for (const name of ['speed', 'bluetooth', 'second', 'room']) if (typeof said[name] === 'boolean') look[name] = said[name];
   if ((PLACES as readonly unknown[]).includes(said.down)) look.down = said.down;
   if (Array.isArray(said.hides)) look.hides = PILL_KINDS.filter((k) => (said.hides as unknown[]).includes(k));
+  if (Array.isArray(said.leaves)) look.leaves = ROOM_KINDS.filter((k) => (said.leaves as unknown[]).includes(k));
   return look as BarLook;
 }
 

@@ -25,6 +25,7 @@ jest.mock('../modules/launcher-kit', () => {
     supportsChargeReminder: () => true,
     supportsBatterySize: () => true,
     supportsBlackBar: () => true,
+    supportsBarRoom: () => true,
     statusBarHeight: () => 54,
     setRecentsOverride: () => {},
     isDefaultLauncher: () => true,
@@ -264,6 +265,19 @@ test('the status bar: on or off on a page of its own, and Bank mode on the first
 });
 
 const barLook = () => JSON.parse(mockFake.store.get('barLook') ?? '{}');
+
+test('the empty space in the status bar: by itself, and a switch for each thing in it', async () => {
+  await s.go('iPhone status bar', 'Empty space');
+  expect(s.isOn('Fill the empty space')).toBe(true);
+  expect(s.isOn('Missed calls')).toBe(true);
+  await s.go('Steps', 'Phone is hot');
+  expect(barLook().leaves).toEqual(['hot', 'steps']);
+  await s.tap('Steps');
+  expect(barLook().leaves).toEqual(['hot']);
+  await s.tap('Fill the empty space');
+  expect(barLook().room).toBe(false);
+  expect(s.named('Missed calls')).toBeUndefined();
+});
 
 test('the status bar: the battery’s number, the icons, the speed, the second SIM, size and height', async () => {
   await s.tap('iPhone status bar');

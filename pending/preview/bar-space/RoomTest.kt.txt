@@ -1,0 +1,177 @@
+package expo.modules.launcherkit
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.RectF
+import android.view.View
+import org.robolectric.RuntimeEnvironment
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.util.Calendar
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w360dp-h800dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class RoomTest {
+  private val ctx: android.app.Application = RuntimeEnvironment.getApplication()
+  private val now = Calendar.getInstance().apply { set(2026, 11, 31, 12, 11, 0) }.timeInMillis
+  private val gb = 1_000_000_000L
+  private fun kinds(f: Facts, off: Set<String> = emptySet(), at: Long = now) = RoomRules.list(f, off, at, false).map { it.kind }
+  private val sky = Sky(now - 60_000, 29, 2, true, 15, 61)
+  private val all = Facts(true, true, 2, now + 49 * 60_000L, 15, 48, now + 6 * 3600_000L, 1_400_000_000, 1_200_000_000, 10_240, sky)
+
+  @Test fun order() {
+    val k = kinds(all)
+    assertEquals(listOf("hot", "offline", "missed", "event", "buds", "charge", "alarm", "rain"), k.take(8))
+    assertEquals(setOf("storage", "data", "steps", "weather"), k.drop(8).toSet())
+    // Each of the last four is first of them once in four minutes.
+    assertEquals(4, (0 until 4).map { kinds(all, at = now + it * 60_000L)[8] }.toSet().size)
+    assertEquals(listOf("missed", "event"), kinds(all, setOf("hot", "offline")).take(2))
+    assertTrue(kinds(Facts()).isEmpty())
+    assertTrue(kinds(Facts(event = now + 61 * 60_000L, alarm = now + 9 * 3600_000L, device = 20, free = 3 * gb, used = 5000, steps = 9999, sky = sky.copy(at = now - 3 * 3600_000L))).isEmpty())
+    assertTrue(kinds(Facts(event = now - 1, alarm = now - 1)).isEmpty())
+  }
+
+  @Test fun wording() {
+    fun of(kind: String) = RoomRules.list(all, emptySet(), now, false).first { it.kind == kind }.words
+    assertEquals(listOf("1:00", ""), of("event"))
+    assertEquals(listOf("6:11", ""), of("alarm"))
+    assertEquals(listOf("3 PM", ""), of("rain"))
+    assertEquals(listOf("1.4 GB", "1.4G", ""), of("storage"))
+    assertEquals(listOf("10,240", "10k"), of("steps"))
+    assertEquals(listOf("48 min", "48m"), RoomRules.minutes(48))
+    assertEquals(listOf("1 h", "1h"), RoomRules.minutes(60))
+    assertEquals(listOf("1h 12m", "1h12"), RoomRules.minutes(72))
+    assertEquals("12 AM 12 PM 9 AM", listOf(0, 12, 9).joinToString(" ") { RoomRules.hour(it, false) })
+    assertEquals("09:00", RoomRules.hour(9, true))
+    assertEquals("820 MB", RoomRules.bytes(820_000_000)[0]); assertEquals("1.0 GB", RoomRules.bytes(999_900_000)[0]); assertEquals("12 GB", RoomRules.bytes(12 * gb)[0])
+  }
+
+  private fun answer(codes: List<Int>) = """{"current":{"time":"2026-12-31T12:00","temperature_2m":28.6,"weather_code":${codes[0]},"is_day":1},
+    "hourly":{"time":[${(0..47).joinToString(",") { "\"2026-%02d-%02dT%02d:00\"".format(if (it < 24) 12 else 1, if (it < 24) 31 else 1, it % 24) }}],
+    "temperature_2m":[${(0..47).joinToString(",") { "${20 + it % 10}.4" }}],"weather_code":[${(0..47).joinToString(",") { "${codes.getOrElse(it - 12) { 0 }}" }}],"is_day":[${(0..47).joinToString(",") { "1" }}]},
+    "daily":{"temperature_2m_max":[31.2,30.6],"temperature_2m_min":[21.1,20]}}"""
+
+  @Test fun weather() {
+    val kept = BarRoom.kept(JSONObject(answer(listOf(2, 3, 3, 61, 61))), "Town", now)
+    val o = JSONObject(kept)
+    assertEquals(29, o.getInt("temp")); assertEquals(31, o.getInt("high")); assertEquals(31, o.getInt("tomorrow")); assertEquals(5, o.getJSONArray("hours").length())
+    assertEquals(12, o.getJSONArray("hours").getJSONObject(0).getInt("hour"))
+    assertEquals(Sky(now, 29, 2, true, 15, 61), RoomRules.sky(kept, now))
+    // An hour and a half later: that hour's own, and the rain is still to come.
+    val later = RoomRules.sky(kept, now + 90 * 60_000L)!!
+    assertEquals(3, later.code); assertEquals(15, later.wetHour)
+    // It rains already: nothing is "coming".
+    assertEquals(-1, RoomRules.sky(BarRoom.kept(JSONObject(answer(listOf(61, 61, 61, 61, 61))), null, now), now)!!.wetHour)
+    assertNull(RoomRules.sky("{", now)); assertNull(RoomRules.sky(null, now))
+    // As an older version of the widget kept it.
+    assertEquals(20, RoomRules.sky("""{"temp":20,"code":0,"at":$now}""", now)!!.temp)
+  }
+
+  private fun call(n: String, type: Int, ago: Int, fresh: Boolean = true) = RoomRules.Called(n, type, now - ago * 60_000L, fresh)
+  @Test fun missedCalls() {
+    assertEquals(2, RoomRules.missed(listOf(call("5550001", 3, 1), call("5550002", 3, 2)), 0))
+    assertEquals("called back since", 1, RoomRules.missed(listOf(call("+15550001", 2, 1), call("5550002", 3, 2), call("15550001", 3, 5)), 0))
+    assertEquals("called again and missed", 1, RoomRules.missed(listOf(call("5550001", 3, 1), call("5550001", 2, 3)), 0))
+    assertEquals("seen", 0, RoomRules.missed(listOf(call("5550001", 3, 10), call("5550003", 3, 1, false)), now - 5 * 60_000L))
+    assertEquals("no number", 2, RoomRules.missed(listOf(call("", 2, 1), call("", 3, 1), call("", 3, 2)), 0))
+  }
+
+  @Test fun guess() {
+    val g = ChargeGuess(); val m = 60_000L
+    g.see(27, false, 0); g.see(27, true, 0); assertEquals(0, g.minutes())
+    g.see(28, true, m); assertEquals(0, g.minutes()); g.see(29, true, 2 * m); g.see(30, true, 3 * m)
+    assertEquals(90, g.minutes())
+    g.see(30, false, 4 * m); assertEquals(0, g.minutes())
+  }
+
+  /** The whole of it, with Android's own answers made up. */
+  @Test fun readings() {
+    shadowOf(ctx).grantPermissions(android.Manifest.permission.READ_CALL_LOG)
+    val prefs = ctx.getSharedPreferences("launcher_kit", 0)
+    val time = System.currentTimeMillis()
+    prefs.edit().putString("setting:weatherCache:c", """{"temp":29,"code":2,"at":$time,"day":true}""").commit()
+    var said: List<Useful> = emptyList()
+    val room = BarRoom(ctx) { said = it }
+    fun wait(until: () -> Boolean) { repeat(100) { shadowOf(android.os.Looper.getMainLooper()).idle(); if (until()) return; Thread.sleep(20) }; throw AssertionError("said $said") }
+    room.start()
+    wait { said.any { it.kind == "weather" && it.words == listOf("29°") } }
+    room.told(StatusNow(battery = 40, device = 12))
+    wait { said.first().kind == "buds" }
+    room.told(StatusNow(battery = 40, device = 12, wifi = 3, loads = false))
+    assertTrue(said.none { it.kind == "offline" })
+    shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(11))
+    wait { said.first().kind == "offline" }
+    room.told(StatusNow(battery = 40, device = 12, wifi = 3))
+    assertEquals("buds", said.first().kind)
+    val alarms = ctx.getSystemService(android.app.AlarmManager::class.java)
+    alarms.setAlarmClock(android.app.AlarmManager.AlarmClockInfo(time + 3600_000L, null), android.app.PendingIntent.getBroadcast(ctx, 1, android.content.Intent("x"), android.app.PendingIntent.FLAG_IMMUTABLE))
+    ctx.sendBroadcast(android.content.Intent(android.app.AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED))
+    wait { said.any { it.kind == "alarm" } }
+    room.look = BarLook(leaves = setOf("buds"))
+    assertTrue(said.none { it.kind == "buds" })
+    room.look = BarLook(room = false); assertTrue(said.isEmpty())
+    room.look = BarLook(); wait { said.any { it.kind == "weather" } }
+    for (kind in RoomRules.KINDS) { room.open(kind); val i = shadowOf(ctx).nextStartedActivity; println("open $kind -> ${i?.action} ${i?.component?.shortClassName ?: ""} ${i?.data ?: ""}"); assertTrue(kind, i != null || kind == "alarm") }
+    room.stop(); assertTrue(said.isEmpty())
+  }
+
+  private object Quiet : Island.Home { override fun wake() {}; override fun posed() {}; override fun felt() {} }
+  private fun pic(c: Int) = Pic(Bitmap.createBitmap(54, 54, Bitmap.Config.ARGB_8888).apply { eraseColor(c) })
+
+  @Test fun pictures() {
+    val out = File("/tmp/claude-0/s/310474761129/scratchpad/robo/out").apply { mkdirs() }
+    val colours = listOf(Color.rgb(52, 199, 89), Color.rgb(10, 124, 255), Color.rgb(255, 149, 0), Color.rgb(175, 82, 222), Color.RED, Color.CYAN)
+    data class Shot(val what: Useful?, val apps: Int, val look: BarLook, val dark: Boolean = false, val list: List<Useful>? = null, val wide: Int = 1080, val now: StatusNow = StatusNow("12:11", 27, true, false, 3, 2, false, 3, "", "1.3", "KB/s"))
+    val busy = BarLook(percent = "in", pill = "busy"); val pill = BarLook(percent = "in")
+    fun one(kind: String) = RoomRules.list(all, emptySet(), now, false).first { it.kind == kind }
+    val shots = RoomRules.KINDS.map { Shot(one(it), 6, busy) } + listOf(
+      Shot(one("weather"), 0, busy, true), Shot(one("charge"), 1, pill), Shot(one("weather"), 6, pill), Shot(null, 6, pill, list = listOf(one("missed"), one("weather"))),
+      Shot(one("alarm"), 2, busy, now = StatusNow("12:11", 27, false, false, 3, 2, false, 0, "5G", "1.3", "MB/s", 15)),
+      Shot(one("charge"), 6, busy, now = StatusNow("12:11", 27, true, false, 3, 2, false, 3, "", "12.4", "MB/s", 60)),
+      Shot(one("rain"), 3, BarLook(percent = "out", pill = "busy", size = 1.1f, battery = 1.2f)),
+      Shot(one("steps"), 6, busy, wide = 2340), Shot(null, 6, busy),
+    )
+    val sheet = Bitmap.createBitmap(1080, shots.size * 130, Bitmap.Config.ARGB_8888); val c = Canvas(sheet)
+    shots.forEachIndexed { i, s ->
+      val island = Island(ctx, Quiet); island.look = s.look; island.settle()
+      val v = StatusStripView(ctx, island); v.bar = 114; v.look = s.look; v.now = s.now; v.many = s.apps + 3
+      v.upright = s.wide == 1080
+      v.hole = RectF(540 - 33f, 24f, 540 + 33f, 90f); v.middle = 57f; v.dark = s.dark
+      v.apps = colours.take(s.apps).map(::pic); v.useful = s.list ?: listOfNotNull(s.what)
+      v.measure(View.MeasureSpec.makeMeasureSpec(s.wide, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY)); v.layout(0, 0, s.wide, 120)
+      val b = Bitmap.createBitmap(s.wide, 120, Bitmap.Config.ARGB_8888)
+      repeat(90) { b.eraseColor(if (s.dark) Color.rgb(236, 238, 244) else Color.rgb(70, 82, 104)); v.draw(Canvas(b)); shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)) }
+      if (s.wide > 1080) c.drawBitmap(b, null, RectF(0f, i * 130f, 1080f, i * 130f + 120 * 1080f / s.wide), null) else c.drawBitmap(b, 0f, i * 130f, null)
+      println("shot $i ${s.what?.kind} -> ${v.usefulKind} ${v.usefulFrom.toInt()}..${v.usefulEnd.toInt()} icons ${v.iconsFrom.toInt()}..${v.iconsEnd.toInt()}")
+    }
+    File(out, "room.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+  }
+
+  /** One goes softly and the next one comes; what stands keeps standing while only its number changes. */
+  @Test fun changes() {
+    fun one(kind: String) = RoomRules.list(all, emptySet(), now, false).first { it.kind == kind }
+    val look = BarLook(percent = "in", pill = "busy")
+    val island = Island(ctx, Quiet); island.look = look; island.settle()
+    val v = StatusStripView(ctx, island); v.bar = 114; v.look = look; v.now = StatusNow("12:11", 27, false, false, 3, 2, false, 3, "", "1.3", "KB/s"); v.hole = RectF(507f, 24f, 573f, 90f); v.middle = 57f
+    v.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY)); v.layout(0, 0, 1080, 120)
+    val b = Bitmap.createBitmap(1080, 120, Bitmap.Config.ARGB_8888)
+    fun frames(n: Int) = (0 until n).map { v.draw(Canvas(b)); shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)); v.usefulKind to v.usefulFrom }
+    frames(5); assertEquals(null, v.usefulKind)
+    v.useful = listOf(one("weather")); val came = frames(60); assertEquals("weather", came.last().first); assertTrue(v.usefulFrom > 590)
+    v.useful = listOf(one("weather").copy(words = listOf("30°"))); assertTrue(frames(20).all { it.first == "weather" && it.second > 590 })
+    v.useful = listOf(one("charge"), one("weather")); val turned = frames(60).map { it.first }; assertEquals("weather", turned.first()); assertEquals("charge", turned.last()); println("turned after ${turned.indexOf("charge")} frames")
+    v.useful = emptyList(); frames(60); assertEquals(null, v.usefulKind); assertEquals(0f, v.usefulEnd)
+    val made = StatusStripView(ctx, island); v.useful = listOf(one("rain")); frames(60); made.like(v); assertEquals("rain", made.usefulKind)
+  }
+}

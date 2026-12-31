@@ -26,6 +26,8 @@ test('settings search finds each choice for the status bar and the pill, where t
   // The Control Center can be see-through too.
   expect(found('transparent')).toEqual(['Status bar background', 'Control Center']);
   expect(found('transparent', { blackBar: false })).toEqual(['Control Center']);
+  expect(found('free room')).toEqual(['Empty space']);
+  expect(found('free room', { barRoom: false })).toEqual([]);
   expect(found('speed')).toEqual(['Highest screen speed', 'Internet speed', 'Movement and touch']);
   expect(found('speed', { screenSpeed: false })).toEqual(['Internet speed', 'Movement and touch']);
   expect(found('dynamic island')).toEqual(['Black pill', 'Apps in the pill']);
