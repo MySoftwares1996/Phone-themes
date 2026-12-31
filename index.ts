@@ -4,11 +4,13 @@ import { AppRegistry, StatusBar } from 'react-native';
 
 import App from './App';
 import LockScreen, { lockFallback } from './src/lockscreen/LockScreen';
+import { noSideBar } from './src/support/recorderWay';
 import { recordJsErrors } from './src/support/report';
 import { guarded, homeFallback } from './src/support/ErrorBoundary';
 
 // Keep recent JavaScript errors for the problem report (Updates & help > Send report to Claude).
 recordJsErrors();
+noSideBar();
 
 // The icons' font, before the first of them is drawn: each would be an empty place until it is there.
 Ionicons.loadFont?.().catch(() => {});

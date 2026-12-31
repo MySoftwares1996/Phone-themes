@@ -16,6 +16,15 @@ export function mayRing(n: AppNotification): boolean {
   return ringsNow(n) || [n.packageName, n.appName, n.title].some((w) => !!w && REMINDS.test(w));
 }
 
+/** Apps whose notification lasts as long as what it tells of: a recording, a stopwatch, the way somewhere. */
+const LASTS = /screen.?rec|recorder|record(ing)?\b|stop ?watch|\btimer|navigat|\bmaps?\b|mappls|waze/i;
+
+/**
+ * What goes on now and stands in the black pill for as long. Hidden for a day as other running things are, Android hid every new one
+ * of that app too: after one "Clear" no recording was in the pill any more (the owner's film of 31 Dec, 4:54 pm). So it stays.
+ */
+export const goesOn = (n: AppNotification) => n.clearable === false && [n.packageName, n.appName, n.title].some((w) => !!w && LASTS.test(w));
+
 /** The alarm's own button that stops it, where it has one. */
 export const endButton = (n: AppNotification) => n.actions?.find((a) => !a.reply && ENDS.test(a.title.trim()));
 

@@ -1143,7 +1143,11 @@ test('clear all leaves a call and the music that is playing', async () => {
   expect(isLive(n('a.chat', false, 'Hang up'), undefined)).toBe(true);
   expect(isLive(n('a.music', false), 'a.music')).toBe(true);
   expect(isLive(n('a.music', false), undefined)).toBe(false);
-  expect(isLive(n('a.recorder', false, 'Stop'), undefined)).toBe(false);
+  // A recording, a stopwatch or the way somewhere stands in the pill for as long as it goes on.
+  expect(isLive(n('com.oplus.screenrecorder', false), undefined)).toBe(true);
+  expect(isLive(n('com.google.android.apps.maps', false), undefined)).toBe(true);
+  expect(isLive(n('com.oplus.screenrecorder', true), undefined)).toBe(false);
+  expect(isLive(n('a.vpn', false), undefined)).toBe(false);
   expect(isLive(n('com.android.dialer', true), undefined)).toBe(false);
 });
 
@@ -1315,7 +1319,9 @@ test('something that runs on, with no button of its own, has no arrow: a tap ope
   expect(shows('Snooze 1 hour')).toBe(false);
   // The held one's own "Clear", not the button that clears all.
   await act(async () => r!.root.findAll((n) => n.props?.title === 'Clear')[0].props.onPress());
-  expect(mockCalls).toContainEqual(['snooze', 'k', 1440]);
+  // Hidden for a day, no later recording would be in the pill: it stays until it is over.
+  expect(mockCalls.filter(([what]) => what === 'snooze')).toEqual([]);
+  expect(shows(long)).toBe(true);
   kit.openNotification = was;
 });
 

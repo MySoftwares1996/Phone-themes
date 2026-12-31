@@ -28,7 +28,7 @@ import { ClearButton, UndoButton } from './ClearButton';
 import { codeOf, isFresh } from './code';
 import { controlCenter, readSaved } from './native';
 import { Button, local } from './parts';
-import { endRinging, mayRing, ringsFirst } from './ringing';
+import { endRinging, goesOn, mayRing, ringsFirst } from './ringing';
 import { turning } from './row';
 import { mayWait } from './snooze';
 import { Soft } from './Soft';
@@ -111,7 +111,7 @@ export function takeOff(those: AppNotification[]): AppNotification[] {
     if (n.clearable) LauncherKit?.dismissNotification?.(n.key);
     // An alarm is stopped instead, with its own button. One without any stays where it is.
     else if (mayRing(n)) endRinging(n);
-    else controlCenter?.snoozeNotification?.(n.key, PUT_AWAY_MINUTES);
+    else if (!goesOn(n)) controlCenter?.snoozeNotification?.(n.key, PUT_AWAY_MINUTES);
   }
   return those.filter((n) => n.clearable);
 }
@@ -127,10 +127,10 @@ const NO_WAYS: ReadonlyMap<string, Going> = new Map();
 const CALL = /^(hang ?up|end( call)?|answer|decline)$/i;
 const CALL_OR_ALARM = /(incallui|dialer|telecom|deskclock|alarmclock)/i;
 
-/** A call, an alarm or the music that is playing: "Clear all" leaves these; only a swipe of their own takes them off. */
+/** A call, an alarm, a recording or the music that is playing: "Clear all" leaves these. */
 export function isLive(n: AppNotification, playing: string | undefined): boolean {
   if (n.clearable) return false;
-  return mayRing(n) || n.packageName === playing || CALL_OR_ALARM.test(n.packageName) || !!n.actions?.some((a) => CALL.test(a.title.trim()));
+  return mayRing(n) || goesOn(n) || n.packageName === playing || CALL_OR_ALARM.test(n.packageName) || !!n.actions?.some((a) => CALL.test(a.title.trim()));
 }
 
 type Gives = { onPressIn: () => void; onPressOut: () => void };
@@ -455,7 +455,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
         ]),
     // Said only where clearing all leaves something behind.
     ...(!open && clearable.length > 0 && clearable.length < shown.length
-      ? [{ key: 'kept', node: <Text style={styles.empty}>Calls, alarms and the music that is playing stay.</Text> }]
+      ? [{ key: 'kept', node: <Text style={styles.empty}>Calls, alarms, recordings and playing music stay.</Text> }]
       : []),
     ...(muted.length > 0
       ? [{

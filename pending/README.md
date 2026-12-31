@@ -5,7 +5,18 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 The owner, 31 Dec: "If any apk is required include next build itself." The APK is still started only when the owner says so.
 
-Parked now: nothing.
+Parked now: `recorder-like-wifi.patch` (compiled, not tried on a phone).
+
+- **The recording was missing from the pill since 31 Dec, 4:55 pm** (the owner: "FIX THIS FIRST"). Cause, seen in the film of
+  4:53 pm: "Clear" in the Notification Center hid the recorder's notification for 24 hours, as it does with all that Android does not
+  let go, and Android then hides every new one of the same number. By air: a recording, a timer or the way somewhere is no longer
+  hidden (`goesOn` in `ringing.ts`). In the patch: what was hidden comes back at once (`Ringing.bringBack`); without it that
+  happens by itself on 1 Jan, about 4:55 pm.
+- **Screen record without the side bar** (the owner: "don't use the side bar option, you should implement normal like Wifi"): only the
+  phone's own switch in its quick settings, under the still picture. The patch takes the side bar out for the start, Stop and Pause; by
+  air it is only switched off (`recorderWay.ts`), and an APK that remembers that way may close the Control Center first.
+  Not known: whether ColorOS's switch is found now. In the films of 30 Dec it was not pressed; the repair since then was not
+  tried there, as the side bar came first. Pause has no other way left than the recorder's own notification, bar and card.
 
 Waiting for the owner's choice (preview only, no code; needs an APK): `preview/keyboard-lower`. The keyboard without its lowest
 row (smile and microphone in the keypad itself) and with the newest screenshots and recordings over the keys. To check first:
@@ -20,7 +31,7 @@ does with a video from a keyboard (`contentMimeTypes`; Android's page speaks of 
   the buttons. The page now gets as dark as one without blur, and light again with it (`Panel.tsx`).
 - A switch pressed under the still picture stood there small for two seconds: it is back at full size before that is taken.
 
-The pill showed no screen recording in that film either: still open, see below.
+The pill showed no screen recording in that film either: see the top.
 
 Not ours: the narrow bar with File Dock and Screenshot in that film is ColorOS's own Smart Sidebar.
 
@@ -34,7 +45,7 @@ APK: run 52969483666, artifact 18331954223, fingerprint a3b5c9dd.
   its icon.
 
 Still open from that film: the pill did not show the screen recording (the same code showed it at 4:53 pm). A problem report made
-while a recording runs has the `Pill:` lines that say how the recorder's notification was read.
+while a recording runs has the `Pill:` lines that say how the recorder's notification was read. (Found since, without one: see the top.)
 
 ## In the APK of 31 Dec after the film of 3:47 pm (owner: "Send update, build APK")
 
