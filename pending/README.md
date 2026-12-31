@@ -7,6 +7,8 @@ The owner, 31 Dec: "If any apk is required include next build itself." The APK i
 
 Parked now: nothing. Everything below goes into the APK that the owner approved on 31 Dec, ~7:30 pm ("Build look 5 and APK"). Nothing of it was tried on a phone.
 
+APK: run 52982790027, artifact 18336988861, fingerprint c2efb045 (valid to 30 Jan 2027). Air updates from here reach only this one.
+
 - **Lower keyboard, look 5** (`modules/keyboard`): no row under the keys (312 → 266 dp), the space bar as long as before. The comma key held opens
   the emoji, the 123 key held the menu (languages, settings, other keyboards, one hand, emoji), the microphone stands over the keys at the right. Android's own
   row under a keyboard is asked to go (`captionBar()`, as Android's own page for keyboards says); whether ColorOS does so is not known.
