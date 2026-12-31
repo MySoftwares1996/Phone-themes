@@ -8,7 +8,12 @@ import { readChoice } from '../wallpaper/wallpapers';
 
 /** Whose figures and letters, for the clock and the date (`Face.tsx`). */
 export type ClockFont = 'classic' | 'soft' | 'tall' | 'wide' | 'serif' | 'slab' | 'stencil' | 'bubble' | 'deco' | 'lines' | 'tube' | 'dots' | 'swing' | 'brush' | 'hindi' | 'telugu';
-export type ClockColor = 'wallpaper' | 'white' | 'peach' | 'sky' | 'mint' | 'rose' | 'gold' | 'lilac' | 'sunset' | 'rainbow';
+/** 'wallpaper' and 'wallpaperMany' are one and several colours found in the wallpaper; the others are chosen. */
+export type ClockColor =
+  | 'wallpaper' | 'white' | 'peach' | 'sky' | 'mint' | 'rose' | 'gold' | 'lilac' | 'red' | 'orange' | 'green' | 'teal' | 'blue' | 'purple' | 'pink'
+  | 'wallpaperMany' | 'sunset' | 'rainbow' | 'ocean' | 'candy' | 'aurora' | 'fire';
+/** How several colours stand: flowing from top to bottom, or one to each figure. */
+export type ColorSpread = 'blend' | 'each';
 export type InfoLine = 'weather' | 'event' | 'date';
 export type LockWidget = 'weather' | 'battery' | 'buds' | 'event' | 'world' | 'unread' | 'date' | 'note' | 'highlow' | 'week' | 'year' | 'storage' | 'sound' | 'network' | 'steps';
 export type LockButton = 'torch' | 'camera' | 'timer' | 'calculator' | 'lens' | 'recorder' | 'none';
@@ -28,6 +33,7 @@ export type LockConfig = {
   style: ClockStyle;
   font: ClockFont;
   color: ClockColor;
+  spread: ColorSpread;
   /** What the figures are made of. */
   finish: ClockFinish;
   /** How solid glass figures are, 0 (clearest) to 1. */
@@ -78,7 +84,7 @@ export type LockConfig = {
   live: boolean;
   /** Whether the summary card names the next event and the note's words; anyone holding the phone can read them. */
   names: boolean;
-  /** 4 since the card at the foot is off unless added; 5 since the rounded glass clock is the one to begin with; 6 since the clock has faces of its own. */
+  /** 4 since the card at the foot is off unless added; 5 since the rounded glass clock is the one to begin with; 6 since the clock has faces of its own; 7 since it goes by the wallpaper to begin with. */
   version: number;
 };
 
@@ -89,7 +95,8 @@ export const CLOCK_MAX = 320;
 export const DEFAULT_LOCK: LockConfig = {
   style: 'big',
   font: 'soft',
-  color: 'lilac',
+  color: 'wallpaper',
+  spread: 'blend',
   finish: 'glass',
   clarity: 0.3,
   bigMedia: true,
@@ -119,7 +126,7 @@ export const DEFAULT_LOCK: LockConfig = {
   depth: true,
   live: true,
   names: false,
-  version: 6,
+  version: 7,
 };
 
 /** The clocks from before version 6, each as the new one nearest to it. */
@@ -172,6 +179,7 @@ export function normalizeLock(saved: unknown): LockConfig {
     style: pick(s.style, STYLE_IDS, DEFAULT_LOCK.style),
     font: pick(s.font, FONT_IDS, DEFAULT_LOCK.font),
     color: pick(s.color, COLOR_IDS, DEFAULT_LOCK.color),
+    spread: pick(s.spread, ['blend', 'each'] as const, DEFAULT_LOCK.spread),
     finish: pick(s.finish, FINISH_IDS, DEFAULT_LOCK.finish),
     clarity: typeof s.clarity === 'number' ? Math.min(1, Math.max(0, s.clarity)) : DEFAULT_LOCK.clarity,
     bigMedia: bool(s.bigMedia, DEFAULT_LOCK.bigMedia),
@@ -205,11 +213,13 @@ export function normalizeLock(saved: unknown): LockConfig {
     depth: bool(s.depth, DEFAULT_LOCK.depth),
     live: bool(s.live, DEFAULT_LOCK.live),
     names: bool(s.names, DEFAULT_LOCK.names),
-    version: 6,
+    version: 7,
   };
   const from = typeof s.version === 'number' ? s.version : 0;
   // The rounded glass clock was asked for as the one to begin with: saves from before take it once.
-  if (saved && from < 5) return { ...made, ...fromOld({ style: 'rounded' }, DEFAULT_LOCK.clockSize), color: 'lilac', clarity: DEFAULT_LOCK.clarity };
+  if (saved && from < 5) return { ...made, ...fromOld({ style: 'rounded' }, DEFAULT_LOCK.clockSize), color: DEFAULT_LOCK.color, clarity: DEFAULT_LOCK.clarity };
+  // Lilac was what the clock began with: those who kept it take the wallpaper's colour once. Another choice stays.
+  if (saved && from < 7 && made.color === 'lilac') made.color = DEFAULT_LOCK.color;
   return saved && from < 6 && s.style ? { ...made, ...fromOld(s, size) } : made;
 }
 
@@ -275,7 +285,7 @@ export const FONTS: { id: ClockFont; label: string }[] = [
 export const THICKNESS: ReadonlySet<ClockFont> = new Set(['classic', 'soft', 'tall', 'wide', 'serif', 'stencil', 'hindi', 'telugu']);
 const FONT_IDS = FONTS.map((f) => f.id);
 
-/** A plain colour, or (sunset, rainbow) top-to-bottom colours. The wallpaper's own is found by `useInk`. */
+/** A plain colour, or several. Those of the wallpaper are found by `useInk`. */
 export const COLORS: { id: ClockColor; label: string; colors: string[] }[] = [
   { id: 'wallpaper', label: 'Wallpaper', colors: ['#FFFFFF'] },
   { id: 'white', label: 'White', colors: ['#FFFFFF'] },
@@ -285,9 +295,23 @@ export const COLORS: { id: ClockColor; label: string; colors: string[] }[] = [
   { id: 'rose', label: 'Rose', colors: ['#FFB3C7'] },
   { id: 'gold', label: 'Gold', colors: ['#FFE27A'] },
   { id: 'lilac', label: 'Lilac', colors: ['#CFCAF7'] },
+  { id: 'red', label: 'Red', colors: ['#FF7A72'] },
+  { id: 'orange', label: 'Orange', colors: ['#FFAE5C'] },
+  { id: 'green', label: 'Green', colors: ['#74E08A'] },
+  { id: 'teal', label: 'Teal', colors: ['#6FE3DA'] },
+  { id: 'blue', label: 'Blue', colors: ['#5FA8FF'] },
+  { id: 'purple', label: 'Purple', colors: ['#B48CFF'] },
+  { id: 'pink', label: 'Pink', colors: ['#FF86D4'] },
+  { id: 'wallpaperMany', label: 'Wallpaper colours', colors: ['#FFFFFF', '#C9D3E6', '#FFFFFF'] },
   { id: 'sunset', label: 'Sunset', colors: ['#FFB36B', '#FF6F91', '#C86BFF'] },
   { id: 'rainbow', label: 'Rainbow', colors: ['#FF6B6B', '#FFD36B', '#7BFF8E', '#6BD9FF', '#8F7BFF', '#FF7BE5'] },
+  { id: 'ocean', label: 'Ocean', colors: ['#A8F0FF', '#5FC8FF', '#5F86FF'] },
+  { id: 'candy', label: 'Candy', colors: ['#FF8FC8', '#C79BFF', '#8FD6FF'] },
+  { id: 'aurora', label: 'Aurora', colors: ['#A6FFB8', '#63E6E0', '#A58CFF'] },
+  { id: 'fire', label: 'Fire', colors: ['#FFE27A', '#FF9A4D', '#FF5A5A'] },
 ];
+export const fromWallpaper = (color: ClockColor) => color === 'wallpaper' || color === 'wallpaperMany';
+export const manyColors = (color: ClockColor) => (COLORS.find((c) => c.id === color)?.colors.length ?? 1) > 1;
 const COLOR_IDS = COLORS.map((c) => c.id);
 
 export const WIDGETS: { id: LockWidget; label: string }[] = [

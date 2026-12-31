@@ -5,23 +5,25 @@ import Svg, { Image } from 'react-native-svg';
 import { readKept, setKept, useKept } from '../settings/kept';
 import { noted } from '../support/errorLog';
 import { pixelsOf } from '../wallpaper/smallPng';
-import { hueOfColor, hueOfPixels, tonesOf, type Hue } from '../wallpaper/tones';
+import { huesOfPixels, manyTonesOf, tonesOf } from '../wallpaper/tones';
 import { COLORS, type ClockColor } from './config';
 import type { Hanging } from './LockWallpaper';
 
-/** The colours the clock has while it goes by the wallpaper. */
-const Tones = createContext<string[]>(['#FFFFFF']);
+/** The colours the clock has while it goes by the wallpaper: its one, and its several. */
+const Tones = createContext({ one: ['#FFFFFF'], many: manyTonesOf([]) });
 
 /** The clock's colours, from top to bottom. */
 export function useInk(color: ClockColor): string[] {
   const tones = useContext(Tones);
-  return color === 'wallpaper' ? tones : (COLORS.find((c) => c.id === color)?.colors ?? ['#FFFFFF']);
+  if (color === 'wallpaper') return tones.one;
+  if (color === 'wallpaperMany') return tones.many;
+  return COLORS.find((c) => c.id === color)?.colors ?? ['#FFFFFF'];
 }
 
-/** The colours of photos, each read once and kept: { its place on the phone: a hue, or null for a grey one }. */
-const KEPT = 'photoHues';
+/** The colours of photos, each read once and kept: { its place on the phone: its hues, none for a grey one }. */
+const KEPT = 'photoColours';
 const MOST = 60;
-type Hues = Record<string, Hue>;
+type Hues = Record<string, readonly number[]>;
 function huesIn(text: string): Hues {
   try {
     const all: unknown = JSON.parse(text || '{}');
@@ -47,13 +49,13 @@ function Reader({ photo }: { photo: string }) {
           (file) => {
             if (!here) return;
             const pixels = pixelsOf(file);
-            const hue = pixels ? hueOfPixels(pixels) : undefined;
-            if (hue === undefined) {
+            const hues = pixels ? huesOfPixels(pixels) : undefined;
+            if (hues === undefined) {
               if (tries < TRIES) setTries(tries + 1);
               return;
             }
             const all = Object.entries(huesIn(readKept(KEPT))).filter(([name]) => name !== photo);
-            setKept(KEPT, JSON.stringify(Object.fromEntries([...all.slice(1 - MOST), [photo, hue === null ? null : Math.round(hue)]])));
+            setKept(KEPT, JSON.stringify(Object.fromEntries([...all.slice(1 - MOST), [photo, hues.map(Math.round)]])));
           },
           { width: DOTS, height: DOTS },
         );
@@ -81,8 +83,9 @@ export function WallpaperInk({ picture, photo, reads, children }: Hanging & { re
   const kept = useKept(KEPT);
   const hues = useMemo(() => huesIn(kept), [kept]);
   const known = !photo || Object.hasOwn(hues, photo);
-  const hue = photo ? (hues[photo] ?? null) : picture ? hueOfColor(picture.colors[1]) : null;
-  const tones = useMemo(() => tonesOf(typeof hue === 'number' ? hue : null), [hue]);
+  // The app's own pictures say their colours; a photo is read once.
+  const found = photo ? hues[photo] : picture?.hues;
+  const tones = useMemo(() => ({ one: tonesOf(found?.[0] ?? null), many: manyTonesOf(found ?? []) }), [found]);
   return (
     <Tones.Provider value={tones}>
       {reads && !known && <Reader key={photo} photo={photo} />}

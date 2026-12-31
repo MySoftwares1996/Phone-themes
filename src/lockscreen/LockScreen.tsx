@@ -59,6 +59,7 @@ import {
   askForEditor,
   BUTTONS,
   clockText,
+  fromWallpaper,
   loadLock,
   lockScreenShown,
   CLOCK_MAX,
@@ -1265,6 +1266,7 @@ function LockPage({
     style: config.style,
     font: config.font,
     color: config.color,
+    spread: config.spread,
     finish: config.finish,
     clarity: config.clarity,
     weight: config.weight,
@@ -1452,7 +1454,7 @@ function LockPage({
 
   return (
     <Arrival value={preview ? null : arrival}>
-    <WallpaperInk {...background} reads={config.color === 'wallpaper'}>
+    <WallpaperInk {...background} reads={fromWallpaper(config.color)}>
     <View style={StyleSheet.absoluteFill} {...(preview ? {} : pan.panHandlers)} {...(preview ? {} : footTouches)}>
       <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: zoom }] }]}>
         <LockBackdrop {...background} hang={hang} soft={!preview} />

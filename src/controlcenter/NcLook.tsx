@@ -20,12 +20,14 @@ export type NcLook = {
 /** Version 2 had the lock screen's clocks of then. Saves from before that take the rounded glass clock once. */
 const FACE_VERSION = 3;
 
-export type NcFace = Pick<LockConfig, 'style' | 'font' | 'color' | 'finish' | 'clarity' | 'weight'>;
+export type NcFace = Pick<LockConfig, 'style' | 'font' | 'color' | 'spread' | 'finish' | 'clarity' | 'weight'>;
 
 /** A saved face made whole, by the lock screen's own rules; nothing saved is the iPhone's rounded lilac figures. */
 function faceOf(saved: unknown, version = FACE_VERSION): NcFace {
-  const { style, font, color, finish, clarity, weight } = normalizeLock({ ...DEFAULT_LOCK, version: version === 2 ? 5 : DEFAULT_LOCK.version, ...(saved && typeof saved === 'object' ? saved : {}) });
-  return { style, font, color, finish, clarity, weight };
+  const s = (saved && typeof saved === 'object' ? saved : {}) as Partial<NcFace>;
+  const { style, font, color, spread, finish, clarity, weight } = normalizeLock({ ...DEFAULT_LOCK, version: version === 2 ? 5 : DEFAULT_LOCK.version, ...s });
+  // This clock keeps its lilac: the lock screen's move to the wallpaper's colour is not its own.
+  return { style, font, color: !s.color || s.color === 'lilac' ? 'lilac' : color, spread, finish, clarity, weight };
 }
 
 export const CLOCK = { min: 36, max: 110, usual: 64 };

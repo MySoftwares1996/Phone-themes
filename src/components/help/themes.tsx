@@ -5,6 +5,7 @@ import { View, useWindowDimensions } from 'react-native';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import { Text } from '../../design/systemFont';
 import { COLORS } from '../../lockscreen/config';
+import { tonesOf } from '../../wallpaper/tones';
 import { rereadLock, useLock } from '../../lockscreen/useLock';
 import { themed } from '../../pixel/md';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
@@ -47,7 +48,7 @@ export function ThemeSettings() {
               <View style={styles.pair}>
                 <View style={{ borderRadius: 44 * scale, overflow: 'hidden' }}>
                   <Small of={picture} width={wide} height={height * scale} />
-                  <Text style={[styles.time, { color: COLORS.find((c) => c.id === pack.color)!.colors[0] }]}>9:41</Text>
+                  <Text style={[styles.time, { color: pack.color === 'wallpaper' ? tonesOf(picture.hues[0] ?? null)[0] : COLORS.find((c) => c.id === pack.color)!.colors[0] }]}>9:41</Text>
                 </View>
                 <HomeMini picture={picture} photo="" scale={scale} shape={pack.iconShape} />
               </View>

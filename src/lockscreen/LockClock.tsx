@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { CRYSTAL } from '../design/crystal';
 import { Text } from '../design/systemFont';
-import { WEIGHTS, type ClockColor, type ClockFinish, type ClockFont, type ClockStyle, type ClockWeight, type DatePlace } from './config';
+import { manyColors, WEIGHTS, type ClockColor, type ClockFinish, type ClockFont, type ClockStyle, type ClockWeight, type ColorSpread, type DatePlace } from './config';
 import { Face, outline } from './Face';
 import { useInk } from './ink';
 
@@ -11,6 +11,7 @@ export type ClockLook = {
   style: ClockStyle;
   font: ClockFont;
   color: ClockColor;
+  spread: ColorSpread;
   finish: ClockFinish;
   clarity: number;
   weight: ClockWeight;
@@ -33,20 +34,21 @@ export function LockClock({ now, format, look, maxWidth, maxHeight = 340 }: {
 }) {
   const text = format(now);
   const colors = useInk(look.color);
-  const drawn = { face: look.font, weight: heavy(look.weight), colors, clarity: look.clarity, most: DRAWN_OUT };
+  const each = look.spread === 'each' && manyColors(look.color);
+  const drawn = { face: look.font, weight: heavy(look.weight), colors, clarity: look.clarity, each, most: DRAWN_OUT };
   const height = Math.min(maxHeight, look.size);
   // As small as a word, glass or an outline cannot be read.
   const finish = look.style === 'small' && look.finish !== 'neon' && look.finish !== 'duo' ? 'solid' : look.finish;
   const [hour, minute = ''] = text.split(':');
   const lines = look.style === 'lines' && !!minute;
-  const each = { height: (height - GAP) / 2, maxWidth: maxWidth * 0.7 };
+  const half = { height: (height - GAP) / 2, maxWidth: maxWidth * 0.7 };
   return (
     <View style={styles.middle} accessible accessibilityRole="header" accessibilityLabel={text}>
       {lines ? (
         <>
-          <Face {...drawn} {...each} text={hour.padStart(2, '0')} finish={look.finish === 'duo' ? 'solid' : look.finish} colors={look.finish === 'duo' ? WHITE : drawn.colors} />
+          <Face {...drawn} {...half} text={hour.padStart(2, '0')} finish={look.finish === 'duo' ? 'solid' : look.finish} colors={look.finish === 'duo' ? WHITE : drawn.colors} />
           <View style={{ height: GAP }} />
-          <Face {...drawn} {...each} text={minute} finish={look.finish === 'duo' ? 'solid' : look.finish} />
+          <Face {...drawn} {...half} from={2} text={minute} finish={look.finish === 'duo' ? 'solid' : look.finish} />
         </>
       ) : (
         <Face {...drawn} text={text} height={height} maxWidth={maxWidth} finish={finish} />

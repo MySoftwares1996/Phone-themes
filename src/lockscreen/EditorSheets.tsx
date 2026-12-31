@@ -14,7 +14,7 @@ import { noted } from '../support/errorLog';
 import { findDepth, hangPhoto } from '../wallpaper/choose';
 import { CHOICES, nameOf, Tile } from '../wallpaper/tiles';
 import { CITIES } from '../widgets/parts/clock';
-import { DatePicks, FinishPicks, FontPicks, GlassLine, Line, Pick, StylePicks, Strip, Swatches, tap, ThicknessLine, type Setting } from './clockParts';
+import { ColourPicks, DatePicks, FinishPicks, FontPicks, GlassLine, Line, Pick, StylePicks, Strip, tap, ThicknessLine, type Setting } from './clockParts';
 import { BUTTONS, CLOCK_MAX, CLOCK_MIN, MAX_WIDGETS, WIDGETS, type ClockPlace, type InfoLine, type LockButton, type LockWidget, type WidgetPlace } from './config';
 import { wallpaperOf } from './LockWallpaper';
 
@@ -109,7 +109,7 @@ function ClockPanel({ lock, set, onClose, start }: Setting & { onClose: () => vo
       {tab === 'colour' && (
         <>
           <FinishPicks lock={lock} set={set} />
-          <Swatches lock={lock} set={set} />
+          <ColourPicks lock={lock} set={set} />
           <GlassLine lock={lock} set={set} />
         </>
       )}

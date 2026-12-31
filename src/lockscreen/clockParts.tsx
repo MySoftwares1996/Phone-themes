@@ -1,13 +1,13 @@
 import { createContext, memo, useContext, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 
+import { Segments } from '../components/Segments';
 import { Slider } from '../components/Slider';
 import { feel } from '../design/feel';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { SOFT_SCROLL } from '../design/softScroll';
 import { Text } from '../design/systemFont';
-import { COLORS, DATES, FINISHES, FONTS, STYLES, THICKNESS, WEIGHTS, type LockConfig } from './config';
-import { useInk } from './ink';
+import { COLORS, DATES, FINISHES, fromWallpaper, FONTS, manyColors, STYLES, THICKNESS, WEIGHTS, type ClockColor, type ColorSpread, type LockConfig } from './config';
 import { LockClock, LockDate, type ClockLook } from './LockClock';
 
 /** What a clock can be changed by: for the lock screen's editor and the Notification Center's own clock. Drawn on dark. */
@@ -98,7 +98,7 @@ const Sample = memo(function Sample({ look }: { look: ClockLook }) {
     </View>
   );
 });
-const sampleOf = ({ style, font, color, finish, clarity, weight }: LockConfig): ClockLook => ({ style, font, color, finish, clarity, weight, size: style === 'lines' ? 60 : style === 'small' ? 13 : 34 });
+const sampleOf = ({ style, font, color, spread, finish, clarity, weight }: LockConfig): ClockLook => ({ style, font, color, spread, finish, clarity, weight, size: style === 'lines' ? 60 : style === 'small' ? 13 : 34 });
 
 /** Large, in two lines or small. Choosing one brings the size it looks best at; all else stays. */
 export function StylePicks({ lock, set }: Setting) {
@@ -163,20 +163,40 @@ const DateSample = memo(function DateSample({ look: { font, color }, place }: { 
   );
 });
 
-export function Swatches({ lock, set }: Setting) {
-  const tones = useInk('wallpaper');
+const SOURCES = { wall: 'Match wallpaper', own: 'My own colour' };
+const COUNTS = { one: 'One colour', many: 'Multi colour' };
+const SPREADS: Record<ColorSpread, string> = { blend: 'Blend', each: 'Each number' };
+const keys = <T extends string>(names: Record<T, string>) => Object.keys(names) as T[];
+
+/** The clock's colour: the wallpaper's or one's own, one or several, and how several stand. */
+export function ColourPicks({ lock, set }: Setting) {
+  const wall = fromWallpaper(lock.color);
+  const many = manyColors(lock.color);
+  // The one's own chosen last, one and several: back again where they were left.
+  const [own, setOwn] = useState<{ one: ClockColor; many: ClockColor }>({ one: 'white', many: 'sunset' });
+  if (!wall && own[many ? 'many' : 'one'] !== lock.color) setOwn({ ...own, [many ? 'many' : 'one']: lock.color });
+  const colorFor = (fromWall: boolean, several: boolean): ClockColor => (fromWall ? (several ? 'wallpaperMany' : 'wallpaper') : own[several ? 'many' : 'one']);
   return (
-    <Strip>
-      {COLORS.map((c) => (
-        <Pick key={c.id} name={c.label} on={lock.color === c.id} onPress={() => set({ color: c.id })} round={26}>
-          <View style={styles.swatch}>
-            {(c.id === 'wallpaper' ? tones : c.colors).map((col, i) => (
-              <View key={i} style={{ flex: 1, backgroundColor: col }} />
-            ))}
-          </View>
-        </Pick>
-      ))}
-    </Strip>
+    <View style={styles.colours}>
+      <Segments dark options={keys(SOURCES)} value={wall ? 'wall' : 'own'} name={(v) => SOURCES[v]} onChange={(v) => set({ color: colorFor(v === 'wall', many) })} />
+      <Segments dark options={keys(COUNTS)} value={many ? 'many' : 'one'} name={(v) => COUNTS[v]} onChange={(v) => set({ color: colorFor(wall, v === 'many') })} />
+      {many && <Segments dark options={keys(SPREADS)} value={lock.spread} name={(v) => SPREADS[v]} onChange={(spread) => set({ spread })} />}
+      {wall ? (
+        <Text style={styles.say}>The colours come from your wallpaper and change with it.</Text>
+      ) : (
+        <Strip key={many ? 'many' : 'one'}>
+          {COLORS.filter((c) => !fromWallpaper(c.id) && manyColors(c.id) === many).map((c) => (
+            <Pick key={c.id} name={c.label} on={lock.color === c.id} onPress={() => set({ color: c.id })} round={26}>
+              <View style={styles.swatch}>
+                {c.colors.map((col, i) => (
+                  <View key={i} style={{ flex: 1, backgroundColor: col }} />
+                ))}
+              </View>
+            </Pick>
+          ))}
+        </Strip>
+      )}
+    </View>
   );
 }
 
@@ -225,6 +245,8 @@ const styles = StyleSheet.create({
   sample: { width: 92, height: 76, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)', overflow: 'hidden' },
   none: { color: '#FFFFFF', fontSize: 22 },
   swatch: { width: 52, height: 52 },
+  colours: { gap: 8 },
+  say: { color: 'rgba(255,255,255,0.7)', fontSize: 13, textAlign: 'center', paddingVertical: 4 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52 },
   lineName: { color: '#FFFFFF', fontSize: 16, fontWeight: '500', width: 82 },
 });

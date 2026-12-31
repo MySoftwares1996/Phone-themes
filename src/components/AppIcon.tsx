@@ -12,26 +12,29 @@ import { Press } from './Press';
 
 const SYMBOLS = { phone: 'call', messages: 'chatbubble', browser: 'globe', camera: 'camera' } as const;
 
-/** A dock icon drawn here: the Phone's as on an iPhone, and a plain symbol for the others until their app is known. */
+/** The two that are drawn as on an iPhone, green: the launcher's own apps stand there (its Messages is in no list of apps). */
+const GREEN = { phone: ['#7BF47C', '#0DBB34'], messages: ['#7CF58A', '#0CBD2A'] } as const;
+
+/** A dock icon drawn here: Phone and Messages as on an iPhone, and a plain symbol for the others until their app is known. */
 export function AppIcon({ shortcut, tileSize: tile }: { shortcut: Shortcut; tileSize: number }) {
   const corner = CORNER[useLauncherSettings().settings.iconShape];
   const picture = useRef<ComponentRef<typeof View>>(null);
-  const phone = shortcut.key === 'phone' && (
-    <LinearGradient colors={['#7BF47C', '#0DBB34']} style={[styles.glass, { width: tile, height: tile, borderRadius: tile * corner }]}>
-      <Ionicons name="call" size={tile * 0.62} color="#FFFFFF" />
+  const own = (shortcut.key === 'phone' || shortcut.key === 'messages') && (
+    <LinearGradient colors={GREEN[shortcut.key]} style={[styles.glass, { width: tile, height: tile, borderRadius: tile * corner }]}>
+      <Ionicons name={SYMBOLS[shortcut.key]} size={tile * 0.62} color="#FFFFFF" />
     </LinearGradient>
   );
   const open = () => {
     const from = placeOf(picture.current);
     const start = () => void openShortcut(shortcut, from);
-    if (phone && from) takeOff(start, { place: from, node: phone });
+    if (own && from) takeOff(start, { place: from, node: own });
     else start();
   };
-  if (phone) {
+  if (own) {
     return (
       <Press accessibilityLabel={shortcut.label} onPress={open} style={styles.full}>
         <View ref={picture} collapsable={false}>
-          {phone}
+          {own}
         </View>
       </Press>
     );

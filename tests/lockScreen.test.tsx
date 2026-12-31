@@ -228,7 +228,7 @@ test('an older save gets the picture nearest to its scene; “Same as home” an
 
 test('a clock from before becomes the new one nearest to it, keeping colour, date and all else', () => {
   const old = (style: string, more = {}) => normalizeLock({ version: 5, style, color: 'rose', date: 'below', font: 'stretch', weight: 'light', clockSize: 120, ...more });
-  expect(old('rounded')).toMatchObject({ style: 'big', font: 'soft', finish: 'glass', weight: 'regular', clockSize: 120, color: 'rose', date: 'below', version: 6 });
+  expect(old('rounded')).toMatchObject({ style: 'big', font: 'soft', finish: 'glass', weight: 'regular', clockSize: 120, color: 'rose', date: 'below', version: 7 });
   expect(old('tallGlass')).toMatchObject({ style: 'big', font: 'tall', finish: 'glass', weight: 'regular', clockSize: 264 });
   expect(old('tall', { font: 'serif', weight: 'bold', finish: 'texture' })).toMatchObject({ font: 'serif', finish: 'fade', weight: 'heavy' });
   expect(old('compact')).toMatchObject({ style: 'small', font: 'classic' });
@@ -237,7 +237,7 @@ test('a clock from before becomes the new one nearest to it, keeping colour, dat
   // One that was gone already, and what is no style at all: the usual one.
   for (const gone of ['stacked', 'toString']) expect(old(gone, { clockSize: 56 })).toMatchObject({ style: 'big', font: 'soft', finish: 'glass', color: 'rose', clockSize: 120 });
   // A save from before the rounded glass clock takes that once; what is chosen afterwards stays.
-  expect(normalizeLock({ version: 4, style: 'tall', color: 'rose' })).toMatchObject({ font: 'soft', finish: 'glass', color: 'lilac' });
+  expect(normalizeLock({ version: 4, style: 'tall', color: 'rose' })).toMatchObject({ font: 'soft', finish: 'glass', color: 'wallpaper' });
   const now = normalizeLock({ ...DEFAULT_LOCK, style: 'lines', font: 'telugu', finish: 'duo', date: 'leaf' });
   expect(normalizeLock(now)).toEqual(now);
 });
@@ -286,6 +286,7 @@ test('a tap on the clock or the date opens the panel for it', async () => {
   await tap(tree, 'Dots');
   // One panel for the whole clock, in four short parts.
   await tap(tree, 'Colour');
+  await tap(tree, 'My own colour');
   await tap(tree, 'Rose');
   await tap(tree, 'Size');
   await tap(tree, 'Place: Middle');

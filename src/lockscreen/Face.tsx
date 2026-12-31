@@ -69,6 +69,9 @@ type Look = {
   weight?: number;
   finish?: ClockFinish;
   colors?: string[];
+  /** Each figure has a colour of its own, from the `from`th of them on; else they flow from top to bottom. */
+  each?: boolean;
+  from?: number;
   /** How solid glass is, 0 to 1. */
   clarity?: number;
   /** Narrow figures may be drawn out to `height`, up to so many times. */
@@ -83,7 +86,7 @@ export function sizeOf(wide: number, { height, maxWidth, most = 1 }: Pick<Look, 
 
 /** Words or figures drawn as outlines. Nothing when it holds a sign that no face has (`outline`). */
 export const Face = memo(function Face(look: Look) {
-  const { face, text, weight, finish = 'solid', colors = WHITE, clarity = 0.3 } = look;
+  const { face, text, weight, finish = 'solid', colors = WHITE, each = false, from = 0, clarity = 0.3 } = look;
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const made = outline(face, text, weight);
   if (!made) return null;
@@ -97,8 +100,18 @@ export const Face = memo(function Face(look: Look) {
   const cut = text.includes(':') ? text.indexOf(':') : text.length;
   const first = made.d.slice(0, cut).join('');
   const rest = made.d.slice(cut).join('');
+  const many = each && colors.length > 1;
+  // Coloured glass is laid on thicker than white, or the colour is lost in the picture behind it.
+  const body = colors.some((c) => c !== '#FFFFFF') ? 0.56 + clarity * 0.44 : 0.3 + clarity * 0.6;
+  // One paint for all of it, or one to each sign: a ":" takes the colour of the figure after it.
+  let figure = from;
+  const signs = many ? [...text].map((ch) => colors[(ch === ':' ? figure : figure++) % colors.length]) : [];
+  const paints = many ? colors.map((c) => [c]) : [colors];
+  /** What is filled or drawn round in the paint: `d` is all of it, or (in "Two colours") the part that is coloured. */
+  const inked = (start: number, d: string) =>
+    many ? made.d.slice(start).map((one, i) => ({ d: one, at: colors.indexOf(signs[start + i]) })) : [{ d, at: 0 }];
   // White light round a white tube would not be seen.
-  const main = colors[0] === '#FFFFFF' ? '#22CCFF' : colors[0];
+  const glow = (c: string) => (c === '#FFFFFF' ? '#22CCFF' : c);
   const stops = (list: string[], alpha: (t: number) => number) =>
     (list.length === 1 ? [list[0], list[0], list[0]] : list).map((c, i, l) => <Stop key={i} offset={`${i / (l.length - 1)}`} stopColor={c} stopOpacity={`${alpha(i / (l.length - 1))}`} />);
   const fall = { gradientUnits: 'userSpaceOnUse' as const, x1: '0', y1: '0', x2: '0', y2: '1000' };
@@ -108,13 +121,15 @@ export const Face = memo(function Face(look: Look) {
     <View style={{ width: w * across, height: h * down, marginHorizontal: -pad * across, marginTop: -pad * down, marginBottom: (-pad - low) * down }}>
       <Svg width={w * across} height={h * down} viewBox={`${-pad} ${-pad} ${w} ${h}`} preserveAspectRatio="none">
         <Defs>
-          <LinearGradient id={`f${id}`} {...fall}>
-            {finish === 'glass'
-              ? stops(colors, (t) => 0.3 + clarity * 0.6 + 0.22 * (2 * t - 1) ** 2 * (1 - clarity))
-              : finish === 'fade'
-                ? stops(colors, (t) => 1 - 0.86 * t ** 1.5)
-                : stops(colors, () => 1)}
-          </LinearGradient>
+          {paints.map((list, k) => (
+            <LinearGradient key={k} id={`f${k}${id}`} {...fall}>
+              {finish === 'glass'
+                ? stops(list, (t) => body + 0.22 * (2 * t - 1) ** 2 * (1 - clarity))
+                : finish === 'fade'
+                  ? stops(list, (t) => 1 - 0.86 * t ** 1.5)
+                  : stops(list, () => 1)}
+            </LinearGradient>
+          ))}
           {finish === 'glass' && (
             <LinearGradient id={`r${id}`} {...slant}>
               <Stop offset="0" stopColor="#FFFFFF" stopOpacity="1" />
@@ -126,27 +141,27 @@ export const Face = memo(function Face(look: Look) {
         </Defs>
         {finish === 'glass' ? (
           <>
-            <Path d={all} fill={`url(#f${id})`} />
+            {inked(0, all).map((p, i) => <Path key={i} d={p.d} fill={`url(#f${p.at}${id})`} />)}
             {/* The rim lies on the edge itself. Wider bands cut to the shape with a clip path came out in loose pieces
                 beside the figures on the owner's phone (screenshot of 31 Dec). */}
             <Path d={all} fill="none" stroke={`url(#r${id})`} strokeWidth={15} strokeLinejoin="round" />
           </>
         ) : finish === 'outline' ? (
-          <Path d={all} fill="none" stroke={`url(#f${id})`} strokeWidth={26} strokeLinejoin="round" />
+          inked(0, all).map((p, i) => <Path key={i} d={p.d} fill="none" stroke={`url(#f${p.at}${id})`} strokeWidth={26} strokeLinejoin="round" />)
         ) : finish === 'neon' ? (
           <>
-            {GLOW.map(([wide, o]) => (
-              <Path key={wide} d={all} fill="none" stroke={main} strokeOpacity={o} strokeWidth={wide} strokeLinejoin="round" />
-            ))}
+            {GLOW.map(([wide, o]) =>
+              inked(0, all).map((p, i) => <Path key={`${wide} ${i}`} d={p.d} fill="none" stroke={glow(paints[p.at][0])} strokeOpacity={o} strokeWidth={wide} strokeLinejoin="round" />),
+            )}
             <Path d={all} fill="#FFFFFF" />
           </>
         ) : finish === 'duo' ? (
           <>
             <Path d={first} fill="#FFFFFF" />
-            <Path d={rest} fill={`url(#f${id})`} />
+            {inked(cut, rest).map((p, i) => <Path key={i} d={p.d} fill={`url(#f${p.at}${id})`} />)}
           </>
         ) : (
-          <Path d={all} fill={`url(#f${id})`} />
+          inked(0, all).map((p, i) => <Path key={i} d={p.d} fill={`url(#f${p.at}${id})`} />)
         )}
       </Svg>
     </View>

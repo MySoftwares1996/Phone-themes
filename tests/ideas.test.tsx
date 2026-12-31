@@ -4,7 +4,7 @@ import { codeOf } from '../src/controlcenter/code';
 import { normalizeLock } from '../src/lockscreen/config';
 import { FootSwipe, ListTouch } from '../src/lockscreen/LockScreen';
 import { inflate, pixelsOf } from '../src/wallpaper/smallPng';
-import { hueOfColor, hueOfPixels, tonesOf } from '../src/wallpaper/tones';
+import { huesOfPixels, manyTonesOf, tonesOf } from '../src/wallpaper/tones';
 import { WALLPAPERS } from '../src/wallpaper/wallpapers';
 
 test.each([
@@ -48,27 +48,38 @@ test('a photo’s colour is read from its small copy: the one most of it has, no
   const read = pixelsOf(beach.file)!;
   expect([read.width, read.height]).toEqual([16, 16]);
   expect(Buffer.from(read.data).equals(beach.data)).toBe(true);
-  expect(hueOfPixels(read)).toBeGreaterThan(200);
-  expect(hueOfPixels(read)).toBeLessThan(230);
-  // Red lies on both sides of the circle's end.
-  const red = hueOfPixels(pixelsOf(photo((x) => (x % 2 ? [220, 30, 50, 255] : [220, 50, 30, 255])).file)!)!;
-  expect(Math.min(red, 360 - red)).toBeLessThan(3);
-  expect(hueOfPixels(pixelsOf(photo((x) => [x * 15, x * 15, x * 15, 255]).file)!)).toBeNull();
+  // The sea and sky first, the sand second.
+  const [blue, sand] = huesOfPixels(read)!;
+  expect(blue).toBeGreaterThan(200);
+  expect(blue).toBeLessThan(230);
+  expect(sand).toBeGreaterThan(30);
+  expect(sand).toBeLessThan(50);
+  // Red lies on both sides of the circle's end, and is one colour.
+  const red = huesOfPixels(pixelsOf(photo((x) => (x % 2 ? [220, 30, 50, 255] : [220, 50, 30, 255])).file)!)!;
+  expect(red).toHaveLength(1);
+  expect(Math.min(red[0], 360 - red[0])).toBeLessThan(3);
+  expect(huesOfPixels(pixelsOf(photo((x) => [x * 15, x * 15, x * 15, 255]).file)!)).toEqual([]);
   // Nothing drawn yet: asked again.
-  expect(hueOfPixels(pixelsOf(photo(() => [0, 0, 0, 0]).file)!)).toBeUndefined();
+  expect(huesOfPixels(pixelsOf(photo(() => [0, 0, 0, 0]).file)!)).toBeUndefined();
   expect(pixelsOf('bm90IGEgcGljdHVyZQ==')).toBeNull();
 });
 
 test('the clock’s colours for every wallpaper are light enough to be read', () => {
-  expect(tonesOf(hueOfColor('#808080'))).toEqual(['#FFFFFF']);
+  expect(tonesOf(null)).toEqual(['#FFFFFF']);
+  expect(manyTonesOf([])).toEqual(['#FFFFFF', '#C9D3E6', '#FFFFFF']);
   for (const w of WALLPAPERS) {
-    for (const colour of tonesOf(hueOfColor(w.colors[1]))) {
+    expect(new Set(manyTonesOf(w.hues)).size).toBe(3);
+    for (const colour of [...tonesOf(w.hues[0]), ...manyTonesOf(w.hues)]) {
       expect(colour).toMatch(/^#[0-9A-F]{6}$/);
       const n = parseInt(colour.slice(1), 16);
       expect((Math.max(n >> 16, (n >> 8) & 255, n & 255) + Math.min(n >> 16, (n >> 8) & 255, n & 255)) / 510).toBeGreaterThan(0.7);
     }
   }
   expect(normalizeLock({ version: 6, color: 'wallpaper' }).color).toBe('wallpaper');
+  // Lilac was what the clock began with: kept since before, it goes by the wallpaper once. Chosen afterwards, it stays.
+  expect(normalizeLock({ version: 6, color: 'lilac' })).toMatchObject({ color: 'wallpaper', spread: 'blend', version: 7 });
+  expect(normalizeLock({ version: 6, color: 'gold' }).color).toBe('gold');
+  expect(normalizeLock({ version: 7, color: 'lilac' }).color).toBe('lilac');
 });
 
 test('a finger that Android takes away at the foot was on its way up', () => {

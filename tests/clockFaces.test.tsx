@@ -42,6 +42,14 @@ test.each(FINISHES.map((f) => f.id))('the look “%s” draws in every colour', 
   }
 });
 
+test('with a colour for each figure, every figure is filled with its own, and ":" with the next one’s', async () => {
+  const tree = await draw(<LockClock now={at} format={() => '10:28'} look={look({ finish: 'solid', color: 'sunset', spread: 'each' })} maxWidth={320} />);
+  const fills = tree.root.findAllByType(Path).map((p) => String(p.props.fill).replace(/^url\(#f(\d).*/, '$1'));
+  // Three colours, four figures: they come round again.
+  expect(fills).toEqual(['0', '1', '2', '2', '0']);
+  act(() => tree.unmount());
+});
+
 test('two lines say the time once, hours over minutes with both figures', async () => {
   const tree = await draw(<LockClock now={at} format={() => '9:05'} look={look({ style: 'lines', finish: 'solid' })} maxWidth={320} />);
   expect(tree.root.findAllByType(Path).map((p) => p.props.d)).toEqual([outline('soft', '09')!.d.join(''), outline('soft', '05')!.d.join('')]);

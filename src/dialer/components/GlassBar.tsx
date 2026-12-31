@@ -6,7 +6,7 @@ import {Text} from '../../design/systemFont';
 import {Palette, useTheme} from '../theme';
 import {Icon, IconName} from './Icon';
 import {Tap} from './Tap';
-import {Glass} from './glass';
+import {Glass, Grad} from './glass';
 
 /** Bottom padding for scrolling screens so their last row can scroll clear of the floating bar. */
 export const BAR_SPACE = 132; // the floating bar plus room, so the last row can scroll clear of it
@@ -104,6 +104,10 @@ export function useGlassBar(tabs: BarTab[], current: number, onSelect: (id: numb
 
   const bar = keyboard ? null : (
     <View pointerEvents="box-none" style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: FULL_H + BOTTOM + 8}}>
+      {/* The rows under the bar fade into the page: below it they stood half cut at the screen's edge. */}
+      <View pointerEvents="none" style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: BOTTOM + 30}}>
+        <Grad from={`${t.bg}00`} to={t.bg} />
+      </View>
       <Animated.View
         pointerEvents={collapsed ? 'none' : 'auto'}
         importantForAccessibility={collapsed ? 'no-hide-descendants' : 'auto'}

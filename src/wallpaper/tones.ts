@@ -20,8 +20,11 @@ export function hueOfColor(hex: string): Hue {
   return strong < GREY ? null : hue;
 }
 
-/** The colour that most of a picture's strong places have. `undefined`: nothing is on it (yet). */
-export function hueOfPixels({ width, height, data }: Pixels): Hue | undefined {
+/**
+ * The colours of a picture's strong places, the one there is most of first: at most three, well apart. None for a grey
+ * picture. `undefined`: nothing is on it (yet).
+ */
+export function huesOfPixels({ width, height, data }: Pixels): number[] | undefined {
   const parts = Array.from({ length: 24 }, () => ({ much: 0, x: 0, y: 0 }));
   let seen = 0;
   let much = 0;
@@ -40,12 +43,19 @@ export function hueOfPixels({ width, height, data }: Pixels): Hue | undefined {
     part.y += counts * Math.sin((hue * Math.PI) / 180);
   }
   if (seen < (width * height) / 2) return undefined;
-  if (much / seen < 0.04) return null;
+  if (much / seen < 0.04) return [];
   // Neighbours count together: one colour may lie on both sides of a line between two parts.
-  const three = parts.map((_, i) => [parts[(i + 23) % 24], parts[i], parts[(i + 1) % 24]]);
   const sum = (of: typeof parts) => of.reduce((n, p) => ({ much: n.much + p.much, x: n.x + p.x, y: n.y + p.y }));
-  const best = three.map(sum).reduce((a, b) => (b.much > a.much ? b : a));
-  return ((Math.atan2(best.y, best.x) * 180) / Math.PI + 360) % 360;
+  const groups = parts
+    .map((_, i) => sum([parts[(i + 23) % 24], parts[i], parts[(i + 1) % 24]]))
+    .filter((g) => g.much / seen > 0.01)
+    .sort((a, b) => b.much - a.much)
+    .map((g) => ((Math.atan2(g.y, g.x) * 180) / Math.PI + 360) % 360);
+  const found: number[] = [];
+  for (const hue of groups) {
+    if (found.length < 3 && found.every((other) => Math.min(Math.abs(hue - other), 360 - Math.abs(hue - other)) >= 40)) found.push(hue);
+  }
+  return found;
 }
 
 function hex(hue: number, light: number, strong: number): string {
@@ -57,5 +67,13 @@ function hex(hue: number, light: number, strong: number): string {
   return `#${part(0)}${part(8)}${part(4)}`.toUpperCase();
 }
 
-/** The clock's colours for it, light enough to be read on any wallpaper: lighter above, stronger below. */
+/** The clock's one colour for it, light enough to be read on any wallpaper: lighter above, stronger below. */
 export const tonesOf = (hue: Hue): string[] => (hue === null ? WHITE : [hex(hue, 0.86, 0.85), hex(hue, 0.74, 0.75)]);
+
+/** Its three colours. A picture with fewer takes the neighbours of its main one on the colour circle. */
+export function manyTonesOf(hues: readonly number[]): string[] {
+  if (!hues.length) return ['#FFFFFF', '#C9D3E6', '#FFFFFF'];
+  const three = hues.slice(0, 3);
+  while (three.length < 3) three.push(hues[0] + (three.length === 1 ? 55 : -55));
+  return three.map((hue) => hex((hue + 360) % 360, 0.78, 0.9));
+}
