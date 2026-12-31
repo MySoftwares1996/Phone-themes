@@ -46,6 +46,7 @@ import { watchPhoneRecents } from './src/phoneRecents';
 import { tellPhoneWallpaper } from './src/wallpaper/phone';
 import { isQuick } from './src/wallpaper/turns';
 import { hideRecentsForHome, showRecentsForPhone, tellRecentsGround, useRecentsOpen } from './src/recents';
+import { setRecentsInPlace } from './src/recentsInPlace';
 import { runBackLayer } from './src/backStack';
 import { front } from './src/dialer/native';
 import { front as messagesInFront } from './src/messages/native';
@@ -127,7 +128,7 @@ function HomeScreen() {
   const dismissHomeCard = useCallback(() => update({ homeCardDismissed: true }), [update]);
   const recentsOpen = useRecentsOpen();
   useEffect(() => {
-    LauncherKit?.setRecentsOverride?.(settings.replaceRecents);
+    setRecentsInPlace(settings.replaceRecents);
   }, [settings.replaceRecents]);
   useEffect(() => watchPhoneRecents(settings.replaceRecents), [settings.replaceRecents]);
   useEffect(() => tellRecentsGround({ picture, photo }, Dimensions.get('window')), [picture, photo]);

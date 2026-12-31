@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { AppState, ToastAndroid } from 'react-native';
+import { AppState } from 'react-native';
 
 import { feel } from '../../design/feel';
+import { askForMessages, openAppList } from '../../messages/ask';
 import { hasMessages, Native } from '../../messages/native';
 import { keep, look, useMessages } from '../../messages/store';
 import { startApp } from '../../startApp';
@@ -21,13 +22,8 @@ export function MessageSettings() {
   }, []);
   if (!hasMessages) return null;
   const turn = async (on: boolean) => {
-    if (!on) {
-      ToastAndroid.show('Choose another app under “SMS app”', ToastAndroid.LONG);
-      return void Native.openDefaults();
-    }
-    const yes = await Native.askDefault().catch(() => false);
-    setAsked(!yes);
-    look();
+    if (!on) return openAppList('Choose another app under “SMS app”');
+    setAsked(!(await askForMessages()));
   };
   const at = sims.list.findIndex((s) => s.sub === sim);
   const nextSim = () => {
@@ -45,8 +41,8 @@ export function MessageSettings() {
       {!ours && (asked || Native.mayBeRestricted()) && (
         <>
           <Card icons>
-            <Row title="Switch did not work?" subtitle="Tap, then the three dots at the top, “Allow restricted settings”. Come back and switch on again" icon="help" tint={TINTS.orange} onPress={() => Native.openAppPage()} chevron />
-            <Row title="Android’s list" subtitle="Under “SMS app”, choose Phone Themes" icon="list" tint={TINTS.grey} onPress={() => Native.openDefaults()} chevron />
+            <Row title="Switch did not work?" subtitle="Tap, then “SMS app”, then “Phone Themes”" icon="help" tint={TINTS.orange} onPress={() => openAppList('Tap “SMS app”, then “Phone Themes”')} chevron />
+            <Row title="Not in that list?" subtitle="Tap, then the three dots at the top, “Allow restricted settings”. No three dots: it is allowed already" icon="list" tint={TINTS.grey} onPress={() => Native.openAppPage()} chevron />
           </Card>
         </>
       )}

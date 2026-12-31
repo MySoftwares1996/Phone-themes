@@ -23,6 +23,11 @@ Parked now. The owner, 31 Dec: "If any apk is required include next build itself
 - What the computer tried: the keyboard's rules and its picture (9), the messages' store, broadcasts, codes, sending, retry, plans and picture messages (11) on a stand-in for Android; Messages' screens in a browser. Not tried: a real SIM, the phone company's
   picture messages, ColorOS's own ideas about message apps, Android's questions.
 
+## By air to the APK ab989129 (31 Dec, JavaScript only, computer checks only)
+
+- *"Use this app" in Messages did nothing* (the owner's film of 31 Dec, 1:30 pm, on ColorOS; "Allow restricted settings" was given already): Android's question for the message app closed itself a quarter of a second after the tap, unseen, and the theme's recent apps came over the page, so that the next tap fell on a card. Why Android closes it is not known (a "Don't ask again", or ColorOS).
+  `src/messages/ask.ts`: closed within 1.2 s, Android's page of default apps opens by itself with the words what to tap. `src/recentsInPlace.ts`: the theme's recent apps are not put over anything until the way back from there. If the app is not in that list either, the next thing to look at is a problem report.
+
 ## By air after the APK of 31 Dec, afternoon (JavaScript only, computer checks only)
 
 - *People in Search* (`SearchPeople.tsx`, `searchPeople.ts`): name or three digits; call (asked first, `useCall.ts`), WhatsApp where that person has it. *Settings in Search* (`SearchSettings.tsx`, `searchSettings.ts`, `controlcenter/flip.ts`): the phone's switches and pages, and this app's own.

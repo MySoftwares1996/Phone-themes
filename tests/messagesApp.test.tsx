@@ -1,6 +1,6 @@
 // The Messages app itself, worked by the names on it: list, chat, sending, later, codes. The phone side is a small copy.
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { Animated } from 'react-native';
+import { Animated, AppState } from 'react-native';
 
 import type { Asked, Chat, Message, Plan } from '../src/messages/native';
 import { treeOf, type Tree } from './settingsTree';
@@ -16,6 +16,10 @@ const mockPhone = {
   messages: [] as Message[],
   plans: [] as Plan[],
   gone: [] as unknown[],
+  /** What Android does with the question: a yes, or it closes it unseen. */
+  asks: true,
+  lists: 0,
+  recents: [] as boolean[],
   listeners: {} as Record<string, ((e: { json: string | null }) => void)[]>,
 };
 jest.mock('expo', () => ({
@@ -33,12 +37,12 @@ jest.mock('expo', () => ({
       sims: () => JSON.stringify({ usual: 1, list: [{ sub: 1, slot: 1, name: 'A' }] }),
       saved: (k: string) => p.saved[k] ?? null, save: (k: string, v: string | null) => void (p.saved[k] = v), copy: (t: string) => void (p.copied = t),
       addListener: (n: string, l: never) => { (p.listeners[n] ??= []).push(l); return { remove() {} }; },
-      askDefaultAsync: async () => (p.ours = true),
+      askDefaultAsync: async () => (p.ours = p.asks), openDefaults: () => { p.lists++; return true; },
     };
     return new Proxy(of, { get: (t, n: string) => t[n] ?? (n.endsWith('Async') ? async () => null : () => null) });
   },
 }));
-jest.mock('../modules/launcher-kit', () => ({ LauncherKit: new Proxy({ addListener: () => ({ remove() {} }), getPhoneStatus: () => ({ darkTheme: false }) } as Record<string, unknown>, { get: (t, n: string) => t[n] ?? (() => null) }) }));
+jest.mock('../modules/launcher-kit', () => ({ LauncherKit: new Proxy({ addListener: () => ({ remove() {} }), getPhoneStatus: () => ({ darkTheme: false }), setRecentsOverride: (on: boolean) => void mockPhone.recents.push(on) } as Record<string, unknown>, { get: (t, n: string) => t[n] ?? (() => null) }) }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 40, bottom: 16, left: 0, right: 0 }), SafeAreaInsetsContext: require('react').createContext(null), SafeAreaProvider: ({ children }: { children: unknown }) => children,
 }));
@@ -63,7 +67,7 @@ beforeEach(() => {
   // Animations stand at their end at once.
   for (const kind of ['timing', 'spring'] as const) jest.spyOn(Animated, kind).mockImplementation(((v: Animated.Value, c: { toValue: number }) => ({ start: (done?: (e: { finished: boolean }) => void) => { v.setValue?.(c.toValue); done?.({ finished: true }); }, stop() {}, reset() {} })) as never);
   Object.assign(mockPhone, {
-    ours: true, sent: [], copied: '', gone: [], plans: [],
+    ours: true, asks: true, lists: 0, recents: [], sent: [], copied: '', gone: [], plans: [],
     chats: [
       { id: 1, at: mockNow, last: '482913 is your OTP to log in.', picture: false, unread: 1, who: [mockWho('VM-DEMOBK-S')] },
       { id: 7, at: mockNow, last: 'Will you bring the cake?', picture: false, unread: 0, who: [mockWho('9800000002', 'Priya')] },
@@ -137,4 +141,41 @@ test('before the phone has made it the message app, it only asks', async () => {
   await s.tap('Use this app');
   await settle();
   expect(sees('DEMOBK')).toBe(true);
+});
+
+test('Android closes its question unseen: its list opens by itself, and the recent apps stay away until the way back', async () => {
+  const states: ((s: string) => void)[] = [];
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, l: (s: string) => void) => { states.push(l); return { remove() {} }; }) as never);
+  const { setRecentsInPlace } = require('../src/recentsInPlace');
+  setRecentsInPlace(true);
+  Object.assign(mockPhone, { ours: false, asks: false });
+  await open();
+  await s.tap('Use this app');
+  await settle();
+  expect(mockPhone.lists).toBe(1);
+  expect(mockPhone.recents).toEqual([true, false]);
+  expect(sees('Choose “Phone Themes”')).toBe(true);
+  // Back from the question itself, a moment later: the list is only opening.
+  await act(async () => states.forEach((l) => l('active')));
+  expect(mockPhone.recents.at(-1)).toBe(false);
+  // Chosen there, and back.
+  mockPhone.ours = true;
+  jest.spyOn(Date, 'now').mockReturnValue(mockNow + 60_000);
+  await act(async () => states.forEach((l) => l('active')));
+  await settle();
+  expect(mockPhone.recents.at(-1)).toBe(true);
+  expect(sees('DEMOBK')).toBe(true);
+  setRecentsInPlace(false);
+});
+
+test('a yes to the question: no list, and the recent apps are back at once', async () => {
+  const { setRecentsInPlace } = require('../src/recentsInPlace');
+  setRecentsInPlace(true);
+  mockPhone.ours = false;
+  await open();
+  await s.tap('Use this app');
+  await settle();
+  expect(mockPhone.lists).toBe(0);
+  expect(mockPhone.recents).toEqual([true, false, true]);
+  setRecentsInPlace(false);
 });

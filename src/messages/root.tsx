@@ -11,11 +11,12 @@ import { toast } from '../dialer/toast';
 import { noted } from '../support/errorLog';
 import { Chat } from './Chat';
 import { List } from './List';
+import { askForMessages, openAppList } from './ask';
 import { Native, onNative, type Asked, type Chat as ChatOf, type Who } from './native';
 import { NewMessage } from './NewMessage';
 import { Glass, Icon, Slide } from './parts';
 import { keyOf } from './logic';
-import { look, now, useMessages } from './store';
+import { now, useMessages } from './store';
 import { SEND, useColors, useKeptLook } from './theme';
 
 function Frame({ children, color }: { children: ReactNode; color: string }) {
@@ -32,10 +33,7 @@ export function NotYet() {
   const c = useColors();
   const { top } = useSafeAreaInsets();
   const [tried, setTried] = useState(false);
-  const ask = async () => {
-    if (await Native.askDefault().catch(() => false)) look();
-    else setTried(true);
-  };
+  const ask = async () => setTried(!(await askForMessages()));
   return (
     <View style={[styles.first, { paddingTop: top, backgroundColor: c.page }]}>
       <View style={styles.sign}><Icon name="chatbubble" size={56} color="#fff" /></View>
@@ -44,9 +42,14 @@ export function NotYet() {
       <SoftPressable accessibilityRole="button" onPress={() => void ask()} style={styles.start}><Text style={{ color: '#fff', fontSize: 18, fontWeight: '600' }}>Use this app</Text></SoftPressable>
       {tried && (
         <View style={{ gap: 10, alignSelf: 'stretch' }}>
-          <Text style={[styles.note, { color: c.dim }]}>{Native.mayBeRestricted() ? 'Android did not ask, or said no? Open the app’s page, tap the three dots at the top, “Allow restricted settings”, then come back and tap again.' : 'Not chosen yet. It can also be chosen in Android’s list, under “SMS app”.'}</Text>
-          <Glass label="Open the app’s page" words="Open the app’s page" size={48} onPress={() => Native.openAppPage()} />
-          <Glass label="Android’s list" words="Android’s list" size={48} onPress={() => Native.openDefaults()} />
+          <Text style={[styles.note, { color: c.dim }]}>{'Android did not ask? Choose it by hand:\n1. Open Android’s list.\n2. Tap “SMS app”.\n3. Choose “Phone Themes”.'}</Text>
+          <Glass label="Open Android’s list" words="Open Android’s list" size={48} onPress={() => openAppList('Tap “SMS app”, then “Phone Themes”')} />
+          {Native.mayBeRestricted() && (
+            <>
+              <Text style={[styles.note, { color: c.dim }]}>Not in that list, or grey? Open the app’s page, tap the three dots at the top, then “Allow restricted settings”. No three dots: it is allowed already.</Text>
+              <Glass label="Open the app’s page" words="Open the app’s page" size={48} onPress={() => Native.openAppPage()} />
+            </>
+          )}
         </View>
       )}
     </View>
