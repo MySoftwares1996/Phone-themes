@@ -1,6 +1,6 @@
 import { memo, useId } from 'react';
 import { View } from 'react-native';
-import Svg, { ClipPath, Defs, G, LinearGradient, Path, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import type { ClockFinish, ClockFont } from './config';
 
@@ -123,20 +123,13 @@ export const Face = memo(function Face(look: Look) {
               <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0.95" />
             </LinearGradient>
           )}
-          {finish === 'glass' && (
-            <ClipPath id={`c${id}`}>
-              <Path d={all} />
-            </ClipPath>
-          )}
         </Defs>
         {finish === 'glass' ? (
           <>
             <Path d={all} fill={`url(#f${id})`} />
-            <G clipPath={`url(#c${id})`}>
-              <Path d={all} fill="none" stroke="#000000" strokeOpacity={0.03} strokeWidth={90} />
-              <Path d={all} fill="none" stroke="#FFFFFF" strokeOpacity={0.2} strokeWidth={60} />
-              <Path d={all} fill="none" stroke={`url(#r${id})`} strokeWidth={26} />
-            </G>
+            {/* The rim lies on the edge itself. Wider bands cut to the shape with a clip path came out in loose pieces
+                beside the figures on the owner's phone (screenshot of 31 Dec). */}
+            <Path d={all} fill="none" stroke={`url(#r${id})`} strokeWidth={15} strokeLinejoin="round" />
           </>
         ) : finish === 'outline' ? (
           <Path d={all} fill="none" stroke={`url(#f${id})`} strokeWidth={26} strokeLinejoin="round" />
