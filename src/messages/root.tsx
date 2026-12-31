@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Animated, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, KeyboardAvoidingView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BarWords } from '../design/BarWords';
@@ -9,7 +9,7 @@ import { Text } from '../design/systemFont';
 import { ErrorBoundary } from '../dialer/components/ErrorBoundary';
 import { toast } from '../dialer/toast';
 import { noted } from '../support/errorLog';
-import { Chat } from './Chat';
+import { Chat, readAhead, type Ahead } from './Chat';
 import { List } from './List';
 import { askForMessages, letMessagesIn, openAppList } from './ask';
 import { Native, onNative, parseAsked as parse, type Asked, type Chat as ChatOf, type Who } from './native';
@@ -58,29 +58,35 @@ export function NotYet() {
   );
 }
 
-type Page = { key: number; open: boolean } & ({ of: 'new'; asked?: Asked } | { of: 'chat'; thread: number; who: Who[]; text?: string; picture?: string });
+type Page = { key: number; open: boolean; there?: boolean } & ({ of: 'new'; asked?: Asked } | { of: 'chat'; thread: number; who: Who[]; ahead: Ahead | null; text?: string; picture?: string });
 /** Each page of its own, also the same chat opened twice. */
 let count = 0;
 
-/** The list steps back a little and darkens while a page lies over it. */
+/** So far the list goes along, as part of the width. Never smaller: its edges would be seen beside the page that comes. */
+const ALONG = 0.28;
+
+/** The list goes a little to the left and darkens while a page comes over it. */
 function Under({ covered, children }: { covered: boolean; children: ReactNode }) {
+  const { width } = useWindowDimensions();
+  /** Where it last came to rest; one picture of it moves until it does again. */
+  const [rests, setRests] = useState(false);
   const [v] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const move = glide(v, covered);
-    move.start();
+    move.start(({ finished }) => finished && setRests(covered));
     return () => move.stop();
   }, [v, covered]);
   return (
-    <Animated.View style={{ flex: 1, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, -56] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.94] }) }] }}>
-      {children}
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 25, backgroundColor: '#000', opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0, 0.1] }) }]} />
-    </Animated.View>
+    <View style={{ flex: 1 }}>
+      <Animated.View collapsable={false} renderToHardwareTextureAndroid={rests !== covered} style={{ flex: 1, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, -ALONG * width] }) }] }}>{children}</Animated.View>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 25, backgroundColor: '#000', opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0, 0.12] }) }]} />
+    </View>
   );
 }
 
 function App({ asked }: { asked?: string }) {
   const c = useColors();
-  const { ours } = useMessages();
+  const { ours, looked } = useMessages();
   const [pages, setPages] = useState<Page[]>([]);
   useKeptLook(c.dark);
 
@@ -88,59 +94,81 @@ function App({ asked }: { asked?: string }) {
   const gone = useCallback((key: number) => setPages((all) => all.filter((p) => p.key !== key)), []);
   const put = useCallback((page: Page) => setPages((all) => [...all.filter((p) => p.open && page.of === 'new'), page]), []);
 
-  const openChat = useCallback((chat: ChatOf) => put({ key: ++count, open: true, of: 'chat', thread: chat.id, who: chat.who }), [put]);
+  /** A chat comes with its messages in it, not empty. */
+  const putChat = useCallback(
+    async (thread: number, who: Who[], more: { text?: string; picture?: string; there?: boolean } = {}) => {
+      const ahead = await readAhead(thread);
+      put({ key: ++count, open: true, of: 'chat', thread, who, ahead, ...more });
+    },
+    [put],
+  );
+  // One tap, one chat: also while that one is still being read or on its way in.
+  const busy = useRef(false);
+  const tapped = useCallback(
+    async (chat: ChatOf) => {
+      if (busy.current) return;
+      busy.current = true;
+      await putChat(chat.id, chat.who);
+    },
+    [putChat],
+  );
   const openWith = useCallback(
-    async (who: Who[], more: Asked = {}) => {
+    async (who: Who[], more: Asked = {}, there = false) => {
       try {
         const thread = await Native.thread(who.map((w) => w.number));
         const known = now().chats?.find((x) => x.id === thread);
-        put({ key: ++count, open: true, of: 'chat', thread, who: known?.who ?? who, text: more.text, picture: more.picture });
+        await putChat(thread, known?.who ?? who, { text: more.text, picture: more.picture, there });
       } catch (e) {
         noted('Messages: open')(e);
         toast('This number does not work');
       }
     },
-    [put],
+    [putChat],
   );
 
   const answer = useCallback(
-    async (what: Asked | null) => {
+    async (what: Asked | null, there = false) => {
       if (!what || !Native.isDefault()) return;
       if (what.thread) {
         const known = now().chats?.find((x) => x.id === what.thread) ?? (await Native.chats().catch(() => [])).find((x) => x.id === what.thread);
-        if (known) openChat(known);
+        if (known) await putChat(known.id, known.who, { there });
         return;
       }
       if (what.to?.length) {
         const people = await Native.people().catch(() => []);
-        return openWith(what.to.map((number) => people.find((p) => keyOf(p.number) === keyOf(number)) ?? { number, name: null, photo: null, star: false }), what);
+        return openWith(what.to.map((number) => people.find((p) => keyOf(p.number) === keyOf(number)) ?? { number, name: null, photo: null, star: false }), what, there);
       }
       if (!what.text && !what.picture) return;
-      const page: Page = { key: ++count, open: true, of: 'new', asked: what };
+      const page: Page = { key: ++count, open: true, there, of: 'new', asked: what };
       // An open chat takes it itself (Chat.tsx).
       if (what.here) setPages((all) => (all.findLast((p) => p.open)?.of === 'chat' ? all : [...all, page]));
       else put(page);
     },
-    [openChat, openWith, put],
+    [openWith, put, putChat],
   );
   const [first] = useState(asked);
   useEffect(() => {
-    // After this drawing: the list is there before the chat comes over it.
-    if (ours) void Promise.resolve().then(() => answer(parse(first)));
+    // After this drawing. The app opens with what it was opened for: nothing has to come over the list first.
+    if (ours) void Promise.resolve().then(() => answer(parse(first), true));
   }, [ours, first, answer]);
   useEffect(() => onNative('open', (json) => void answer(parse(json))), [answer]);
 
   const front = pages.findLast((p) => p.open);
+  useEffect(() => {
+    busy.current = !!front;
+  }, [front]);
+  // Not known yet: nothing is said, least of all that it is not the message app.
+  if (!ours && !looked) return <View style={{ flex: 1, backgroundColor: c.page }}><BarWords of="messages" dark={!c.dark} /></View>;
   if (!ours) return <><BarWords of="messages" dark={!c.dark} /><NotYet /></>;
   return (
     <View style={{ flex: 1, backgroundColor: c.page }}>
       <BarWords of="messages" dark={!c.dark} />
       <Under covered={!!front}>
-        <List behind={!!front} onOpen={openChat} onNew={() => put({ key: ++count, open: true, of: 'new' })} onSettings={() => Native.openSettings()} />
+        <List behind={!!front} onOpen={tapped} onNew={() => put({ key: ++count, open: true, of: 'new' })} onSettings={() => Native.openSettings()} />
       </Under>
       {pages.map((p) => (
-        <Slide key={p.key} open={p.open} onGone={() => gone(p.key)}>
-          {p.of === 'new' ? <NewMessage active={p === front} onClose={() => close(p.key)} onOpen={(who) => void openWith(who, p.asked)} /> : <Chat thread={p.thread} who={p.who} text={p.text} picture={p.picture} active={p === front} onClose={() => close(p.key)} />}
+        <Slide key={p.key} open={p.open} there={p.there} onGone={() => gone(p.key)}>
+          {p.of === 'new' ? <NewMessage active={p === front} onClose={() => close(p.key)} onOpen={(who) => void openWith(who, p.asked)} /> : <Chat thread={p.thread} who={p.who} ahead={p.ahead} text={p.text} picture={p.picture} active={p === front} onClose={() => close(p.key)} />}
         </Slide>
       ))}
     </View>

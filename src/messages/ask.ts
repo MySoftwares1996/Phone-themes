@@ -42,7 +42,7 @@ export async function askForMessages(): Promise<boolean> {
     noted('Messages: Android’s question')(e);
     return false;
   });
-  await look();
+  await look().catch(noted('Messages'));
   // Closed unseen as there was nothing to ask: it is the message app already.
   const ours = yes || now().ours;
   if (ours || Date.now() - from > UNSEEN_MS) release();

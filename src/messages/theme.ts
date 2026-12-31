@@ -24,8 +24,8 @@ const DARK: Colors = {
 /** My own bubbles. */
 export const GREEN = ['#4FD086', '#27A96B'] as const;
 export const SEND = '#2FB574';
-/** What moves in this app starts quickly and comes to rest gently. */
-export const GLIDE = Easing.bezier(0.16, 1, 0.3, 1);
+/** A page comes and goes like this: it follows the finger at once and comes to rest gently. */
+export const GLIDE = Easing.bezier(0.32, 0.72, 0, 1);
 
 export function useColors(): Colors {
   const scheme = useColorScheme();

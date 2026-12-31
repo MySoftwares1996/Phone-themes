@@ -21,6 +21,8 @@ export const USUAL: Kept = { pins: null, quiet: [], hearts: {}, drafts: {}, sim:
 type State = Kept & {
   chats: Chat[] | null;
   ours: boolean;
+  /** Whether it is the message app is known for certain: Android was asked. */
+  looked: boolean;
   /** When the chats were last read: the times beside them are of then. */
   readAt: number;
 };
@@ -35,7 +37,7 @@ const readKept = (): Kept => {
   return out as Kept;
 };
 
-let state: State = { ...USUAL, chats: null, ours: false, readAt: 0 };
+let state: State = { ...USUAL, chats: null, ours: false, looked: false, readAt: 0 };
 let begun = false;
 const listeners = new Set<() => void>();
 /** Chats that are open want to hear of a change themselves. */
@@ -46,6 +48,20 @@ function put(part: Partial<State>) {
   listeners.forEach((l) => l());
 }
 
+const alike = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Read anew: each one that is just as before stays the very same, and the whole list too if nothing in it has changed. */
+export function kept<T extends { id: number | string }>(was: T[] | null, list: T[]): T[] {
+  if (!was) return list;
+  const had = new Map(was.map((x) => [x.id, x]));
+  const now = list.map((x) => {
+    const old = had.get(x.id);
+    return old && alike(old, x) ? old : x;
+  });
+  return now.length === was.length && now.every((x, i) => x === was[i]) ? was : now;
+}
+
+const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
+
 let reading = false;
 let again = false;
 export async function loadChats() {
@@ -54,7 +70,9 @@ export async function loadChats() {
   if (reading) return void (again = true);
   reading = true;
   try {
-    put({ chats: await Native.chats(), readAt: Date.now() });
+    const chats = kept(state.chats, await Native.chats());
+    // The times beside them change with the day only.
+    if (chats !== state.chats || !sameDay(state.readAt, Date.now())) put({ chats, readAt: Date.now() });
   } catch (e) {
     noted('Messages')(e);
     if (!state.chats) put({ chats: [] });
@@ -71,7 +89,7 @@ export async function loadChats() {
 export async function look() {
   await learn();
   const ours = Native.isDefault();
-  if (ours !== state.ours) put({ ours, chats: ours ? state.chats : null });
+  if (ours !== state.ours || !state.looked) put({ ours, looked: true, chats: ours ? state.chats : null });
   if (ours) void loadChats();
 }
 
@@ -81,8 +99,8 @@ export function begin() {
   begun = true;
   put({ ...readKept(), ours: Native.isDefault() });
   onNative('changed', () => {
-    // Nobody looks: the way back reads it anyway.
-    if (front()) void look();
+    // Once read, they are kept as they are now: the next opening shows them at once, with nothing changing under the eyes.
+    if (front() || state.chats) void look();
     watchers.forEach((l) => l());
   });
   onNative('front', (json) => json && void look());
@@ -143,6 +161,6 @@ export async function removeChats(ids: number[]) {
   }
 }
 export async function readChats(ids: number[]) {
-  put({ chats: state.chats?.map((c) => (ids.includes(c.id) ? { ...c, unread: 0 } : c)) ?? null });
+  if (state.chats?.some((c) => c.unread && ids.includes(c.id))) put({ chats: state.chats.map((c) => (c.unread && ids.includes(c.id) ? { ...c, unread: 0 } : c)) });
   for (const id of ids) await Native.read(id).catch(() => {});
 }

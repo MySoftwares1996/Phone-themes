@@ -22,6 +22,8 @@ const mockPhone = {
   asks: true,
   lists: 0,
   recents: [] as boolean[],
+  /** Before the messages of a chat are told. */
+  slow: null as Promise<void> | null,
   listeners: {} as Record<string, ((e: { json: string | null }) => void)[]>,
 };
 jest.mock('expo', () => ({
@@ -31,7 +33,7 @@ jest.mock('expo', () => ({
     const p = mockPhone;
     const of: Record<string, unknown> = {
       isDefault: () => p.ours, front: () => 'messages', mayBeRestricted: () => false,
-      chatsAsync: async () => JSON.stringify(p.chats), messagesAsync: async () => JSON.stringify(p.messages),
+      chatsAsync: async () => JSON.stringify(p.chats), messagesAsync: async () => { await p.slow; return JSON.stringify(p.messages); },
       searchAsync: async (w: string) => JSON.stringify(p.messages.filter((m) => m.text.includes(w))),
       threadAsync: async () => 7, peopleAsync: async () => JSON.stringify([mockWho('9800000002', 'Priya')]),
       sendAsync: async (j: string) => { p.sent.push(JSON.parse(j)); return 7; }, planAsync: async (j: string) => { p.sent.push(JSON.parse(j)); return 'p'; },
@@ -78,7 +80,7 @@ beforeEach(() => {
   // Animations stand at their end at once.
   for (const kind of ['timing', 'spring'] as const) jest.spyOn(Animated, kind).mockImplementation(((v: Animated.Value, c: { toValue: number }) => ({ start: (done?: (e: { finished: boolean }) => void) => { v.setValue?.(c.toValue); done?.({ finished: true }); }, stop() {}, reset() {} })) as never);
   Object.assign(mockPhone, {
-    ours: true, asks: true, lists: 0, recents: [], sent: [], copied: '', gone: [], plans: [],
+    ours: true, asks: true, lists: 0, recents: [], slow: null, sent: [], copied: '', gone: [], plans: [],
     chats: [
       { id: 1, at: mockNow, last: '482913 is your OTP to log in.', picture: false, unread: 1, who: [mockWho('VM-DEMOBK-S')] },
       { id: 7, at: mockNow, last: 'Will you bring the cake?', picture: false, unread: 0, who: [mockWho('9800000002', 'Priya')] },
@@ -105,6 +107,41 @@ test('a chat asked for opens by itself; words go out to the right number', async
   await settle();
   expect(mockPhone.sent).toEqual([expect.objectContaining({ text: 'Yes', to: ['9800000002'], sub: 1 })]);
   expect(s.field('Message').props.value).toBe('');
+});
+
+test('the list is there as the app opens: nothing in it comes up a second time', async () => {
+  await open();
+  expect(sees('Priya')).toBe(true);
+  expect(Animated.spring).not.toHaveBeenCalled();
+});
+
+const pages = () => r.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Message').length;
+const chat = 'Priya. Will you bring the cake?';
+const row = () => r.root.findAll((n) => typeof n.props.onPress === 'function' && String(n.props.accessibilityLabel).startsWith(chat))[0];
+
+test('a chat comes with its messages in it, once, however often it is tapped', async () => {
+  await open();
+  await act(async () => { row().props.onPress(); row().props.onPress(); });
+  await settle();
+  expect(sees('Hello')).toBe(true);
+  expect(pages()).toBe(1);
+});
+
+test('a phone that takes long to read them: the page comes all the same, and they follow', async () => {
+  await open();
+  let ready = () => {};
+  mockPhone.slow = new Promise((done) => (ready = done));
+  jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
+  await act(async () => row().props.onPress());
+  expect(pages()).toBe(0);
+  await act(async () => { jest.advanceTimersByTime(200); });
+  jest.useRealTimers();
+  await settle();
+  expect(pages()).toBe(1);
+  expect(sees('Hello')).toBe(false);
+  ready();
+  await settle();
+  expect(sees('Hello')).toBe(true);
 });
 
 test('words of another app wait in the field until the person sends them', async () => {

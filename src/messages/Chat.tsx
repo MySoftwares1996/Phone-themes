@@ -16,7 +16,7 @@ import { dayTime, isNumber, linesOf, nameOf, showFor, smsCount, titleOf, type Li
 import { Native, onBack, onNative, parseAsked, type File, type Message, type Plan, type Who } from './native';
 import { Come, Face, Glass, Icon, Menu, Over, type Choice, type IconName } from './parts';
 import { isLarge, LargeShow, SHOWS, type Show } from './Shows';
-import { now as state, pinnedOf, readChats, removeChats, setDraft, setHeart, togglePin, toggleQuiet, useMessages, watch } from './store';
+import { kept, now as state, pinnedOf, readChats, removeChats, setDraft, setHeart, togglePin, toggleQuiet, useMessages, watch } from './store';
 import { SEND, useColors } from './theme';
 import { When } from './When';
 
@@ -40,13 +40,28 @@ const PLUS: { key: 'camera' | 'photos' | 'place' | 'later' | 'sim'; icon: IconNa
 
 const failed = (e: unknown) => Alert.alert('Not sent', (e as Error)?.message || 'The phone did not take the message.');
 
+/** What is in a chat, read before its page comes. */
+export type Ahead = { list: Message[]; planned: Plan[] };
+/** A page is not kept waiting for longer than this: then it reads by itself. */
+const AHEAD_MS = 160;
+export async function readAhead(thread: number): Promise<Ahead | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((done) => (timer = setTimeout(() => done(null), AHEAD_MS)));
+  const read = Promise.all([Native.messages(thread, 0, PAGE), Native.planned(thread)]).then(([list, planned]) => ({ list, planned }), () => null);
+  const first = await Promise.race([read, late]);
+  clearTimeout(timer);
+  return first;
+}
+
+const minute = (at: number) => Math.floor(at / 60_000);
+
 /** One chat: what was written, and the field to write in. */
-export function Chat({ thread, who, text: given, picture: added, active, onClose }: { thread: number; who: Who[]; text?: string; picture?: string; active: boolean; onClose: () => void }) {
+export function Chat({ thread, who, ahead, text: given, picture: added, active, onClose }: { thread: number; who: Who[]; ahead: Ahead | null; text?: string; picture?: string; active: boolean; onClose: () => void }) {
   const c = useColors();
   const { top } = useSafeAreaInsets();
   const { hearts, quiet, pins, chats, sim: usualSim, delivered } = useMessages();
-  const [messages, setMessages] = useState<Message[] | null>(null);
-  const [plans, setPlans] = useState<Plan[]>([]);
+  const [messages, setMessages] = useState<Message[] | null>(ahead?.list ?? null);
+  const [plans, setPlans] = useState<Plan[]>(ahead?.planned ?? []);
   const [text, setText] = useState(() => given ?? state().drafts[thread] ?? '');
   const [picture, setPicture] = useState<string | null>(added ?? null);
   const [later, setLater] = useState<number | null>(null);
@@ -58,11 +73,11 @@ export function Chat({ thread, who, text: given, picture: added, active, onClose
   const [sim, setSim] = useState(() => (sims.list.some((s) => s.sub === usualSim) ? usualSim : sims.usual));
   const [opened] = useState(() => Date.now());
   const wanted = useRef(PAGE);
-  const all = useRef(false);
+  const all = useRef(!!ahead && ahead.list.length < PAGE);
   /** The show each new message comes with, by its id. */
   const [shows, setShows] = useState<Record<string, Show>>({});
   const next = useRef<Show | null>(null);
-  const seen = useRef<Set<string> | null>(null);
+  const seen = useRef<Set<string> | null>(ahead && new Set(ahead.list.map((m) => m.id)));
 
   const load = useCallback(async () => {
     try {
@@ -79,9 +94,10 @@ export function Chat({ thread, who, text: given, picture: added, active, onClose
       }
       const theirs = fresh.find((m) => !m.mine);
       if (theirs) setLarge((was) => showFor(theirs.text) ?? was);
-      setNow(Date.now());
-      setMessages(list);
-      setPlans(planned);
+      // What is the same stays the same: nothing is drawn anew, least of all while the page is still on its way in.
+      setNow((was) => (minute(was) === minute(Date.now()) ? was : Date.now()));
+      setMessages((was) => kept(was, list));
+      setPlans((was) => kept(was, planned));
     } catch (e) {
       noted('Messages: chat')(e);
       setMessages((was) => was ?? []);

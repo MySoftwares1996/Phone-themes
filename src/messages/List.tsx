@@ -102,14 +102,6 @@ export function List({ behind, onOpen, onNew, onSettings }: { behind: boolean; o
   const [menu, setMenu] = useState<Chat | null>(null);
   const field = useRef<{ blur(): void } | null>(null);
   const words = query.trim();
-  // The first ones come up one after the other; whatever is drawn later is just there.
-  const [opening, setOpening] = useState(true);
-  const had = !!chats;
-  useEffect(() => {
-    if (!had) return;
-    const done = setTimeout(() => setOpening(false), 700);
-    return () => clearTimeout(done);
-  }, [had]);
 
   useEffect(() => {
     if (words.length < 2) return;
@@ -202,8 +194,8 @@ export function List({ behind, onOpen, onNew, onSettings }: { behind: boolean; o
             )}
             {big.length > 0 && (
               <View style={styles.pins}>
-                {big.map((chat, i) => (
-                  <Come key={chat.id} delay={i * 40} style={{ width: '33.33%' }}>
+                {big.map((chat) => (
+                  <View key={chat.id} style={{ width: '33.33%' }}>
                     <SoftPressable accessibilityRole="button" accessibilityLabel={`${titleOf(chat.who)}${chat.unread ? `, ${chat.unread} new` : ''}`} onPress={() => open(chat)} onLongPress={() => hold(chat)} style={styles.pin}>
                       <View style={[styles.ring, { backgroundColor: c.card, boxShadow: c.lift }]}><Face who={chat.who} size={76} /></View>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -211,7 +203,7 @@ export function List({ behind, onOpen, onNew, onSettings }: { behind: boolean; o
                         <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ fontSize: 13.5, color: c.dim }}>{titleOf([chat.who[0]]).split(' ')[0]}</Text>
                       </View>
                     </SoftPressable>
-                  </Come>
+                  </View>
                 ))}
               </View>
             )}
@@ -226,10 +218,9 @@ export function List({ behind, onOpen, onNew, onSettings }: { behind: boolean; o
           </>
         }
         ListEmptyComponent={chats ? <Text style={styles.none}>{words ? `Nothing with “${words}”` : filter === 'all' ? 'No messages yet' : 'Nothing here'}</Text> : undefined}
-        renderItem={({ item, index }) => (
-          <Come still={!opening || index > 7} from={26} scale={0.96} delay={index * 55}>
-            <Row chat={item.chat} found={item.found} now={now} quiet={quiet.includes(item.chat.id)} draft={item.found ? undefined : drafts[item.chat.id]} chosen={chosen && !item.found ? chosen.includes(item.chat.id) : null} onOpen={open} onHold={hold} onDelete={remove} />
-          </Come>
+        // Just there: the app comes out of its icon with the list in it, and nothing in that comes a second time.
+        renderItem={({ item }) => (
+          <Row chat={item.chat} found={item.found} now={now} quiet={quiet.includes(item.chat.id)} draft={item.found ? undefined : drafts[item.chat.id]} chosen={chosen && !item.found ? chosen.includes(item.chat.id) : null} onOpen={open} onHold={hold} onDelete={remove} />
         )}
       />
 

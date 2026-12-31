@@ -26,7 +26,7 @@ import { useStepBack } from '../src/controlcenter/useStepBack';
 import { feel, setVibration } from '../src/design/feel';
 import { atPace, paced, setPace } from '../src/design/pace';
 import { Glide, soft } from '../src/design/soft';
-import { DIALER_ID } from '../src/recents';
+import { DIALER_ID, MESSAGES_ID } from '../src/recents';
 import { LauncherSettingsProvider } from '../src/settings/LauncherSettings';
 import { placeOf, startApp } from '../src/startApp';
 
@@ -147,6 +147,21 @@ test('the Phone app opens with its icon: its kept picture, which can be an empty
   startApp(DIALER_ID);
   act(() => void jest.advanceTimersByTime(1100));
   expect(hidden()).toEqual([DIALER_ID]);
+  jest.useRealTimers();
+});
+
+test('Messages: its card stays until the phone has done with moving the page, and only that one', () => {
+  jest.useFakeTimers();
+  const stays = () => JSON.parse(mockFake.store.get('recentsTune') || '{}').stays;
+  const seen: unknown[] = [];
+  mockKit.openAppFrom = jest.fn(() => { seen.push(stays()); return true; });
+  mockFake.store.set('recentsTune', JSON.stringify({ sideBar: false }));
+  startApp(MESSAGES_ID);
+  startApp('com.chat');
+  startApp(MESSAGES_ID);
+  expect(seen).toEqual([640, undefined, 640]);
+  act(() => void jest.advanceTimersByTime(1700));
+  expect(JSON.parse(mockFake.store.get('recentsTune')!)).toEqual({ sideBar: false });
   jest.useRealTimers();
 });
 

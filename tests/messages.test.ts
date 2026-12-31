@@ -58,3 +58,14 @@ test('effects, large emoji, the place of a word, and the count of SMS', () => {
   expect(around('Hello', 'x')).toBeNull();
   expect(['a'.repeat(160), 'a'.repeat(161), 'అ'.repeat(70), 'అ'.repeat(71)].map(smsCount)).toEqual([1, 2, 1, 2]);
 });
+
+test('read anew, what has not changed stays the very same: nothing is drawn again for it', () => {
+  const { kept } = require('../src/messages/store');
+  const was = [{ id: 1, last: 'a' }, { id: 2, last: 'b' }];
+  expect(kept(was, [{ id: 1, last: 'a' }, { id: 2, last: 'b' }])).toBe(was);
+  const now = kept(was, [{ id: 2, last: 'c' }, { id: 1, last: 'a' }]);
+  expect(now).toEqual([{ id: 2, last: 'c' }, { id: 1, last: 'a' }]);
+  expect(now[1]).toBe(was[0]);
+  expect(kept(was, [{ id: 1, last: 'a' }])).toHaveLength(1);
+  expect(kept(null, was)).toBe(was);
+});

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { Animated, Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Image, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { SoftPressable } from '../design/SoftPressable';
 import { Text } from '../design/systemFont';
@@ -45,8 +45,8 @@ export function Face({ who, size }: { who: Who[]; size: number }) {
 }
 
 /** Comes up out of where it belongs as it is first drawn. */
-export function Come({ children, from = 18, scale = 1, delay = 0, style, origin, still }: { children: ReactNode; from?: number; scale?: number; delay?: number; style?: StyleProp<ViewStyle>; origin?: string; /** Is there already. */ still?: boolean }) {
-  const [v] = useState(() => new Animated.Value(still || reduceMotion() ? 1 : 0));
+export function Come({ children, from = 18, scale = 1, delay = 0, style, origin }: { children: ReactNode; from?: number; scale?: number; delay?: number; style?: StyleProp<ViewStyle>; origin?: string }) {
+  const [v] = useState(() => new Animated.Value(reduceMotion() ? 1 : 0));
   useEffect(() => {
     const move = Animated.spring(v, { toValue: 1, delay, useNativeDriver: true, tension: 68, friction: 10 });
     move.start();
@@ -88,21 +88,36 @@ export function Menu({ items, style }: { items: Choice[]; style?: StyleProp<View
 }
 
 /** A page's way in or out. The one under it moves along with the same one. */
-export const glide = (v: Animated.Value, open: boolean) => Animated.timing(v, { toValue: open ? 1 : 0, duration: reduceMotion() ? 0 : open ? 520 : 380, easing: GLIDE, useNativeDriver: true });
+export const glide = (v: Animated.Value, open: boolean) => Animated.timing(v, { toValue: open ? 1 : 0, duration: reduceMotion() ? 0 : open ? 480 : 400, easing: GLIDE, useNativeDriver: true });
 
-/** One page over another: comes in from the right, goes back to it. */
-export function Slide({ open, onGone, children }: { open: boolean; onGone: () => void; children: ReactNode }) {
-  const [v] = useState(() => new Animated.Value(reduceMotion() ? 1 : 0));
+/**
+ * One page over another: comes in from the right, goes back to it. `there`: it lies there from the start.
+ *
+ * The way is told in dp: what Android moves by itself (`useNativeDriver`) takes no "100%", and the page would stay where it is.
+ */
+export function Slide({ open, there, onGone, children }: { open: boolean; there?: boolean; onGone: () => void; children: ReactNode }) {
+  const { width } = useWindowDimensions();
+  const [v] = useState(() => new Animated.Value(there || reduceMotion() ? 1 : 0));
+  const [rests, setRests] = useState(!!there);
   const gone = useRef(onGone);
   useEffect(() => {
     gone.current = onGone;
   });
   useEffect(() => {
     const move = glide(v, open);
-    move.start(({ finished }) => finished && !open && gone.current());
+    move.start(({ finished }) => {
+      if (!finished) return;
+      if (open) setRests(true);
+      else gone.current();
+    });
     return () => move.stop();
   }, [v, open]);
-  return <Animated.View pointerEvents={open ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, styles.page, { zIndex: 30, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: ['100%', '0%'] }) }] }]}>{children}</Animated.View>;
+  return (
+    <Animated.View pointerEvents={open ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, styles.page, { zIndex: 30, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [width, 0] }) }] }]}>
+      {/* One picture for as long as it moves: nothing of it is drawn anew on the way. */}
+      <View collapsable={false} renderToHardwareTextureAndroid={!rests || !open} style={{ flex: 1 }}>{children}</View>
+    </Animated.View>
+  );
 }
 
 const styles = StyleSheet.create({
