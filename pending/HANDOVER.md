@@ -5,6 +5,12 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 
 ## Where it stands
 
+- **31 Dec, about 7 am (IST): the complete test goes on**, on the owner's word ("Continue", 5:15 am), with these wishes of 30 Dec on top of it: a film on its side must not shrink at a swipe down; "Final output should be 100% recent apps features should
+  work properly without android default recent apps screens"; "give permissions whatever you need", "if needed any permission or approval you should take freely". So the next APK is approved: it is built once the repairs since run 52784976126 are tried
+  (first section of `pending/README.md`), and its link goes to the owner. Everything native since then needs it; an air update from here would not reach the phones that have the APK of 30 Dec, 9:30 pm.
+  - What still has to run: `queue-1.txt` and `queue-2.txt` of `pending/virtual-phone/` (as of the last save of the tools), then the repeats of all that failed only by slowness.
+  - `t_grab.py` is the test for recent apps: `grab/Grab.java` stands in for ColorOS and keeps the finger at the foot to itself; "kind=all|deaf|mute|old" says what the launcher hears of it; every picture of a gesture is compared with one of the phone's own list.
+  - Asked of the owner and open: the look of the Bluetooth battery (1, 2 or 3).
 - **Newest APK** (30 Dec, 9:30 pm; "Start apk as of now complete with completed as of now items"): run 52784976126 (`05a9fc1`), artifact 18255674006, fingerprint `4c9bf0d67bb48d9fa0cc3c580c802926732fb2ac`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52784976126/artifacts/18255674006 . New in it: Photos widget, move and zoom, Hidden folder, double tap to lock, the pill that stays small, and all mends of the complete test up to then (top of `pending/README.md`).
   The complete test was about half done. Air updates from this branch now reach only a phone that has this APK, as long as the native code stays the same.
@@ -81,7 +87,7 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 The owner's job of 30 Dec ("Start the complete App testing from Scratch with emulator ... repeat loop until all succes", "start the 2 phones at a time", "speed up testing process but result should Quality only"), **paused by the owner
 at 9:20 pm** ("Start apk as of now complete with completed as of now items. After some time I will send continue then you should start where we stopped."). Then: "If I missed you should start continue testing 11:32pm today." (a reminder to this session is set for that). At "continue", or then: go on here, without new questions.
 
-- **How it runs.** Two virtual phones side by side (Android 16, 360 x 791 dp; ports 5556 = phone 1, 5558 = phone 2), no `/dev/kvm`, about 60 times slower than a real phone. Tools: `pending/virtual-phone/` (files ending in `.txt` lose that ending). `queue.sh <1|2>`
+- **How it runs.** Two virtual phones side by side (Android 15, 360 x 791 dp; ports 5556 = phone 1, 5558 = phone 2), no `/dev/kvm`, about 60 times slower than a real phone. Tools: `pending/virtual-phone/` (files ending in `.txt` lose that ending). `queue.sh <1|2>`
   takes the lines of `$S/q-1.txt`, `$S/q-2.txt` one after the other: `log script.py part ...`, `fit <apk>`, `stop`. What was still waiting stands in `queue-1.txt` and `queue-2.txt`. Every part prints PASS or FAIL and leaves a sheet of pictures in `$S/snap/`.
   `mk.sh <name>` is a full build, `js.sh <from.apk> <name>` a quick one (15 s) for repairs in TypeScript only. `web/allw.sh` draws every widget in every state and size in the browser (30 s) and lists what is cut; `allw/index.sheet.tsx` does the same on the phone.
   `report/make.py` writes the owner's report page (a private page; its link is not in this repository) out of the logs.

@@ -159,5 +159,8 @@ FOUND=[
  ('Card of a widget and the Home button','The card stayed open after Home, and no swipe went through any more.','mended, to be looked at again'),
  ('Search page','What lies behind it was sharp instead of frosted glass, so words were hard to read.','mended, to be looked at again'),
  ('Recent apps on a slow phone','The photo of the app could come too late, and showed the phone’s own empty list inside the theme’s card.','mended, to be looked at again'),
+ ('Bottom icon without an app','Nothing happened at all when the phone has no app for it. It says so now.','mended; tried on the computer'),
+ ('Recent apps after a new version','The list opened once by itself as the home screen came back.','mended, to be looked at again'),
+ ('Something else opens while recent apps is open','On a slow phone it stayed hidden under the list, a call too.','mended, to be looked at again'),
  ('A film on its side, swipe down','The film shrank into a small window, and left and right did different things now and then.','mended and tried again: the film stays large at all five places'),
 ]

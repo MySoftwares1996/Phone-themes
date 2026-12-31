@@ -25,7 +25,7 @@ Nothing is parked at the moment.
 
 ## Mended in the complete test of the app (owner, 30 Dec: "Start the complete App testing from Scratch with emulator ... If any errors or bugs found we need to reapeat loop until all succes") - in the APK of 30 Dec, 9:30 pm
 
-Tried on two virtual phones (Android 16, 360 x 791 dp) at the same time; the tools are in `pending/virtual-phone/`.
+Tried on two virtual phones (Android 15, 360 x 791 dp) at the same time; the tools are in `pending/virtual-phone/`.
 
 - **A finger that is taken away** (`src/design/dragging.ts`, `tests/hand.ts`, `tests/fingers.test.tsx`): when Android refuses a gesture that has begun, or another one takes it over, it ends with neither "let go" nor "taken away". A widget whose corner was
   pulled stayed 6 % too large, a slider of the centres stayed swollen, a notification's card half way out. Whatever was held now goes back by itself.

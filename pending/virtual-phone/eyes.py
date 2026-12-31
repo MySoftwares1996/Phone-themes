@@ -17,7 +17,7 @@ class Reader:
         if s.p: s.p.kill()
         # One that was left behind holds the only place there is.
         sh("pkill -f 'process / Eye[s]'",20)
-        s.p=subprocess.Popen(ADB+['shell','CLASSPATH=/data/local/tmp/eyes.dex app_process / Eyes 2>/dev/null'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,bufsize=0); s.got=b''; s.line(60)
+        s.p=subprocess.Popen(ADB+['shell','CLASSPATH=/data/local/tmp/eyes.dex app_process / Eyes 2>/dev/null'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,bufsize=0); s.got=b''; s.line(110)
     def line(s,most):
         """The next line. (Read by hand: what lies in Python's own buffer, `select` does not see.)"""
         end=time.time()+most

@@ -16,12 +16,15 @@ def library():
             drag(180,600,180,200,350,60)
             if wait(['~^All of ','~^All apps','Hidden apps'],12): time.sleep(.8); return True
     return False
+def quick(x,y):
+    """Down and up in one go: a busy phone hears of the lifting late, and takes a tap for a press that is held."""
+    sh(f'input tap {int(x*3)} {int(y*3)}')
 def dock():
     b=Sheet('l-dock',9); d=kept('launcherSettings') or {}; print('dock',d.get('dock') or d.get('shortcuts'))
     for name,who in (('Phone','dialer'),('Messages','messag|mms'),('Browser','chrome|browser|webview|htmlviewer'),('Camera','camera')):
-        home(); n=find(name); 
+        home(); n=wait('~^(Browser|Chrome)$' if name=='Browser' else name,40)
         if not n: says(False,'dock: '+name,[x.name for x in names() if x.t>2000]); continue
-        sh('logcat -c'); R.tap(n.x,n.y); ok=until(lambda: camera() and 'com.android.camera2' if name=='Camera' else (lambda t: 'MainActivity' not in t and '/' in t and t)(top()),70); time.sleep(2); b.add(still(12),name); says(ok and re.search(who,ok or '',re.I) or ok,'dock: '+name,ok or 'nothing opened: '+'; '.join(x.name for x in names() if x.name)[:160])
+        sh('logcat -c'); quick(n.x,n.y); ok=until(lambda: camera() and 'com.android.camera2' if name=='Camera' else (lambda t: 'MainActivity' not in t and '/' in t and t)(top()),70); time.sleep(2); b.add(still(12),name); says(ok and re.search(who,ok or '',re.I) or ok,'dock: '+name,ok or 'nothing opened: '+'; '.join(x.name for x in names() if x.name)[:160])
     b.save(); home()
 def field(text):
     sh('input text '+text.replace(' ','%s')); time.sleep(1.2)
@@ -33,7 +36,7 @@ def search():
 def cards():
     """The search page lies on frosted glass. Home closes the card of a widget and the page of new ones, and the screen can be swiped again."""
     from PIL import ImageFilter, ImageStat
-    where=lambda: next((n.name for n in names() if n.name.startswith('Home screen ')),''); edges=lambda im: ImageStat.Stat(im.crop((60,1000,1020,1700)).convert('L').filter(ImageFilter.FIND_EDGES)).mean[0]
+    where=lambda: next((n.name for n in names() if n.name.startswith('Home screen ')),''); edges=lambda im: ImageStat.Stat(im.crop((60,780,1020,1240)).convert('L').filter(ImageFilter.FIND_EDGES)).mean[0]
     b=Sheet('l-cards',8); home(); a=still(8); b.add(a,'home'); press('Search apps and web',then='Search field'); time.sleep(3); im=still(12); b.add(im,'search'); e=(round(edges(a),1),round(edges(im),1)); says(e[1]<e[0]*.15,'the search page is frosted',e); home()
     n=next(n for n in names() if n.can and 60<n.t/D<560 and n.name and not n.name.startswith(('Home','Open'))); hold_on(n.name,then='Move widgets'); b.add(still(8),'card of '+n.name[:20]); go_home(); ok=gone('Move widgets',30); b.add(still(8),'after Home'); says(ok,'Home closes the card of a widget',n.name[:40])
     x=where(); drag(320,400,40,400,350); ok=until(lambda: where() not in ('',x),20); b.add(still(8),'swiped'); says(ok,'the home screen can be swiped again after it',(x,where())); home(); b.save()
@@ -95,7 +98,7 @@ def twice():
     first(); go_to('Home screen'); scroll_to('Double tap to lock'); s=w(); s.on and R.tap(s.x,s.y); until(lambda: w() and not w().on,20); home()
     if y: R.tap(180,y); time.sleep(.12); R.tap(180,y); time.sleep(5); says(not asleep(),'switched off: two taps do nothing'); 
     b.save()
-PARTS=dict(dock=dock,search=search,menu=menu,groups=groups,hidden=hidden,unhide=unhide,twice=twice)
+PARTS=dict(cards=cards,dock=dock,search=search,menu=menu,groups=groups,hidden=hidden,unhide=unhide,twice=twice)
 if __name__=='__main__':
     plainly()
     for p in sys.argv[1:]:

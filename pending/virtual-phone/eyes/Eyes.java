@@ -55,7 +55,8 @@ public class Eyes {
     thread.start();
     Object link = Class.forName("android.app.UiAutomationConnection").getDeclaredConstructor().newInstance();
     UiAutomation ui = (UiAutomation) UiAutomation.class.getDeclaredConstructor(Looper.class, Class.forName("android.app.IUiAutomationConnection")).newInstance(thread.getLooper(), link);
-    UiAutomation.class.getDeclaredMethod("connect", int.class).invoke(ui, UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
+    // Five seconds are too few for a phone this slow.
+    UiAutomation.class.getDeclaredMethod("connectWithTimeout", int.class, long.class).invoke(ui, UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES, 90000L);
     AccessibilityServiceInfo info = ui.getServiceInfo();
     // As a screen reader sees it: not what is hidden from those (the home screen behind Settings).
     info.flags &= ~AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS;

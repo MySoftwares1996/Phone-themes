@@ -35,7 +35,8 @@ def reference():
     open(OWN+'.ok','w').write(top()); setting(True); ready()
 def tied():
     """The phone's own launcher is connected to Android's system screens, or neither its list nor its gestures come at all."""
-    c=lambda: 'isConnected=true' in sh('dumpsys activity service com.android.systemui/.SystemUIService 2>/dev/null | grep isConnected=')
+    # Asked of Android itself: a question to the system screens keeps them busy for a minute on this slow phone.
+    c=lambda: 'received=true' in sh('dumpsys activity services com.google.android.apps.nexuslauncher | grep -A40 TouchInteractionService')
     if until(c,40,3): return True
     sh('pm enable com.google.android.apps.nexuslauncher; kill $(pidof com.android.systemui)'); time.sleep(40); ok=until(c,240,6); print('connected',ok,flush=True); return ok
 def setting(on):
@@ -118,6 +119,15 @@ def three_():
     for name,go in (('home',leave),('app',openapp)):
         go(); b.add(look(),name); note('three buttons, '+name); tap(*sq); r=film(b,name); im=judge(f'three buttons, {name}: the square one',r,'ours'); b.add(im,'there'); note('again'); tap(*sq); r=film(b,'again',n=4); judge(f'three buttons, {name}: once more shuts it',r,'home' if name=='home' else 'pillbox'); leave()
     sh('cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural'); time.sleep(12); leave(); b.save()
+def other_():
+    """Something else comes to the front while the list is open, as a call does: the list goes and that is seen. And the home screen out of the phone's own list opens none."""
+    b=Sheet(f'grab-{KIND}-other',9); openapp(); hold_(b,'the list is open',n=3); note('another page comes'); sh('cmd activity start-activity -n com.google.android.documentsui/com.android.documentsui.LauncherActivity >/dev/null'); r=film(b,'another page',n=5)
+    ok=until(lambda: not ours() and 'documentsui' in top(),60,1); b.add(look(),'it is seen'); says(ok,f'{KIND}: another page comes to the front: the list gives way',top()+' '+str(ours())); leave()
+    b.save()
+def update_():
+    """The launcher is put on anew, as with every new version: the list does not open by itself after it."""
+    b=Sheet(f'grab-{KIND}-update',6); leave(); note('put on anew'); path=sh(f'pm path {P}').strip().split(':')[-1]; print(sh(f'cp {path} /data/local/tmp/again.apk; pm install -r -g /data/local/tmp/again.apk',240).strip()[-60:]); subprocess.run(['bash',S+'/on.sh'],capture_output=True)
+    until(lambda: 'MainActivity' in top(),120,2); time.sleep(25); im=look(); b.add(im,'a while after'); t=log('recents',30,240); says(not ours() and ' cards ' not in t,f'{KIND}: after a new version the list does not open by itself',top()); ' cards ' in t and print(t); leave(); b.save()
 def key_():
     """The recents key, as a keyboard or another app would press it."""
     b=Sheet(f'grab-{KIND}-key',9)

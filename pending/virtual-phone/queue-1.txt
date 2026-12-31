@@ -1,4 +1,16 @@
-one-wall2 wall.py pictures zoom several
-one-lib lib.py dock search menu groups hidden unhide twice
-one-start start.py battery lockcheck bank list
-one-dark dark.py dark dark2 large boot
+wait mk[.]sh
+fit mend11 1
+rec-ref1 t_grab.py reference
+rec-deaf2 t_grab.py used grab kind=deaf app home key
+rec-old1 t_grab.py grab kind=old app home key ungrab
+one-lib6 lib.py dock search menu groups twice
+one-side1 t_side.py setup start record centre_stop clean
+rec-foot1 t_foot.py ready app flick again2 homefoot record
+rec-turns1 turns.py turns-1
+rec-renew1 renew.py 0.3 0.8 1.5
+one-dark3 dark.py large
+one-start start.py bank battery
+one-wall4 wall.py zoom several save
+one-photos3 w1.py photos quick unhost
+one-every5 every.py y
+one-letin1 hist.py letin

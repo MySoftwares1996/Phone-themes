@@ -44,10 +44,12 @@ def still(most=25,quiet=1.2,before=None,start=9):
         if time.time()-since>quiet: break
     return a
 def put(x,y,down=1): at[:]=[x,y]; C.do(f'event mouse {round(x*D)} {round(y*D)+TOP} 0 {down}')
-def up(): put(*at,0)
+def up():
+    """Told twice: a phone that is very busy drops a touch now and then, and the finger would lie on for good. Told of what it knows, it does nothing."""
+    put(*at,0); time.sleep(.05); put(*at,0)
 def tap(x,y,go=False,start=9,most=25):
     """go: waits for what it does, and gives the picture then."""
-    a=look() if go else None; put(x,y); time.sleep(.12); up(); return still(most,before=a,start=start) if go else None
+    a=look() if go else None; put(x,y); time.sleep(.06); put(x,y); time.sleep(.06); up(); return still(most,before=a,start=start) if go else None
 def hold(x,y,most=9):
     """Until something answers; the picture when all is still again."""
     a=look(); put(x,y); time.sleep(.9); moves(a,most); up(); return still()

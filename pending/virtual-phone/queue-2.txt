@@ -1,5 +1,7 @@
-mend-letin hist.py letin
-two-every2 every.py y
-two-rec recorder.py recorder
-two-lock lockt.py main edit more withpin music card cover
-two-call callt.py tabs person incoming declined locked missed goes alarm
+rec-mute1 t_grab.py grab kind=mute app home key other update
+rec-more1 t_grab.py grab kind=all quick centre turned pip film three ungrab ready
+land-2 t_land.py auto pause hint forget
+rec-all1 t_rec.py setup soft recents again cards menu ways_out keeps split from_app
+rec-more2 t_rec.py opening centres switch twice buttons signs signs_in running lock
+two-call3 callt.py alarm incoming locked missed goes
+two-lock3 lockt.py main edit more withpin music card
