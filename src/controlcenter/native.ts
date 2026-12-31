@@ -26,6 +26,8 @@ export type PhoneState = {
   rotation: boolean;
   brightness: number;
   autoBrightness: boolean;
+  /** Darker than the lowest brightness, by hand or by itself; missing in an app built before it was added. */
+  extraDim?: boolean;
   timeout: number;
   /** `call`: only from an app that can tell it. */
   volumes: { name: 'media' | 'ring' | 'notification' | 'alarm' | 'call'; level: number; min: number; max: number }[];
@@ -118,7 +120,7 @@ function json(text: string | null | undefined, fallback: unknown): unknown {
   }
 }
 
-type SavedKey = 'settings' | 'rules' | 'overrides' | 'note' | 'moreShortcuts' | 'glass' | 'namesAsked';
+type SavedKey = 'settings' | 'rules' | 'overrides' | 'note' | 'moreShortcuts' | 'glass' | 'namesAsked' | 'extraDimAdded';
 export const readSaved = (key: SavedKey): unknown => json(controlCenter?.read(key), null);
-export const writeSaved = (key: SavedKey, value: CcSettings | Rule[] | Overrides | string | number) => controlCenter?.write(key, JSON.stringify(value));
+export const writeSaved = (key: SavedKey, value: CcSettings | Rule[] | Overrides | string | number | boolean) => controlCenter?.write(key, JSON.stringify(value));
 export const getReminders = async (): Promise<Reminder[]> => json(await controlCenter?.getRemindersAsync(), []) as Reminder[];

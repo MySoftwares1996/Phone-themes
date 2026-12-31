@@ -25,7 +25,7 @@ export const BAR_CHOICES = {
 } as const;
 
 /** What can be in the pill. */
-export const PILL_KINDS = ['music', 'calls', 'timers', 'downloads', 'directions', 'live'] as const;
+export const PILL_KINDS = ['music', 'calls', 'timers', 'downloads', 'directions', 'live', 'battery'] as const;
 export type PillKind = (typeof PILL_KINDS)[number];
 
 /** So many dp lower than it comes; higher where it is less than 0. */

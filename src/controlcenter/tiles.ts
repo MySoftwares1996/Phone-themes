@@ -1,6 +1,8 @@
 import type Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
 
+import { LauncherKit } from '../../modules/launcher-kit';
+
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
 /**
@@ -23,6 +25,7 @@ export const CONTROLS: Control[] = [
   c('rotation', 'Auto rotate', 'sync', 'switch', '#D13438', 'display', 'Rotate'),
   c('ringer', 'Ring mode', 'notifications', 'switch', '#D98300', 'sound'),
   c('autoBrightness', 'Auto brightness', 'contrast', 'switch', '#D98300', 'display'),
+  c('extraDim', 'Extra dim', 'moon-outline', 'switch', BLUE, 'display'),
   c('airplane', 'Aeroplane mode', 'airplane', 'page', '#D98300', 'airplane', 'Flight'),
   c('hotspot', 'Hotspot', 'radio', 'page', '#1E8E3E', 'hotspot'),
   c('location', 'Location', 'location', 'page', BLUE, 'location'),
@@ -90,9 +93,13 @@ export const DEFAULT_TILES = [
 export const isTile = (t: unknown): t is string =>
   typeof t === 'string' && (t.startsWith('app:') || CONTROLS.some((x) => x.id === t));
 
+/** What the installed app can do: Extra dim came later than the others. */
+export const offered = (id: string) => id !== 'extraDim' || !!LauncherKit?.supportsExtraDim?.();
+
 export function searchControls(query: string): Control[] {
   const q = query.trim().toLowerCase();
-  return q ? CONTROLS.filter((x) => x.name.toLowerCase().includes(q) || x.short?.toLowerCase().includes(q)) : CONTROLS;
+  const all = CONTROLS.filter((x) => offered(x.id));
+  return q ? all.filter((x) => x.name.toLowerCase().includes(q) || x.short?.toLowerCase().includes(q)) : all;
 }
 
 export function moveUp(list: string[], id: string): string[] {

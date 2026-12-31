@@ -36,7 +36,7 @@ import { Shortcuts } from './Shortcuts';
 import { Soft } from './Soft';
 import { useStepBack } from './useStepBack';
 import { LIT, nameRoom, NameUnder, Picture, PillTile, RoundTile, type TileLook } from './TileViews';
-import { CONTROLS, DEFAULT_TILES, PAY_SCANNERS } from './tiles';
+import { CONTROLS, DEFAULT_TILES, offered, PAY_SCANNERS } from './tiles';
 import { TileEditor } from './Tiles';
 import { ToolSheet, type Sheet } from './ToolSheet';
 import { levelAt, partOf, VolumeStage, type Place } from './VolumeStage';
@@ -89,6 +89,15 @@ const MORE_SHORTCUTS = ['ringer', 'camera', 'calculator', 'alarms', 'screenshot'
 /** Those on the small icon pages as they were shown to the owner. */
 const PAGE_SHORTCUTS = ['calendar', 'timer', 'cast', 'darkMode', 'note', 'clipboard', 'makeQr', 'nfc', 'emergency', 'dataUsage', 'wallpaper', 'storage'];
 export function withMoreShortcuts() {
+  const saved = everyday();
+  // Once, beside the camera, with the first app that has it. Taken off, it stays off.
+  if (!offered('extraDim') || readSaved('extraDimAdded')) return saved;
+  writeSaved('extraDimAdded', true);
+  if (saved.tiles.includes('extraDim')) return saved;
+  const at = saved.tiles.indexOf('camera') + 1 || saved.tiles.length;
+  return saveTiles([...saved.tiles.slice(0, at), 'extraDim', ...saved.tiles.slice(at)]);
+}
+function everyday() {
   const stored = readSaved('settings') as { tiles?: unknown } | null;
   const saved = readCcSettings(stored);
   // true: the first set was added. 2: the second too. 3: Bank mode too.
@@ -141,6 +150,8 @@ export function look(id: string, state: PhoneState, appName: (pkg: string) => st
       return switched(state.rotation);
     case 'autoBrightness':
       return switched(state.autoBrightness);
+    case 'extraDim':
+      return state.extraDim === undefined ? missing : { ...base, on: state.extraDim, state: state.service ? onOff(state.extraDim) : 'Needs Accessibility' };
     case 'touchSounds':
       return switched(!!state.touchSounds);
     case 'touchVibration':
@@ -429,6 +440,8 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
       case 'touchVibration':
       case 'dialTones':
         return set(id, state[id] ? 0 : 1);
+      case 'extraDim':
+        return state.service ? set(id, state.extraDim ? 0 : 1) : setAsk('service');
       case 'bluetooth':
         return bluetooth();
       // Switched at a press, nothing opens (the owner, 30 Dec).
@@ -549,7 +562,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   // As on an iPhone: the connections in one box, rotation, Do not disturb and the ringer beside the bars, and all
   // the rest round, in pages underneath. A button for something this phone says it does not have (NFC) is left off
   // rather than shown faded.
-  const missing = state.nfc === null ? ['nfc'] : [];
+  const missing = [...(state.nfc === null ? ['nfc'] : []), ...(offered('extraDim') ? [] : ['extraDim'])];
   // On its side there is little height and much width: the boxes and the bars stand to the left, the shortcuts to the right.
   const lies = window.width > window.height;
   const all = laid || Math.min(window.width, lies ? ACROSS : COLUMN) - (lies ? 60 : 32);
@@ -747,7 +760,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
       </HoldPopup>
     ) : null;
 
-  const others = CONTROLS.filter((c) => !settings.tiles.includes(c.id));
+  const others = CONTROLS.filter((c) => offered(c.id) && !settings.tiles.includes(c.id));
   /** How wide a name may be: up to that of the next button. */
   const room = column + GRID_GAP - 3;
   /** A button with its name, and two of them one under the other, as beside the bars. */

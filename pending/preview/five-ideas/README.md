@@ -1,4 +1,4 @@
-# Five ideas (preview sent 31 Dec; none is in the app before the owner's yes)
+# Five ideas (the owner's yes on 31 Dec: 1, 2 and 4 went out by air; 3 and 5 are written and wait for an APK)
 
 1. **Copy code**: a notification with a one-time code opens by itself with the button "Copy 482913", then "Copied". JavaScript only: `copyText` is there already, the code is read out of the text as in `ControlCenterClassifier.kt`.
 2. **Undo after Clear**: for 5 seconds the button in the bottom row says Undo, with the seconds in a ring. The notifications are taken off the phone only after that (and at once when the panel closes). JavaScript only.

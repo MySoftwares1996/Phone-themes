@@ -30,6 +30,7 @@ const KINDS: Record<PillKind, { title: string; icon: IconName; tint: string }> =
   downloads: { title: 'Downloads', icon: 'arrow-down-circle', tint: TINTS.blue },
   directions: { title: 'Directions', icon: 'navigate', tint: TINTS.cyan },
   live: { title: 'Food, cabs and scores', icon: 'fast-food', tint: TINTS.yellow },
+  battery: { title: 'Low battery', icon: 'battery-dead', tint: TINTS.red },
 };
 
 /** The top of the home screen as each choice shows it. */
@@ -180,7 +181,7 @@ export function PillSettings() {
         <>
           <Heading>What it shows</Heading>
           <Card icons>
-            {PILL_KINDS.map((kind) => (
+            {PILL_KINDS.filter((kind) => kind !== 'battery' || LauncherKit?.supportsLowBattery?.()).map((kind) => (
               <SwitchRow
                 key={kind}
                 {...KINDS[kind]}

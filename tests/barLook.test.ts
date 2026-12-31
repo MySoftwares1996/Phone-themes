@@ -41,7 +41,8 @@ test('the Android side knows every choice by the same word, and has the same fir
   const [low, high] = code.match(/"down".*coerceIn\((-?\d+)f, (-?\d+)f\)/)!.slice(1).map(Number);
   expect(Math.min(...PLACES)).toBeGreaterThanOrEqual(low);
   expect(Math.max(...PLACES)).toBeLessThanOrEqual(high);
-  for (const kind of PILL_KINDS) expect(kotlin('Running.kt')).toContain(`"${kind}"`);
+  // "battery" waits in a patch for the next APK; `supportsLowBattery` hides it until then.
+  for (const kind of PILL_KINDS) if (kind !== 'battery' || kotlin('LauncherKitModule.kt').includes('supportsLowBattery')) expect(kotlin('Running.kt')).toContain(`"${kind}"`);
   expect(kotlin('Running.kt')).toContain('"setting:pillSeen"');
   expect(kotlin('Running.kt')).toContain('"setting:pillHidden"');
 });

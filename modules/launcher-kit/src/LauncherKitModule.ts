@@ -131,6 +131,10 @@ declare class LauncherKitModule extends NativeModule<{
   supportsBlackBar?(): boolean;
   /** Missing in builds where the volume keys bring Android's own bar. */
   supportsVolumeKeys?(): boolean;
+  /** "Extra dim" in the Control Center. */
+  supportsExtraDim?(): boolean;
+  /** "Low battery" in the pill. */
+  supportsLowBattery?(): boolean;
   /** Whether the user turned on the lock screen's service under Accessibility. */
   isLockServiceOn(): boolean;
   /** Opens a centre in its own window; false where it can't be shown. */

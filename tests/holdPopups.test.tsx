@@ -85,6 +85,39 @@ test('on a new phone, the first shortcut taken off stays off', async () => {
   }
 });
 
+test('Extra dim: nothing of it in an older app; with the new one it is put beside the camera once, and switches at a press', async () => {
+  const kit = mockFake.kit as unknown as { supportsExtraDim?: () => boolean };
+  const get = controlCenter!.getState;
+  let dim = false;
+  controlCenter!.getState = () => ({ ...get(), service: true, extraDim: dim });
+  mockStore.clear();
+  mockStore.set('moreShortcuts', '3');
+  mockStore.set('settings', JSON.stringify({ tiles: ['torch', 'camera', 'calculator'] }));
+  const tiles = () => JSON.parse(mockStore.get('settings')!).tiles as string[];
+  try {
+    await draw();
+    expect([find('Extra dim').length, tiles().length]).toEqual([0, 3]);
+    act(() => tree.unmount());
+    kit.supportsExtraDim = () => true;
+    await draw();
+    expect(tiles()).toEqual(['torch', 'camera', 'extraDim', 'calculator']);
+    const button = () => find('Extra dim').find((n) => n.props.onPress)!.props;
+    expect(button().accessibilityState.selected).toBe(false);
+    mockSet.mockImplementationOnce((name, value) => ((dim = name === 'extraDim' && value === 1), 'ok'));
+    await act(async () => button().onPress());
+    expect(mockSet).toHaveBeenLastCalledWith('extraDim', 1);
+    expect(button().accessibilityState.selected).toBe(true);
+    act(() => tree.unmount());
+    // Taken off, it stays off.
+    mockStore.set('settings', JSON.stringify({ tiles: ['torch', 'camera', 'calculator'] }));
+    await draw();
+    expect(tiles()).toEqual(['torch', 'camera', 'calculator']);
+  } finally {
+    delete kit.supportsExtraDim;
+    controlCenter!.getState = get;
+  }
+});
+
 test('connections sit in their box, the rest all on the one page', async () => {
   mockStore.clear();
   mockStore.set('moreShortcuts', '2');

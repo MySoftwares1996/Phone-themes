@@ -1,0 +1,1000 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/CallIsland.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/CallIsland.kt
+index 5dacf58..bc0eec1 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/CallIsland.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/CallIsland.kt
+@@ -143,6 +143,7 @@ object CallIsland {
+       val bar = service.resources.getIdentifier("status_bar_height", "dimen", "android")
+       params.y = (if (bar > 0) service.resources.getDimensionPixelSize(bar) else dp(32)) + dp(2)
+       service.getSystemService(WindowManager::class.java).addView(pill, params)
++      ExtraDim.over()
+       view = pill
+       showing = true
+     }.onFailure { Log.w(TAG, "Call pill not shown: ${it.javaClass.simpleName}") }
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ChargingOverlay.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ChargingOverlay.kt
+index aafd701..821ac6d 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ChargingOverlay.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ChargingOverlay.kt
+@@ -56,6 +56,7 @@ class ChargingOverlay(private val service: AccessibilityService) {
+       windows().addView(view, params)
+       shown = view
+       OwnScreens.strip?.over()
++      ExtraDim.over()
+       handler.postDelayed(hide, SHOW_MS)
+     }.onFailure { android.util.Log.w("PhoneThemes", "Charging animation couldn't show: ${it.javaClass.simpleName}") }
+   }
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt
+index 68f1a3e..f51d7e0 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt
+@@ -331,13 +331,15 @@ class ControlCenterModule : Module() {
+       "brightness" -> writing {
+         val light = LockScreenService.instance?.light?.takeIf { it.wanted }
+         light?.byBar(value.toFloat())
++        LockScreenService.instance?.dim?.brighter(value.toFloat())
+         put(Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL) &&
+           put(Settings.System.SCREEN_BRIGHTNESS, AutoLight.valueOf(context, value.toFloat()))
+       }
+       "autoBrightness" -> writing {
+         val on = value > 0
+-        LockScreenService.instance?.light?.switch(on) == true || put(Settings.System.SCREEN_BRIGHTNESS_MODE, if (on) 1 else 0)
++        (LockScreenService.instance?.light?.switch(on) == true || put(Settings.System.SCREEN_BRIGHTNESS_MODE, if (on) 1 else 0)).also { LockScreenService.instance?.dim?.again() }
+       }
++      "extraDim" -> LockScreenService.instance?.dim?.let { attempt { it.switch(value > 0) } } ?: "failed"
+       "rotation" -> writing { put(Settings.System.ACCELEROMETER_ROTATION, if (value > 0) 1 else 0) }
+       "timeout" -> writing { put(Settings.System.SCREEN_OFF_TIMEOUT, number) }
+       // 0 ring, 1 vibrate, 2 silent. Going to or from silent changes Do Not Disturb, which needs permission.
+@@ -418,6 +420,7 @@ class ControlCenterModule : Module() {
+       "rotation" to (system(Settings.System.ACCELEROMETER_ROTATION, 0) == 1),
+       "brightness" to AutoLight.barOf(context, system(Settings.System.SCREEN_BRIGHTNESS, 0)).toDouble(),
+       "autoBrightness" to (LockScreenService.instance?.light?.wanted == true || system(Settings.System.SCREEN_BRIGHTNESS_MODE, 0) == 1),
++      "extraDim" to (LockScreenService.instance?.dim?.on == true),
+       "timeout" to system(Settings.System.SCREEN_OFF_TIMEOUT, 0),
+       "volumes" to listOf("media", "ring", "notification", "alarm", "call").map {
+         val s = stream(it)!!
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ExtraDim.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ExtraDim.kt
+new file mode 100644
+index 0000000..00f4d36
+--- /dev/null
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ExtraDim.kt
+@@ -0,0 +1,300 @@
++package expo.modules.launcherkit
++
++import android.content.Context
++import android.graphics.Bitmap
++import android.graphics.Color
++import android.graphics.ColorMatrix
++import android.graphics.ColorMatrixColorFilter
++import android.graphics.Paint
++import android.graphics.Picture
++import android.graphics.PixelFormat
++import android.hardware.Sensor
++import android.hardware.SensorEvent
++import android.hardware.SensorEventListener
++import android.hardware.SensorManager
++import android.os.Build
++import android.os.Handler
++import android.os.Looper
++import android.os.SystemClock
++import android.util.Log
++import android.view.View
++import android.view.WindowManager
++
++/**
++ * Darker than the phone's lowest brightness: a black, see-through window over everything, which takes no touches. Switched on
++ * and off in the Control Center. With the automatic brightness on it comes by itself in a dark room, and a little less dark. In
++ * daylight nothing could be read under it: it goes by itself there, whoever switched it on.
++ */
++class ExtraDim(private val service: LockScreenService) : SensorEventListener {
++  private val prefs = service.getSharedPreferences("launcher_kit", Context.MODE_PRIVATE)
++  private val sensors = service.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
++  private val sensor = sensors?.getDefaultSensor(Sensor.TYPE_LIGHT)
++  private val main = Handler(Looper.getMainLooper())
++  private val rule = DimRule()
++  private var view: View? = null
++  /** Still there until the one that takes its place is drawn. */
++  private val leaving = ArrayList<View>()
++  private var awake = true
++  private var listening = false
++
++  private val asking = Runnable { ask() }
++  private val rising = Runnable { rise() }
++
++  /** From any thread. */
++  @Volatile
++  var on = false
++    private set
++
++  fun start(lit: Boolean) {
++    awake = lit
++    current = this
++    rule.chosen = prefs.getString(SETTING, null) == "on"
++    show()
++  }
++
++  fun stop() {
++    if (current === this) current = null
++    deaf()
++    main.removeCallbacks(rising)
++    (leaving + listOfNotNull(view)).forEach(::drop)
++    leaving.clear()
++    view = null
++    on = false
++  }
++
++  /** From any thread: the person's own switch. */
++  fun switch(to: Boolean) {
++    on = to
++    main.post {
++      rule.press(to)
++      keep()
++      show()
++    }
++  }
++
++  /** The person makes the screen brighter: that is not to be dark. */
++  fun brighter(bar: Float) {
++    if (on && bar > BRIGHT) switch(false)
++  }
++
++  fun screen(lit: Boolean) {
++    awake = lit
++    if (!lit) rule.rest()
++    // Not over the always-on picture.
++    view?.visibility = if (lit) View.VISIBLE else View.INVISIBLE
++    show()
++  }
++
++  /** The automatic brightness, or the choice in Settings, was switched. */
++  fun again() {
++    main.post { runCatching { show() } }
++  }
++
++  private fun byItself() = service.light?.wanted == true && prefs.getString(BY_ITSELF, "on") != "off"
++
++  private fun keep() = prefs.edit().putString(SETTING, if (rule.chosen) "on" else "off").apply()
++
++  private fun show() {
++    val part = rule.part
++    on = part > 0f
++    if (awake && (on || byItself())) listen() else deaf()
++    if (on) {
++      val v = view ?: add(0f) ?: return
++      v.animate().alpha(part).setDuration(FADE_MS).withEndAction(null)
++    } else view?.let { v ->
++      view = null
++      leaving.add(v)
++      v.animate().alpha(0f).setDuration(FADE_MS)
++      main.postDelayed({ if (leaving.remove(v)) drop(v) }, FADE_MS + 100)
++    }
++  }
++
++  private fun add(from: Float): View? {
++    val made = View(service)
++    made.setBackgroundColor(Color.BLACK)
++    made.alpha = from
++    made.visibility = if (awake) View.VISIBLE else View.INVISIBLE
++    val params = WindowManager.LayoutParams(
++      WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
++      WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
++      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
++        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
++        WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
++      PixelFormat.TRANSLUCENT,
++    )
++    params.windowAnimations = 0
++    params.title = "PhoneThemesDim"
++    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
++      params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
++      params.fitInsetsTypes = 0
++    }
++    return runCatching {
++      windows().addView(made, params)
++      view = made
++      made
++    }.onFailure { Log.w(TAG, "Extra dim: couldn't be shown (${it.javaClass.simpleName})") }.getOrNull()
++  }
++
++  /** Of windows like this one the last to come is the highest: it comes again, and the one before goes once that is drawn. */
++  private fun rise() {
++    val old = view ?: return
++    view = null
++    val made = add(rule.part)
++    if (made == null) {
++      view = old
++      return
++    }
++    leaving.add(old)
++    val gone = { if (leaving.remove(old)) drop(old) }
++    if (Build.VERSION.SDK_INT >= 29 && awake) made.viewTreeObserver.registerFrameCommitCallback { main.post(gone) }
++    main.postDelayed(gone, 120)
++  }
++
++  private fun drop(v: View) {
++    v.animate().cancel()
++    runCatching { windows().removeViewImmediate(v) }
++  }
++
++  private fun windows() = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
++
++  // ---- The light in the room ----
++
++  private fun listen() {
++    if (listening || sensor == null) return
++    listening = runCatching { sensors?.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL, main) == true }.getOrDefault(false)
++  }
++
++  private fun deaf() {
++    main.removeCallbacks(asking)
++    if (listening) runCatching { sensors?.unregisterListener(this) }
++    listening = false
++  }
++
++  override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
++
++  override fun onSensorChanged(event: SensorEvent?) {
++    rule.read(event?.values?.firstOrNull() ?: return, SystemClock.uptimeMillis())
++    ask()
++  }
++
++  /** No further reading comes while the light stays the same: asked again until it has lasted. */
++  private fun ask() {
++    main.removeCallbacks(asking)
++    if (!listening) return
++    val was = rule.chosen
++    if (rule.settle(SystemClock.uptimeMillis(), byItself())) {
++      if (was != rule.chosen) keep()
++      show()
++    }
++    if (listening && rule.waits) main.postDelayed(asking, ASK_MS)
++  }
++
++  companion object {
++    private const val TAG = "PhoneThemes"
++    const val SETTING = "setting:extraDim"
++    const val BY_ITSELF = "setting:extraDimAuto"
++    private const val FADE_MS = 450L
++    private const val ASK_MS = 250L
++    /** As far up the brightness bar as this, the person wants light. */
++    private const val BRIGHT = 0.3f
++
++    @Volatile
++    private var current: ExtraDim? = null
++
++    /** Another window of the launcher's has just come over everything. Main thread. */
++    fun over() {
++      val own = current ?: return
++      if (!own.on) return
++      own.main.removeCallbacks(own.rising)
++      own.main.post(own.rising)
++    }
++
++    /** A picture of the whole screen without the dark over it: its colours are looked at, or it is laid over the screen. */
++    fun clear(whole: Bitmap): Bitmap {
++      val part = current?.view?.alpha ?: return whole
++      if (part < 0.02f || Build.VERSION.SDK_INT < 28) return whole
++      return runCatching {
++        val k = 1f / (1f - part)
++        val light = Paint().apply { colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setScale(k, k, k, 1f) }) }
++        val drawing = Picture()
++        drawing.beginRecording(whole.width, whole.height).drawBitmap(whole, 0f, 0f, light)
++        drawing.endRecording()
++        Bitmap.createBitmap(drawing, whole.width, whole.height, Bitmap.Config.HARDWARE)
++      }.getOrDefault(whole)
++    }
++  }
++}
++
++/** When it is dark enough for it, and when no more. Nothing of Android in here. */
++internal class DimRule {
++  /** Switched on by the person, and by the dark. */
++  var chosen = false
++  var came = false
++    private set
++  /** The person switched it off in the dark: not again before there was light. */
++  private var refused = false
++  private var lux = Float.NaN
++  private var zone = 0
++  private var since = 0L
++
++  /** How much of the light it takes, 0 to 1. */
++  val part get() = if (chosen) CHOSEN else if (came) CAME else 0f
++
++  fun press(on: Boolean) {
++    if (!on && (came || lux < ROOM)) refused = true
++    chosen = on
++    came = false
++  }
++
++  /** The screen is off: the light there is then is not known. */
++  fun rest() {
++    lux = Float.NaN
++    zone = 0
++  }
++
++  fun read(lux: Float, now: Long) {
++    if (lux.isNaN() || lux < 0) return
++    this.lux = lux
++    val next = if (lux < DARK) 1 else if (lux < ROOM) 2 else if (lux < DAY) 3 else 4
++    if (next != zone) {
++      // From a room out into the day it has been light all along, and only the day begins.
++      zone = next
++      since = now
++    }
++  }
++
++  /** Whether anything has changed. [byItself]: it may come without being asked for. */
++  fun settle(now: Long, byItself: Boolean): Boolean {
++    val was = part
++    if (came && !byItself) came = false
++    val lasts = now - since
++    when (zone) {
++      1 -> if (lasts >= DARK_MS && byItself && !refused && !chosen) came = true
++      3 -> if (lasts >= LIGHT_MS) {
++        came = false
++        refused = false
++      }
++      4 -> if (lasts >= LIGHT_MS) {
++        came = false
++        refused = false
++        chosen = false
++      }
++    }
++    return part != was
++  }
++
++  /** To be asked again although no reading comes. */
++  val waits get() = (zone == 1 && !came && !chosen && !refused) || (zone >= 3 && (came || refused)) || (zone == 4 && chosen)
++
++  private companion object {
++    const val CHOSEN = 0.55f
++    const val CAME = 0.4f
++    /** Light in lux: a dark room; more than a lamp far away; by the window, or outside. */
++    const val DARK = 1.5f
++    const val ROOM = 8f
++    const val DAY = 1000f
++    /** A hand over the sensor, or a pocket, is dark for a moment too. */
++    const val DARK_MS = 4000L
++    const val LIGHT_MS = 1000L
++  }
++}
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Island.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Island.kt
+index cad506d..613655f 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Island.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Island.kt
+@@ -25,7 +25,7 @@ import kotlin.math.sin
+ /** One thing that is running, as the pill round the camera shows it. All of it comes from the app's own notification. */
+ internal class Act(var id: String) {
+   /** One of the card's buttons. */
+-  class Key(val words: String, val red: Boolean = false, val faint: Boolean = false, val green: Boolean = false, val press: () -> Unit)
++  class Key(val words: String, val red: Boolean = false, val faint: Boolean = false, val green: Boolean = false, val yellow: Boolean = false, val press: () -> Unit)
+ 
+   /** The song that is on. Times in thousandths of a second. */
+   class Song(val on: Boolean, val at: Long, val since: Long, val rate: Float, val long: Long, val move: ((Long) -> Unit)?) {
+@@ -36,7 +36,7 @@ internal class Act(var id: String) {
+   }
+ 
+   var app = ""
+-  /** "music", "calls", "timers", "downloads", "directions" or "live" (food, a cab, a score): as they are chosen by in Settings. */
++  /** "music", "calls", "timers", "downloads", "directions", "live" (food, a cab, a score) or "battery": as they are chosen by in Settings. */
+   var kind = "live"
+   /** A call comes before everything else. */
+   var call = false
+@@ -534,7 +534,8 @@ internal class Island(private val context: Context, private val home: Home) {
+     val size = at(12.5f, 17f, large(a)) * fits
+     val x = w - at(9f, 18f, 20f)
+     val y = at(14.5f, 36.5f, 43f)
+-    val much = if (load) strength * part(b * 2 - 1) else strength
++    // The card of a low battery says it in its own words.
++    val much = if (load) strength * part(b * 2 - 1) else if (a.kind == "battery") strength * (1 - part(b * 2 - 1)) else strength
+     if (says.isNotEmpty()) return words(c, says, x, foot(y, size), size, if (b > 0.5f) 500 else 600, much, a.colour, Paint.Align.RIGHT)
+     if (load) return
+     // It runs, and its app says nothing in few words: a small light.
+@@ -623,10 +624,10 @@ internal class Island(private val context: Context, private val home: Home) {
+       c.save()
+       c.translate(at.x + at.wide / 2, at.y + 19)
+       c.scale(k, k)
+-      rounded(c, -at.wide / 2, -19f, at.wide, 38f, 19f, ink(if (key.red) RED else if (key.green) GREEN else if (press == i) PRESSED else KEY, strength))
++      rounded(c, -at.wide / 2, -19f, at.wide, 38f, 19f, ink(if (key.red) RED else if (key.green) GREEN else if (key.yellow) YELLOW else if (press == i) PRESSED else KEY, strength))
+       var size = 14.5f
+       while (size > 12f && pen(600, size).measureText(key.words) > at.wide - 20) size -= 0.5f
+-      words(c, key.words, 0f, foot(0f, size), size, 600, strength, side = Paint.Align.CENTER, room = at.wide - 16)
++      words(c, key.words, 0f, foot(0f, size), size, 600, strength, if (key.yellow) Color.BLACK else Color.WHITE, Paint.Align.CENTER, at.wide - 16)
+       c.restore()
+     }
+   }
+@@ -1007,6 +1008,7 @@ internal class Island(private val context: Context, private val home: Home) {
+     val KEY = Color.argb(38, 255, 255, 255)
+     val PRESSED = Color.argb(64, 255, 255, 255)
+     val RED = Color.rgb(255, 69, 58)
++    val YELLOW = Color.rgb(255, 214, 10)
+     val GREEN = Color.rgb(40, 178, 76)
+   }
+ }
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+index c612a5d..d3de878 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+@@ -267,6 +267,9 @@ class LauncherKitModule : Module() {
+     Function("supportsBluetoothBattery") { true }
+     Function("supportsBlackBar") { true }
+     Function("supportsVolumeKeys") { true }
++    // "Extra dim" in the Control Center, and "Low battery" in the pill.
++    Function("supportsExtraDim") { true }
++    Function("supportsLowBattery") { true }
+     // How tall the status bar is, in dp. Pages keep this much room when the launcher draws it and Android's is away.
+     Function("statusBarHeight") { StatusStrip.heightOf(context) / context.resources.displayMetrics.density.toDouble() }
+     Function("isLockServiceOn") { LockScreenService.isOn(context) }
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockCover.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockCover.kt
+index 9e43c29..74fd823 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockCover.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockCover.kt
+@@ -119,6 +119,7 @@ internal class LockCover(private val service: LockScreenService, private val tur
+       windows().addView(made, params)
+       // The time and the battery go on above it.
+       OwnScreens.strip?.over()
++      ExtraDim.over()
+       main.postDelayed(tick, TICK_MS)
+     }.onFailure {
+       view = null
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt
+index 3e6fdf6..7d52643 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt
+@@ -18,6 +18,7 @@ import android.os.Handler
+ import android.os.Looper
+ import android.os.PowerManager
+ import android.os.SystemClock
++import android.view.MotionEvent
+ import android.view.View
+ import android.view.ViewGroup
+ import android.view.ViewTreeObserver
+@@ -43,6 +44,11 @@ class LockScreenActivity : ReactActivity() {
+   private var watching = false
+   /** Android's own unlock was asked for: its PIN pad stops this screen, and must not be covered again. */
+   private var unlocking = false
++  private var askedAt = 0L
++  private val swipe by lazy {
++    // The page hears of the same swipe as a rule, and asks by itself.
++    LockSwipe(window.decorView) { handler.postDelayed({ if (!left) unlock() }, 40) }
++  }
+   private val made = SystemClock.uptimeMillis()
+   /** When its page was first drawn, 0 before that. */
+   private var drawnAt = 0L
+@@ -163,18 +169,31 @@ class LockScreenActivity : ReactActivity() {
+   @Deprecated("Back is handled here on purpose")
+   override fun onBackPressed() {}
+ 
++  override fun dispatchTouchEvent(event: MotionEvent): Boolean {
++    runCatching { swipe.see(event) }
++    return super.dispatchTouchEvent(event)
++  }
++
+   /** Android's own unlock: its fingerprint, face or PIN prompt, or straight through on a phone without a lock. */
+-  fun unlock(then: () -> Unit = {}) {
++  fun unlock(then: (() -> Unit)? = null) {
++    val now = SystemClock.uptimeMillis()
++    // One swipe, heard of twice.
++    if (then == null && unlocking && now - askedAt < ONCE_MS) return
++    askedAt = now
++    ask(then, 0)
++  }
++
++  private fun ask(then: (() -> Unit)?, tries: Int) {
+     val km = getSystemService(KeyguardManager::class.java)
+     if (km == null || !km.isKeyguardLocked || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+-      then()
++      then?.invoke()
+       leave()
+       return
+     }
+     unlocking = true
+     km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+       override fun onDismissSucceeded() {
+-        then()
++        then?.invoke()
+         leave()
+       }
+ 
+@@ -183,8 +202,14 @@ class LockScreenActivity : ReactActivity() {
+         unlocking = false
+       }
+ 
++      // Android would not hear of it just then, as with this screen not quite in front yet: once more. After that it makes
++      // way for the phone's own lock screen: nobody is kept out by a fault here.
+       override fun onDismissError() {
+-        unlocking = false
++        android.util.Log.w("PhoneThemes", "Lock screen: the phone did not ask to unlock, ${if (tries < TRIES) "again" else "its own is let through"}")
++        unlocking = tries >= TRIES
++        if (left || isFinishing) return
++        if (tries < TRIES) handler.postDelayed({ if (!left && !unlocking && locked(this@LockScreenActivity)) ask(then, tries + 1) }, 250)
++        else moveTaskToBack(true)
+       }
+     })
+   }
+@@ -227,6 +252,8 @@ class LockScreenActivity : ReactActivity() {
+     private val main = Handler(Looper.getMainLooper())
+ 
+     private const val FADE_MS = 240L
++    private const val ONCE_MS = 800L
++    private const val TRIES = 2
+     private const val PAGE_VIEWS = 16
+     /** Its pictures follow its words by a moment. */
+     private const val PICTURES_MS = 90L
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenService.kt
+index 08a526c..940d9ca 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenService.kt
+@@ -31,6 +31,10 @@ class LockScreenService : AccessibilityService() {
+   /** The automatic brightness. */
+   var light: AutoLight? = null
+     private set
++  /** Darker than the lowest brightness. */
++  var dim: ExtraDim? = null
++    private set
++  private var low: LowBattery? = null
+   private var cover: LockCover? = null
+   /** The screen went dark, and nothing said yet that it is lit again; and when that was last told. */
+   private var isDark = false
+@@ -85,6 +89,7 @@ class LockScreenService : AccessibilityService() {
+     runCatching { strip?.screen(awake = false) }
+     volume?.stop()
+     runCatching { light?.screen(false) }
++    runCatching { dim?.screen(false) }
+     topSwipe?.sync(off = true)
+     LockScreenActivity.screenOff(this)
+     cover?.dark()
+@@ -95,6 +100,7 @@ class LockScreenService : AccessibilityService() {
+     isDark = false
+     cover?.lit()
+     runCatching { light?.screen(true) }
++    runCatching { dim?.screen(true) }
+     runCatching { strip?.screen(awake = true) }
+     topSwipe?.sync()
+     // Woken to the phone's own lock screen, the launcher's having been closed meanwhile.
+@@ -140,6 +146,10 @@ class LockScreenService : AccessibilityService() {
+     if (cover == null) cover = LockCover(this) { dark -> if (dark) dark() else lit() }.also { it.start() }
+     if (reminder == null) reminder = ChargeReminder(this).also { runCatching { it.register() } }
+     if (light == null) light = AutoLight(this).also { made -> runCatching { made.start(!isDark) } }
++    // Its window went with the first connection, too.
++    if (anew) dim?.let { was -> runCatching { was.stop() }; dim = null }
++    if (dim == null) dim = ExtraDim(this).also { made -> runCatching { made.start(!isDark) } }
++    if (low == null) low = LowBattery(this).also { runCatching { it.register() } }
+     runCatching { RecentsOverride.ready(this) }
+     HomeEdge.soon()
+   }
+@@ -173,6 +183,10 @@ class LockScreenService : AccessibilityService() {
+     charging.remove()
+     reminder?.let { runCatching { unregisterReceiver(it) } }
+     reminder = null
++    runCatching { dim?.stop() }
++    dim = null
++    low?.let { runCatching { it.stop() } }
++    low = null
+     runCatching { light?.stop() }
+     light = null
+     if (watching) runCatching { unregisterReceiver(screen) }
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockSwipe.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockSwipe.kt
+new file mode 100644
+index 0000000..64ced0d
+--- /dev/null
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockSwipe.kt
+@@ -0,0 +1,91 @@
++package expo.modules.launcherkit
++
++import android.view.MotionEvent
++import android.view.VelocityTracker
++import android.view.View
++import android.view.ViewGroup
++import android.widget.ScrollView
++import kotlin.math.abs
++
++/**
++ * The swipe up on the lock screen, seen by the window itself. The page listens for it too, but does not get all of it (the
++ * owner, 31 Dec: "Some times I am unable to swipe up"): one from the very foot is taken away by Android as its own way home,
++ * and a list of notifications with more than fits kept every swipe on it, also at its end. It only looks; every touch goes on.
++ */
++internal class LockSwipe(private val page: View, private val up: () -> Unit) {
++  private val density = page.resources.displayMetrics.density
++  private var fromX = 0f
++  private var fromY = 0f
++  private var lastX = 0f
++  private var lastY = 0f
++  private var alone = false
++  private var speed: VelocityTracker? = null
++  /** The list under the finger, and how far it was scrolled as the finger came down. */
++  private var list: ScrollView? = null
++  private var listAt = 0
++
++  fun see(e: MotionEvent) {
++    when (e.actionMasked) {
++      MotionEvent.ACTION_DOWN -> {
++        fromX = e.rawX
++        fromY = e.rawY
++        alone = true
++        speed?.recycle()
++        speed = VelocityTracker.obtain()
++        list = listUnder(page, e.rawX, e.rawY)
++        listAt = list?.scrollY ?: 0
++      }
++      MotionEvent.ACTION_POINTER_DOWN -> alone = false
++    }
++    if (e.actionMasked != MotionEvent.ACTION_CANCEL) {
++      lastX = e.rawX
++      lastY = e.rawY
++      speed?.addMovement(e)
++    }
++    when (e.actionMasked) {
++      MotionEvent.ACTION_UP -> {
++        speed?.computeCurrentVelocity(1)
++        // What the list went along with was for the list.
++        if (alone && goesUp(way() - ((list?.scrollY ?: 0) - listAt), -(speed?.yVelocity ?: 0f))) up()
++        end()
++      }
++      // Android took it for itself, which it does with what begins at its own edge.
++      MotionEvent.ACTION_CANCEL -> {
++        if (alone && fromY > page.height - FOOT * density && way() > BEGUN * density && way() > abs(lastX - fromX)) up()
++        end()
++      }
++    }
++  }
++
++  private fun way() = fromY - lastY
++
++  private fun goesUp(way: Float, fast: Float) =
++    way > abs(lastX - fromX) && (way > page.height * FAR || (way > SHORT * density && fast > FAST * density))
++
++  private fun end() {
++    speed?.recycle()
++    speed = null
++    list = null
++    alone = false
++  }
++
++  /** One that has more than fits. */
++  private fun listUnder(of: View, x: Float, y: Float): ScrollView? {
++    if (of.visibility != View.VISIBLE || of !is ViewGroup) return null
++    for (i in of.childCount - 1 downTo 0) listUnder(of.getChildAt(i), x, y)?.let { return it }
++    if (of !is ScrollView || !(of.canScrollVertically(1) || of.canScrollVertically(-1))) return null
++    val at = IntArray(2)
++    of.getLocationOnScreen(at)
++    return of.takeIf { x >= at[0] && x < at[0] + of.width && y >= at[1] && y < at[1] + of.height }
++  }
++
++  private companion object {
++    /** As far as in LockScreen.tsx: a part of the screen's height; or shorter (dp) and quick (dp in a thousandth of a second). */
++    const val FAR = 0.12f
++    const val SHORT = 36f
++    const val FAST = 0.4f
++    /** Android's own edge at the foot, in dp, and how far it lets a finger go before it takes it. */
++    const val FOOT = 56f
++    const val BEGUN = 4f
++  }
++}
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LowBattery.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LowBattery.kt
+new file mode 100644
+index 0000000..b579053
+--- /dev/null
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LowBattery.kt
+@@ -0,0 +1,120 @@
++package expo.modules.launcherkit
++
++import android.content.BroadcastReceiver
++import android.content.Context
++import android.content.Intent
++import android.content.IntentFilter
++import android.graphics.Color
++import android.os.BatteryManager
++import android.os.Handler
++import android.os.Looper
++import android.os.PowerManager
++import android.os.SystemClock
++import android.provider.Settings
++
++/**
++ * At 20 % and again at 10 % the pill round the camera says so, small and in red. Its card, after a tap, has the phone's battery
++ * saver on it. It goes on the charger, with "Not now", or by itself after a while.
++ */
++class LowBattery(private val service: LockScreenService) : BroadcastReceiver() {
++  private val main = Handler(Looper.getMainLooper())
++  private val rule = LowRule()
++  private val over = Runnable { put(0) }
++
++  override fun onReceive(c: Context?, intent: Intent?) {
++    intent ?: return
++    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
++    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
++    if (level < 0 || scale <= 0) return
++    val percent = level * 100 / scale
++    when (rule.see(percent, intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0)) {
++      LowRule.Say.NOW -> {
++        since = SystemClock.elapsedRealtime()
++        put(percent)
++        main.removeCallbacks(over)
++        main.postDelayed(over, SHOW_MS)
++      }
++      LowRule.Say.GO -> put(0)
++      LowRule.Say.STAY -> if (left > 0) put(percent)
++    }
++  }
++
++  fun register() {
++    current = this
++    service.registerReceiver(this, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
++  }
++
++  fun stop() {
++    if (current === this) current = null
++    main.removeCallbacks(over)
++    left = 0
++    service.unregisterReceiver(this)
++  }
++
++  private fun put(percent: Int) {
++    if (percent == left) return
++    left = percent
++    if (percent == 0) main.removeCallbacks(over)
++    Running.current?.anew()
++  }
++
++  private fun save() {
++    OwnScreens.strip?.fold()
++    put(0)
++    fun page() = runCatching { service.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
++    // Its own switch among the phone's quick settings; where that is not found, the phone's page for it.
++    val asked = runCatching { QuickTap.press(service, "batterySaver", null) { main.postDelayed({ if (!saving(service)) page() }, 1500) } }.getOrDefault("failed")
++    if (asked != "ok") page()
++  }
++
++  companion object {
++    private const val SHOW_MS = 10 * 60_000L
++    private val RED = Color.rgb(255, 69, 58)
++
++    @Volatile private var current: LowBattery? = null
++    /** What is left in percent while it is to be seen, else 0. */
++    @Volatile private var left = 0
++    @Volatile private var since = 0L
++
++    private fun saving(context: Context) = context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
++
++    /** For the pill, while there is something to say. */
++    internal fun act(context: Context, px: Int): Act? {
++      val own = current ?: return null
++      val percent = left
++      if (percent <= 0) return null
++      val a = Act("battery")
++      a.kind = "battery"
++      a.icon = Pic(AppIcons.battery(px, RED))
++      a.colour = RED
++      a.value = "$percent%"
++      a.title = "Low battery"
++      a.text = "$percent% left"
++      val no = Act.Key("Not now") { own.main.post { OwnScreens.strip?.fold(); own.put(0) } }
++      a.keys = if (saving(context)) listOf(no) else listOf(Act.Key("Battery Saver", yellow = true) { own.main.post { own.save() } }, no)
++      a.since = since
++      return a
++    }
++  }
++}
++
++/** Once at 20 %, once at 10 %, and anew only after the charger. Nothing of Android in here. */
++internal class LowRule {
++  enum class Say { NOW, STAY, GO }
++  private var first = true
++  private var told = 100
++
++  fun see(percent: Int, plugged: Boolean): Say {
++    val mark = if (percent <= 10) 10 else if (percent <= 20) 20 else 100
++    val was = told
++    val begins = first
++    first = false
++    if (plugged || mark == 100) {
++      told = 100
++      return Say.GO
++    }
++    told = minOf(was, mark)
++    // It was low before anyone looked: the phone itself has said so then.
++    return if (mark < was && !begins) Say.NOW else Say.STAY
++  }
++}
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PhoneRecorder.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PhoneRecorder.kt
+index 97dba81..6584297 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PhoneRecorder.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PhoneRecorder.kt
+@@ -254,7 +254,7 @@ internal object PhoneRecorder {
+       runCatching {
+         service.takeScreenshot(Display.DEFAULT_DISPLAY, { it.run() }, object : AccessibilityService.TakeScreenshotCallback {
+           override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+-            got.offer(runCatching { result.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, result.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false) } }.getOrNull() ?: false)
++            got.offer(runCatching { result.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, result.colorSpace)?.let(ExtraDim::clear)?.copy(Bitmap.Config.ARGB_8888, false) } }.getOrNull() ?: false)
+           }
+ 
+           // Asked twice within a third of a second, as the bar has just looked too.
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
+index f4388a3..8a5355f 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
+@@ -215,7 +215,7 @@ object QuickTap {
+       service.takeScreenshot(Display.DEFAULT_DISPLAY, service.mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
+         override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+           val shot = runCatching {
+-            result.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, result.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false) }
++            result.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, result.colorSpace)?.let(ExtraDim::clear)?.copy(Bitmap.Config.ARGB_8888, false) }
+           }.getOrNull()
+           bare = false
+           if (shot != null) then(shot) else copy(service, screen, then)
+@@ -299,6 +299,7 @@ object QuickTap {
+         service.getSystemService(WindowManager::class.java).addView(view, params)
+         cover = cover + view
+       }
++      ExtraDim.over()
+       Log.i(TAG, "Quick tap: covered, ${shot.width}x${shot.height}")
+       runCatching { OwnScreens.strip?.freeze(true, bare) }
+     }.onFailure { Log.w(TAG, "Quick tap: no cover: ${it.javaClass.simpleName}") }
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
+index 03f39ff..1840003 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
+@@ -1247,6 +1247,7 @@ internal object RecentApps : RecentsView.Owner {
+     return runCatching {
+       val from = SystemClock.uptimeMillis()
+       own.getSystemService(WindowManager::class.java).addView(v, params(own, STILL))
++      ExtraDim.over()
+       made = SystemClock.uptimeMillis() - from
+       view = v
+       service = own
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentsOverride.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentsOverride.kt
+index be5ff6a..97d5b36 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentsOverride.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentsOverride.kt
+@@ -190,6 +190,7 @@ object RecentsOverride {
+       val windows = service.getSystemService(WindowManager::class.java) ?: return
+       windows.addView(view, params)
+       cover = windows to view
++      ExtraDim.over()
+       OwnScreens.strip?.curtain(true)
+       main.postDelayed(lift, 1200)
+     }
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt
+index f9f9115..f44daa9 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt
+@@ -129,6 +129,9 @@ internal class Running(private val context: Context, private val told: Told) {
+     worker?.post { runCatching(what).onFailure { Log.w(TAG, "Pill: ${it.javaClass.simpleName} ${it.message}") } }
+   }
+ 
++  /** Something of the launcher's own that stands in the pill has changed. */
++  fun anew() = later { soon(0) }
++
+   /** Everything there is, afresh: at the start, when Android gives access again, and as the phone is woken. */
+   fun read() = later {
+     val service = NotificationCenterService.instance
+@@ -797,8 +800,10 @@ internal class Running(private val context: Context, private val told: Told) {
+     }
+     if (Ringing.on && Ringing.alone && notes.values.none { it.act?.alarm == true }) unseenAlarm().let { if (it.app !in hidden) byId[it.id] = it }
+     val song = if (look.shows("music")) music()?.takeIf { it.app !in hidden } else null
+-    val acts = (byId.values + listOfNotNull(song)).sortedBy { it.since }
+-    remember(acts)
++    val apps = byId.values + listOfNotNull(song)
++    remember(apps)
++    val low = if (look.shows("battery")) LowBattery.act(context, bigSize) else null
++    val acts = (apps + listOfNotNull(low)).sortedBy { it.since }
+ 
+     val shown = byId.keys
+     val rest = notes.values.filter { it.seen && it.icon != null && (it.act == null || it.act.id !in shown) && !(it.media && song?.app == Copies.packageOf(it.app)) }
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusParts.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusParts.kt
+index e13ebaa..9e7f235 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusParts.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusParts.kt
+@@ -256,6 +256,23 @@ internal object AppIcons {
+   /** What runs is a recording: a dot in a ring, as on every recorder. */
+   fun recording(px: Int, colour: Int): Bitmap = keep("recording/$px/$colour") { symbol(px, colour, RECORD) }
+ 
++  /** An empty battery with a little in it, on nothing. */
++  fun battery(px: Int, colour: Int): Bitmap = keep("battery/$px/$colour") {
++    val made = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
++    val canvas = Canvas(made)
++    canvas.scale(px / 24f, px / 24f)
++    val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++      color = colour
++      style = Paint.Style.STROKE
++      strokeWidth = 1.7f
++    }
++    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colour }
++    canvas.drawRoundRect(1.6f, 6.6f, 20f, 17.4f, 3.6f, 3.6f, line)
++    canvas.drawRoundRect(21.4f, 10f, 23f, 14f, 0.8f, 0.8f, fill)
++    canvas.drawRoundRect(3.9f, 8.9f, 7.5f, 15.1f, 1.3f, 1.3f, fill)
++    made
++  }
++
+   @Synchronized
+   private fun keep(key: String, make: () -> Bitmap) = kept.getOrPut(key, make)
+ 
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+index 56b18ef..85cdc0a 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+@@ -257,6 +257,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+     return runCatching {
+       windows.addView(made, params)
+       view = made
++      ExtraDim.over()
+       made
+     }.onFailure { Log.w(TAG, "Status bar: couldn't be shown (${it.javaClass.simpleName})") }.getOrNull()
+   }
+@@ -429,9 +430,11 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+         at.top <= 0 && at.width() >= size.wide * 0.9 && at.height() >= size.tall * 0.9
+       }
+     }.getOrNull()
++    // One window's own picture has nothing over it.
++    val alone = window != null
+     val shot = object : AccessibilityService.TakeScreenshotCallback {
+       override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+-        val picture = runCatching { result.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, result.colorSpace) } }.getOrNull()
++        val picture = runCatching { result.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, result.colorSpace) } }.getOrNull()?.let { if (alone) it else ExtraDim.clear(it) }
+         val late = runCatching { RecentApps.isPhonesPage(service, window ?: service.windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.maxByOrNull { it.layer }) }.getOrDefault(false)
+         main.post { then(picture.takeUnless { late }) }
+       }
+@@ -724,7 +727,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+     ahead = null
+     val tall = size.bar + (BELOW_DP * density).toInt()
+     worker.execute {
+-      val shot = Shot(0, tall, null) { rows, _ ->
++      val window = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) frontWindow() else null
++      val shot = Shot(0, tall, null, window == null) { rows, _ ->
+         val look = rows?.let { lookOf(it, size.bar / 2) } ?: return@Shot
+         ahead = look
+         aheadAt = SystemClock.uptimeMillis()
+@@ -736,7 +740,6 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+         frost(centre)
+       }
+       runCatching {
+-        val window = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) frontWindow() else null
+         if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) service.takeScreenshotOfWindow(window, worker, shot)
+         else service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, shot)
+       }
+@@ -1440,7 +1443,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+   private fun shoot(window: Int, tall: Int, card: String? = null, then: (Bitmap?, Int) -> Unit) {
+     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return then(null, -1)
+     runCatching {
+-      service.takeScreenshotOfWindow(window, worker, Shot(0, tall, card, then))
++      service.takeScreenshotOfWindow(window, worker, Shot(0, tall, card, false, then))
+     }.onFailure { then(null, -1) }
+   }
+ 
+@@ -1454,7 +1457,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+       return look(200)
+     }
+     runCatching {
+-      service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, Shot(size.bar + 2, size.bar + 8, null) { rows, _ ->
++      service.takeScreenshot(Display.DEFAULT_DISPLAY, worker, Shot(size.bar + 2, size.bar + 8, null, true) { rows, _ ->
+         val look = rows?.let { lookOf(calm(Bitmap.createScaledBitmap(it, 24, 1, true)), 1) }
+         // All black over the lock screen: Android leaves a PIN pad out of pictures.
+         if (look == null || (panel && latest != null && look.colour == Color.BLACK)) done() else took(of, look)
+@@ -1472,13 +1475,13 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+     return Bitmap.createBitmap(IntArray(c.size) { if (other(c[it])) usual else c[it] }, row.width, 1, Bitmap.Config.ARGB_8888)
+   }
+ 
+-  private inner class Shot(private val top: Int, private val bottom: Int, private val card: String?, private val then: (Bitmap?, Int) -> Unit) : AccessibilityService.TakeScreenshotCallback {
++  private inner class Shot(private val top: Int, private val bottom: Int, private val card: String?, private val all: Boolean, private val then: (Bitmap?, Int) -> Unit) : AccessibilityService.TakeScreenshotCallback {
+     override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+       val rows = runCatching {
+         result.hardwareBuffer.use { buffer ->
+           Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)?.let { whole ->
+             card?.let { name -> runCatching { AppPictures.keep(name, whole, SystemClock.uptimeMillis()) } }
+-            cut(whole, top, bottom)
++            cut(if (all) ExtraDim.clear(whole) else whole, top, bottom)
+           }
+         }
+       }.getOrNull()
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/VolumeKeys.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/VolumeKeys.kt
+index 2cdb3b4..524decd 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/VolumeKeys.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/VolumeKeys.kt
+@@ -129,6 +129,7 @@ class VolumeKeys(private val service: AccessibilityService) {
+     params.windowAnimations = 0
+     params.title = "PhoneThemesVolume"
+     windows.addView(made, params)
++    ExtraDim.over()
+     bar = made
+     return made
+   }
