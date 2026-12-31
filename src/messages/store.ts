@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { noted } from '../support/errorLog';
-import { front, hasMessages, Native, onNative, type Chat } from './native';
+import { front, hasMessages, learn, Native, onNative, type Chat } from './native';
 
 /** Kept by this app itself; the phone's own store of messages has no place for them. */
 type Kept = {
@@ -68,7 +68,8 @@ export async function loadChats() {
 }
 
 /** Looked at again on every way back: another app may have been chosen meanwhile. */
-export function look() {
+export async function look() {
+  await learn();
   const ours = Native.isDefault();
   if (ours !== state.ours) put({ ours, chats: ours ? state.chats : null });
   if (ours) void loadChats();
@@ -81,12 +82,13 @@ export function begin() {
   put({ ...readKept(), ours: Native.isDefault() });
   onNative('changed', () => {
     // Nobody looks: the way back reads it anyway.
-    if (front()) look();
+    if (front()) void look();
     watchers.forEach((l) => l());
   });
-  onNative('front', (json) => json && look());
-  if (state.ours) Native.tidy().catch(() => {});
-  void loadChats();
+  onNative('front', (json) => json && void look());
+  void look().then(() => {
+    if (state.ours) Native.tidy().catch(() => {});
+  });
 }
 
 export function watch(l: () => void) {

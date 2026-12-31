@@ -11,7 +11,7 @@ import { toast } from '../dialer/toast';
 import { noted } from '../support/errorLog';
 import { Chat } from './Chat';
 import { List } from './List';
-import { askForMessages, openAppList } from './ask';
+import { askForMessages, letMessagesIn, openAppList } from './ask';
 import { Native, onNative, type Asked, type Chat as ChatOf, type Who } from './native';
 import { NewMessage } from './NewMessage';
 import { Glass, Icon, Slide } from './parts';
@@ -44,9 +44,11 @@ export function NotYet() {
         <View style={{ gap: 10, alignSelf: 'stretch' }}>
           <Text style={[styles.note, { color: c.dim }]}>{'Android did not ask? Choose it by hand:\n1. Open Android’s list.\n2. Tap “SMS app”.\n3. Choose “Phone Themes”.'}</Text>
           <Glass label="Open Android’s list" words="Open Android’s list" size={48} onPress={() => openAppList('Tap “SMS app”, then “Phone Themes”')} />
+          <Text style={[styles.note, { color: c.dim }]}>“SMS app” says “Phone Themes” already? Then only this is missing:</Text>
+          <Glass label="Allow messages" words="Allow messages" size={48} onPress={() => void letMessagesIn()} />
           {Native.mayBeRestricted() && (
             <>
-              <Text style={[styles.note, { color: c.dim }]}>Not in that list, or grey? Open the app’s page, tap the three dots at the top, then “Allow restricted settings”. No three dots: it is allowed already.</Text>
+              <Text style={[styles.note, { color: c.dim }]}>Not in that list? Open the app’s page, tap the three dots at the top, then “Allow restricted settings”.</Text>
               <Glass label="Open the app’s page" words="Open the app’s page" size={48} onPress={() => Native.openAppPage()} />
             </>
           )}

@@ -10,6 +10,7 @@ Parked now. The owner, 31 Dec: "If any apk is required include next build itself
   `StatusStripView.chooses` takes the first that has room: whole words, short words, the sign alone; on the right beside the camera, else on the left before the pill (with the pill always there and many icons there is often no room, and nothing shows).
   `BarRoom.kt` reads it all, only with the screen on, and opens the page or app at a tap (`TopSwipe.kt`). Weather: the widget's own reading, or fetched the same way into the same place. Missed calls are seen once the Phone app is open, the call is answered by a call, or their notification is put away.
   The page in Settings (`barRoom`) is in the JavaScript already and hidden until the app says `supportsBarRoom`. Tried on the computer: rules, words, weather, missed calls, changes and pictures of the bar (8 tests on a stand-in for Android); not on a phone. Least certain: ColorOS's time to full (else guessed from how fast it fills).
+- `messages-role.patch` (31 Dec): the Messages app asks for the role (`isRoleHeld`), as the Phone app does. `getDefaultSmsPackage` says no to the owner's phone although it is chosen (his picture of 1:43 pm: "SMS app: Phone Themes Launcher"). Likely, not proven: Android then also wants READ_CELL_BROADCASTS, which this app does not ask for. By air the same is told by the permissions that come with the role (`learn` in `src/messages/native.ts`). Compiled; not tried on a phone.
 
 ## In the APK of 31 Dec, evening ([download](https://github.com/MySoftwares1996/Phone-themes/actions/runs/52921105944/artifacts/18310974168), fingerprint ab989129; the owner: "Send the update, build APK and give me the download link"; computer checks only, nothing tried on a phone)
 
@@ -25,8 +26,8 @@ Parked now. The owner, 31 Dec: "If any apk is required include next build itself
 
 ## By air to the APK ab989129 (31 Dec, JavaScript only, computer checks only)
 
-- *"Use this app" in Messages did nothing* (the owner's film of 31 Dec, 1:30 pm, on ColorOS; "Allow restricted settings" was given already): Android's question for the message app closed itself a quarter of a second after the tap, unseen, and the theme's recent apps came over the page, so that the next tap fell on a card. Why Android closes it is not known (a "Don't ask again", or ColorOS).
-  `src/messages/ask.ts`: closed within 1.2 s, Android's page of default apps opens by itself with the words what to tap. `src/recentsInPlace.ts`: the theme's recent apps are not put over anything until the way back from there. If the app is not in that list either, the next thing to look at is a problem report.
+- *"Use this app" in Messages did nothing* (the owner's film of 31 Dec, 1:30 pm, and picture of 1:43 pm, on ColorOS): it was the message app already, so Android closed its question unseen; only this app did not know (see `messages-role.patch`). Meanwhile the theme's recent apps came over the page, so that the next tap fell on a card.
+  `learn` in `src/messages/native.ts` knows it by READ_SMS and RECEIVE_SMS, which come and go with the role. `src/messages/ask.ts`: closed within 1.2 s and still not the message app, Android's page of default apps opens with the words what to tap; "Allow messages" for a phone that keeps the permissions back. `src/recentsInPlace.ts`: no recent apps over Android's question and list.
 
 ## By air after the APK of 31 Dec, afternoon (JavaScript only, computer checks only)
 

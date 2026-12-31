@@ -1,5 +1,5 @@
 import { requireOptionalNativeModule } from 'expo';
-import { BackHandler } from 'react-native';
+import { BackHandler, PermissionsAndroid, type Permission } from 'react-native';
 
 /** One of the people of a chat. Without a name the number is not in the phone's contacts. */
 export type Who = { number: string; name: string | null; photo: string | null; star: boolean };
@@ -74,9 +74,28 @@ function parse<T>(json: string | null | undefined, or: T): T {
   }
 }
 
+/**
+ * The first APK with this app asks Android in a way that may say no to the message app itself (seen on ColorOS). The app never
+ * asks for these two by itself: they come with being the message app, and go with it.
+ */
+const COMES_WITH: Permission[] = ['android.permission.READ_SMS', 'android.permission.RECEIVE_SMS'];
+let has = false;
+/** To be asked before `isDefault`, wherever it may have changed. */
+export async function learn(): Promise<void> {
+  if (!N) return;
+  const all = await Promise.all(COMES_WITH.map((p) => PermissionsAndroid.check(p))).catch(() => [false]);
+  has = all.every(Boolean);
+}
+/** For a phone that has made it the message app and kept these back. False: Android does not even ask. */
+export async function letIn(): Promise<boolean> {
+  const said = await PermissionsAndroid.requestMultiple([...COMES_WITH, 'android.permission.SEND_SMS']);
+  await learn();
+  return !Object.values(said).includes('never_ask_again');
+}
+
 /** Calls just fail where the module is missing. */
 export const Native = {
-  isDefault: () => N?.isDefault() ?? false,
+  isDefault: () => (N?.isDefault() ?? false) || has,
   askDefault: () => N!.askDefaultAsync(),
   openDefaults: () => N?.openDefaults(),
   openAppPage: () => N?.openAppPage(),

@@ -1,12 +1,14 @@
 // The Messages app itself, worked by the names on it: list, chat, sending, later, codes. The phone side is a small copy.
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { Animated, AppState } from 'react-native';
+import { Animated, AppState, PermissionsAndroid } from 'react-native';
 
 import type { Asked, Chat, Message, Plan } from '../src/messages/native';
 import { treeOf, type Tree } from './settingsTree';
 
 const mockNow = Date.now();
 const mockWho = (number: string, name: string | null = null, star = false) => ({ number, name, photo: null, star });
+/** What comes with being the message app. */
+let mockGiven = false;
 const mockPhone = {
   ours: true,
   sent: [] as { text: string; to: string[]; at?: number; kind?: string }[],
@@ -63,7 +65,16 @@ async function open(asked?: Asked) {
 /** Words on the screen, also those put together from parts. */
 const sees = (text: string) => r.root.findAll((n) => typeof n.type === 'string' && [n.props.children].flat().filter((c) => typeof c === 'string').join('').includes(text)).length > 0;
 
+/** Android's own pages come and go: what is told of that. */
+function away() {
+  const states: ((s: string) => void)[] = [];
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, l: (s: string) => void) => { states.push(l); return { remove() {} }; }) as never);
+  return states;
+}
+
 beforeEach(() => {
+  mockGiven = false;
+  jest.spyOn(PermissionsAndroid, 'check').mockImplementation(async () => mockGiven);
   // Animations stand at their end at once.
   for (const kind of ['timing', 'spring'] as const) jest.spyOn(Animated, kind).mockImplementation(((v: Animated.Value, c: { toValue: number }) => ({ start: (done?: (e: { finished: boolean }) => void) => { v.setValue?.(c.toValue); done?.({ finished: true }); }, stop() {}, reset() {} })) as never);
   Object.assign(mockPhone, {
@@ -144,8 +155,7 @@ test('before the phone has made it the message app, it only asks', async () => {
 });
 
 test('Android closes its question unseen: its list opens by itself, and the recent apps stay away until the way back', async () => {
-  const states: ((s: string) => void)[] = [];
-  jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, l: (s: string) => void) => { states.push(l); return { remove() {} }; }) as never);
+  const states = away();
   const { setRecentsInPlace } = require('../src/recentsInPlace');
   setRecentsInPlace(true);
   Object.assign(mockPhone, { ours: false, asks: false });
@@ -178,4 +188,27 @@ test('a yes to the question: no list, and the recent apps are back at once', asy
   expect(mockPhone.lists).toBe(0);
   expect(mockPhone.recents).toEqual([true, false, true]);
   setRecentsInPlace(false);
+});
+
+test('it is the message app already, and only the old way of asking says no: the chats are there at once', async () => {
+  Object.assign(mockPhone, { ours: false, asks: false });
+  mockGiven = true;
+  await open();
+  expect(sees('DEMOBK')).toBe(true);
+  expect(mockPhone.lists).toBe(0);
+});
+
+test('chosen in the list, but not let in: it asks, and the chats come', async () => {
+  const states = away();
+  Object.assign(mockPhone, { ours: false, asks: false });
+  await open();
+  await s.tap('Use this app');
+  await settle();
+  jest.spyOn(PermissionsAndroid, 'requestMultiple').mockImplementation(async () => { mockGiven = true; return { 'android.permission.READ_SMS': 'granted' } as never; });
+  await s.tap('Allow messages');
+  await settle();
+  jest.spyOn(Date, 'now').mockReturnValue(mockNow + 60_000);
+  await act(async () => states.forEach((l) => l('active')));
+  await settle();
+  expect(sees('DEMOBK')).toBe(true);
 });

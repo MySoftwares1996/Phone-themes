@@ -1,5 +1,5 @@
 import {hasDialer, quiet} from './native';
-import {hasMessages, Native as Messages} from '../messages/native';
+import {hasMessages, learn, Native as Messages} from '../messages/native';
 import {loadPrefs} from './prefs';
 
 /** After the home screen has come to rest. */
@@ -11,9 +11,12 @@ export function makeDialerReady(): () => void {
   const timer = setTimeout(() => {
     loadPrefs();
     import('./root').catch(quiet);
-    if (hasMessages && Messages.isDefault()) {
-      import('../messages/root').catch(quiet);
-      import('../messages/store').then(m => m.begin()).catch(quiet);
+    if (hasMessages) {
+      void learn().then(() => {
+        if (!Messages.isDefault()) return;
+        import('../messages/root').catch(quiet);
+        import('../messages/store').then(m => m.begin()).catch(quiet);
+      });
     }
   }, RESTED_MS);
   return () => clearTimeout(timer);

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { feel } from '../../design/feel';
-import { askForMessages, openAppList } from '../../messages/ask';
+import { askForMessages, letMessagesIn, openAppList } from '../../messages/ask';
 import { hasMessages, Native } from '../../messages/native';
 import { keep, look, useMessages } from '../../messages/store';
 import { startApp } from '../../startApp';
@@ -16,8 +16,8 @@ export function MessageSettings() {
   const [sims] = useState(() => Native.sims());
   // Android's own question and list are other windows: looked at again on the way back.
   useEffect(() => {
-    look();
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && look());
+    void look();
+    const sub = AppState.addEventListener('change', (s) => void (s === 'active' && look()));
     return () => sub.remove();
   }, []);
   if (!hasMessages) return null;
@@ -42,6 +42,7 @@ export function MessageSettings() {
         <>
           <Card icons>
             <Row title="Switch did not work?" subtitle="Tap, then “SMS app”, then “Phone Themes”" icon="help" tint={TINTS.orange} onPress={() => openAppList('Tap “SMS app”, then “Phone Themes”')} chevron />
+            <Row title="Chosen there already?" subtitle="Then only this is missing: allow messages" icon="checkmark" tint={TINTS.green} onPress={() => void letMessagesIn()} chevron />
             <Row title="Not in that list?" subtitle="Tap, then the three dots at the top, “Allow restricted settings”. No three dots: it is allowed already" icon="list" tint={TINTS.grey} onPress={() => Native.openAppPage()} chevron />
           </Card>
         </>
