@@ -3,10 +3,12 @@ from cc2 import *
 def service(): return 'com.phonethemes.launcher' in g('enabled_accessibility_services','secure')
 def allow(app='~^Phone Themes'):
     """Android's page for the service: the line of ours, its switch, and yes."""
-    n=wait(app,25); 
+    n=wait(app,60)
     if not n: n=scroll_to(app)
-    if n and not next((x for x in names() if x.cls=='Switch'),None): R.tap(n.x,n.y); time.sleep(2.5)
-    w=next((x for x in names() if x.cls=='Switch' or x.name.startswith('Use ')),None); w and (R.tap(w.x,w.y),time.sleep(2.5)); a=find('~^(Allow|ALLOW|Turn on|OK)$'); a and (R.tap(a.x,a.y),time.sleep(2))
+    use=lambda: next((x for x in names() if x.name.startswith('Use ')),None) or next((x for x in names() if x.cls=='Switch'),None)
+    w=until(use,12,1.5)
+    if n and not w: R.tap(n.x,n.y); w=until(use,60,1.5)
+    if w and w is not True: R.tap(w.x,w.y); a=until(lambda: find('~^(Allow|ALLOW|Turn on|OK)$'),25,1.5); a and a is not True and (R.tap(a.x,a.y),time.sleep(3))
 def battery():
     b=Sheet('s-battery',7); sh(f'dumpsys deviceidle whitelist -{P}'); first(); go_to('Phone check'); time.sleep(1); b.add(still(6),'Phone check'); n=find('~^Battery saving'); says(n,'start/battery is asked for',n and n.name); R.tap(n.x,n.y); time.sleep(4); b.add(still(10),'Android’s page'); print(top(),[x.name for x in names() if x.name][:16])
     says('settings' in top().lower(),'start/battery',top()); sh(f'dumpsys deviceidle whitelist +{P}'); back(); time.sleep(2); back(); time.sleep(1); until(lambda: 'MainActivity' in top(),20); time.sleep(1.5); 

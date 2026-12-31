@@ -1,0 +1,1 @@
+package android.hardware.input; public final class InputManagerGlobal { public static InputManagerGlobal getInstance() { return null; } public android.view.InputMonitor monitorGestureInput(String name, int display) { return null; } }

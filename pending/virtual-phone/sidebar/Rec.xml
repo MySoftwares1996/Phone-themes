@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.oplus.screenrecorder" android:versionCode="1" android:versionName="1">
+  <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="33"/>
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+  <queries><package android:name="com.oplus.screenrecorder"/></queries>
+  <application android:label="Screen recording"><activity android:name="com.example.bar.Rec" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar"/></application>
+</manifest>

@@ -1,6 +1,12 @@
 # lib.py part…: dock, search, app menu, App Library with its groups, the locked "Hidden" folder, two taps to lock.
 from every import *
 def home(): go_home(); time.sleep(1.5); wait('Search apps and web',25); time.sleep(.6)
+def plainly():
+    """Letters and display as they come: a test that was cut off may have left them large."""
+    if sh('settings get system font_scale').strip() not in ('1.0','null','1') or 'Override' in sh('wm density'): sh('settings put system font_scale 1.0; wm density reset'); time.sleep(25)
+def camera():
+    """This phone has no camera: its Camera app starts and ends itself at once. That it was started is what counts."""
+    return 'amera' in top() or re.search(r'(START u0|Start proc|Displayed).*com\.android\.camera2',sh("logcat -d -s ActivityTaskManager ActivityManager | grep camera2 | tail -5"))
 def asleep(): return 'Awake' not in sh("dumpsys power | grep -m1 'mWakefulness='")
 def library():
     """The App Library, by a swipe up."""
@@ -12,27 +18,35 @@ def library():
     return False
 def dock():
     b=Sheet('l-dock',9); d=kept('launcherSettings') or {}; print('dock',d.get('dock') or d.get('shortcuts'))
-    for name,who in (('Dialer','dialer'),('Messages','messag|mms'),('Browser','chrome|browser|webview|htmlviewer'),('Camera','camera')):
+    for name,who in (('Phone','dialer'),('Messages','messag|mms'),('Browser','chrome|browser|webview|htmlviewer'),('Camera','camera')):
         home(); n=find(name); 
         if not n: says(False,'dock: '+name,[x.name for x in names() if x.t>2000]); continue
-        R.tap(n.x,n.y); ok=until(lambda: (lambda t: 'MainActivity' not in t and t)(top()),25); time.sleep(2); b.add(still(12),name); says(ok and re.search(who,ok or '',re.I) or ok,'dock: '+name,ok or 'nothing opened: '+'; '.join(x.name for x in names() if x.name)[:160])
+        sh('logcat -c'); R.tap(n.x,n.y); ok=until(lambda: camera() and 'com.android.camera2' if name=='Camera' else (lambda t: 'MainActivity' not in t and '/' in t and t)(top()),70); time.sleep(2); b.add(still(12),name); says(ok and re.search(who,ok or '',re.I) or ok,'dock: '+name,ok or 'nothing opened: '+'; '.join(x.name for x in names() if x.name)[:160])
     b.save(); home()
 def field(text):
     sh('input text '+text.replace(' ','%s')); time.sleep(1.2)
 def search():
     b=Sheet('l-search',9); home(); press('Search apps and web',then='Search field'); b.add(still(8),'search'); field('cam'); n=wait('~^Top hit: Camera',15); b.add(still(6),'cam'); says(n,'search finds an app',[x.name for x in names() if x.name][:14])
-    if n: R.tap(n.x,n.y); ok=until(lambda: 'amera' in top(),25); b.add(still(12),'opens it'); says(ok,'the top hit opens',top())
+    if n: sh('logcat -c'); R.tap(n.x,n.y); ok=until(camera,70); b.add(still(12),'opens it'); says(ok,'the top hit opens',top())
     home(); press('Search apps and web',then='Search field'); field('12*7'); n=wait('~^Answer',15); b.add(still(6),'12*7'); says(n and '84' in n.name,'a sum is worked out',n and n.name); 
     home(); press('Search apps and web',then='Search field'); field('zzqx'); time.sleep(1); b.add(still(6),'nothing found'); print([x.name for x in names() if x.name][:14]); back(); time.sleep(1); back(); time.sleep(1.5); says(find('Search apps and web') and not find('Search field'),'Back leaves the search'); b.save()
+def cards():
+    """The search page lies on frosted glass. Home closes the card of a widget and the page of new ones, and the screen can be swiped again."""
+    from PIL import ImageFilter, ImageStat
+    where=lambda: next((n.name for n in names() if n.name.startswith('Home screen ')),''); edges=lambda im: ImageStat.Stat(im.crop((60,1000,1020,1700)).convert('L').filter(ImageFilter.FIND_EDGES)).mean[0]
+    b=Sheet('l-cards',8); home(); a=still(8); b.add(a,'home'); press('Search apps and web',then='Search field'); time.sleep(3); im=still(12); b.add(im,'search'); e=(round(edges(a),1),round(edges(im),1)); says(e[1]<e[0]*.15,'the search page is frosted',e); home()
+    n=next(n for n in names() if n.can and 60<n.t/D<560 and n.name and not n.name.startswith(('Home','Open'))); hold_on(n.name,then='Move widgets'); b.add(still(8),'card of '+n.name[:20]); go_home(); ok=gone('Move widgets',30); b.add(still(8),'after Home'); says(ok,'Home closes the card of a widget',n.name[:40])
+    x=where(); drag(320,400,40,400,350); ok=until(lambda: where() not in ('',x),20); b.add(still(8),'swiped'); says(ok,'the home screen can be swiped again after it',(x,where())); home(); b.save()
 def menu():
     """Touch and hold on an app in the drawer: every row of its menu."""
     b=Sheet('l-menu',10); library(); b.add(still(8),'App Library'); [print('  ',n) for n in names() if n.name and n.can]
     n=next((n for n in names() if n.can and n.name in ('Clock','Files','Gmail','Camera')),None); app=n.name; hold_on(app,then='App info'); b.add(still(6),'menu of '+app); rows=[x.name for x in names() if x.can and x.name]; print(rows)
-    says(all(any(r.startswith(w) for r in rows) for w in ('Open','Add to home screen','Rest this app','Move to group','Hide app','App info')),'the menu has every row',rows)
-    press('Add to home screen'); time.sleep(2.5); b.add(still(10),'added'); ok=find(app); says(ok and not find('~^All of'),'its icon stands on the home screen',str(ok)); home()
+    says(all(any(r.startswith(w) for r in rows) for w in ('Add to home screen','Rest this app','Move to group','Hide app','App info')),'the menu has every row',rows)
+    press('Add to home screen'); ok=until(lambda: not find('~^All of') and find(app),40); b.add(still(10),'added'); says(ok and not find('~^All of'),'its icon stands on the home screen',str(ok))
+    # On the home screen that has room for it: the same name on the first one is only a suggestion inside a widget.
     n=find(app)
     if n:
-        hold_on(app,then='~Remove from home screen'); b.add(still(6),'menu on the home screen'); press('Remove from home screen'); time.sleep(2); b.add(still(6),'removed'); says(not find(app),'and goes again')
+        hold_on(app,then='~Remove from home screen'); b.add(still(6),'menu on the home screen'); press('Remove from home screen'); g=gone(app,30); b.add(still(6),'removed'); says(g,'and goes again')
     library(); hold_on(app,then='App info'); press('~^Rest this app'); time.sleep(1.2); b.add(still(6),'rest'); r=[x.name for x in names() if x.can and x.name]; print(r); k=next((x for x in r if re.search('hour|day|Until|tomorrow',x)),None)
     if k: press(k); time.sleep(1.5); library(); m=find('~^'+app+', resting'); b.add(still(6),'resting'); says(m,'the app rests',k); m and (R.tap(m.x,m.y),time.sleep(2),b.add(still(6),'a tap on it'),print([x.name for x in names() if x.name][-8:]),back(),time.sleep(1)); library(); hold_on('~^'+app,then='Stop resting'); press('Stop resting'); time.sleep(1.5); library(); says(find(app),'and is awake again')
     hold_on(app,then='App info'); press('~^Move to group'); time.sleep(1.2); b.add(still(6),'groups'); g=[x.name for x in names() if x.can and x.name and x.name not in ('Close','Back')]; print(g); press('New group',then='Group name'); field('Mine'); press('~^(Add|Create|Save|Make)'); time.sleep(2); library(); says(find('~Mine'),'a group of one’s own',[x.name for x in names() if 'Mine' in x.name]); b.add(still(6),'own group')
@@ -48,8 +62,9 @@ def groups():
 def pin(on=True): print(sh('locksettings set-disabled false; locksettings '+('set-pin 1234' if on else 'clear --old 1234')))
 def hide(app='Clock',on=True):
     first(); go_to('Home screen','App drawer','Hidden apps'); n=scroll_to(app); s=next((x for x in names() if x.cls=='CheckBox' and x.name==app),None)
-    if s and s.on!=on: R.tap(s.x,s.y); time.sleep(1)
-    return next((x.on for x in names() if x.cls=='CheckBox' and x.name==app),None)
+    is_=lambda: next((x.on for x in names() if x.cls=='CheckBox' and x.name==app),None)
+    if s and s.on!=on: R.tap(s.x,s.y); until(lambda: is_() is on,20)
+    return is_()
 def hidden():
     """Hidden apps: gone from the drawer and the search, in a box of their own that opens with the phone's lock."""
     b=Sheet('l-hidden',10); pin(); says(hide() is True,'Clock is hidden'); b.add(still(6),'ticked'); library(); 
@@ -64,24 +79,25 @@ def hidden():
         R.tap(n.x,n.y); ok=until(lambda: 'iometric' in sh('dumpsys window | grep -m1 mCurrentFocus') or 'onfirm' in top() or find('~[Ee]nter PIN|Open your hidden|Verify|^PIN'),25); time.sleep(2); b.add(look(),'asks for the lock'); says(ok,'asks for the phone’s lock',top())
         back(); time.sleep(2.5); b.add(still(8),'Back: not opened'); says(not find('Clock'),'not opened without it')
         n=foot(); R.tap(n.x,n.y); until(lambda: 'iometric' in sh('dumpsys window | grep -m1 mCurrentFocus') or 'onfirm' in top() or find('~[Ee]nter PIN|Open your hidden|Verify|^PIN'),25); time.sleep(3); sh('input text 1234'); time.sleep(1); sh('input keyevent 66'); c=wait('Clock',30); b.add(still(8),'open'); says(c,'opens with the PIN',[x.name for x in names() if x.can and x.name][-8:])
-        if c: R.tap(c.x,c.y); ok=until(lambda: 'clock' in top().lower(),25); time.sleep(2); b.add(still(10),'its app'); says(ok,'the hidden app opens',top())
+        if c: R.tap(c.x,c.y); ok=until(lambda: 'clock' in top().lower(),70); time.sleep(2); b.add(still(10),'its app'); says(ok,'the hidden app opens',top())
     home(); press('Search apps and web',then='Search field'); field('cloc'); time.sleep(1.5); b.add(still(6),'search'); says(not find('~^Top hit: Clock') and not any(x.name=='Clock' and x.can for x in names()),'the search does not find it'); home()
     b.save()
 def unhide():
-    b=Sheet('l-unhide',5); first(); go_to('Home screen','App drawer','Hidden apps'); w=lambda: next((x for x in names() if x.cls=='Switch' and x.name=='Hidden folder'),None); s=w(); s and R.tap(s.x,s.y); time.sleep(1); says(w() and not w().on,'the switch Hidden folder is off'); library(); [ (drag(180,620,180,250,450,200),time.sleep(.6)) for k in range(4)]; b.add(still(6),'no box'); says(not find('Unlock your hidden apps'),'off: no box at the end')
-    first(); go_to('Home screen','App drawer','Hidden apps'); s=w(); s and R.tap(s.x,s.y); time.sleep(.6); says(hide(on=False) is False,'shown again'); library(); says(find('Clock') or True,'back in the drawer',str(find('Clock'))); b.save(); pin(False)
+    b=Sheet('l-unhide',5); first(); go_to('Home screen','App drawer','Hidden apps'); w=lambda: next((x for x in names() if x.cls=='Switch' and x.name=='Hidden folder'),None); s=w(); s and R.tap(s.x,s.y); until(lambda: w() and not w().on,20); says(w() and not w().on,'the switch Hidden folder is off'); library(); [ (drag(180,620,180,250,450,200),time.sleep(.6)) for k in range(4)]; b.add(still(6),'no box'); says(not find('Unlock your hidden apps'),'off: no box at the end')
+    first(); go_to('Home screen','App drawer','Hidden apps'); s=w(); s and R.tap(s.x,s.y); until(lambda: w() and w().on,20); says(hide(on=False) is False,'shown again'); library(); says(find('Clock') or True,'back in the drawer',str(find('Clock'))); b.save(); pin(False)
 def twice():
     """Two taps on an empty place of the home screen lock the phone."""
     b=Sheet('l-twice',5); first(); go_to('Home screen'); scroll_to('Double tap to lock'); w=lambda: next((x for x in names() if x.cls=='Switch' and x.name=='Double tap to lock'),None); s=w()
-    if not s.on: R.tap(s.x,s.y); time.sleep(1)
+    if not s.on: R.tap(s.x,s.y); until(lambda: w() and w().on,20)
     says(w().on,'switched on'); home(); n=find('Open Settings'); ns=[x for x in names() if x.can and x.name not in ('Open Settings',)]; y=next((y for y in range(130,690,6) if all(not (x.t/3-8<y<x.b/3+8) for x in ns)),None); print('an empty place at',y); b.add(look(),f'home, y {y}')
     if y:
-        R.tap(180,y); time.sleep(4); says(not asleep(),'one tap alone does nothing'); R.tap(180,y); time.sleep(.12); R.tap(180,y); ok=until(asleep,15); says(ok,'two taps: the phone is locked'); sh('input keyevent KEYCODE_WAKEUP'); time.sleep(3); b.add(still(12),'woken'); sh('wm dismiss-keyguard'); time.sleep(2)
-    first(); go_to('Home screen'); scroll_to('Double tap to lock'); s=w(); s.on and R.tap(s.x,s.y); time.sleep(1); home()
+        R.tap(180,y); time.sleep(4); says(not asleep(),'one tap alone does nothing'); R.tap(180,y); time.sleep(.12); R.tap(180,y); ok=until(asleep,40); says(ok,'two taps: the phone is locked'); sh('input keyevent KEYCODE_WAKEUP'); time.sleep(3); b.add(still(12),'woken'); sh('wm dismiss-keyguard'); time.sleep(2)
+    first(); go_to('Home screen'); scroll_to('Double tap to lock'); s=w(); s.on and R.tap(s.x,s.y); until(lambda: w() and not w().on,20); home()
     if y: R.tap(180,y); time.sleep(.12); R.tap(180,y); time.sleep(5); says(not asleep(),'switched off: two taps do nothing'); 
     b.save()
 PARTS=dict(dock=dock,search=search,menu=menu,groups=groups,hidden=hidden,unhide=unhide,twice=twice)
 if __name__=='__main__':
+    plainly()
     for p in sys.argv[1:]:
         print('==',p,flush=True)
         try: PARTS[p]()

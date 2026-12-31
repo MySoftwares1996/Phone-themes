@@ -57,7 +57,7 @@ now=[l.strip() for l in open(S+'/now.txt') if l.strip()] if os.path.exists(S+'/n
 found=''.join(f'<li class="{"mended" if "to be" not in s else "again"}"><span class="tick">{icon("checkmark" if "to be" not in s else "sync")}</span><div><b>{e(a)}</b><small>{e(b)}</small><i class="now">{e(s)}</i></div></li>' for a,b,s in FOUND)
 page=open(S+'/report/page.html').read()
 R=26; C=2*3.14159*R
-for k,v in dict(FONT=font([G[n] for n in set([a[1] for a in AREAS])|{'checkmark','sync','phone-portrait','construct','close-circle'}]),WHEN=clock(dt.datetime.now().timestamp()),DONE=str(done),ALL=str(all_),PERCENT=f'{part*100:.0f}',ARC=f'{C*part:.1f} {C:.1f}',AGAIN=str(count['again']),TODO=str(count['todo']),MENDED=str(len(FOUND)),
+for k,v in dict(FONT=font([G[n] for n in set([a[1] for a in AREAS])|{'checkmark','sync','phone-portrait','construct','close-circle'}]),WHEN=clock(dt.datetime.now().timestamp()),DAY=dt.datetime.now(IST).strftime('%-d %B %Y'),DONE=str(done),ALL=str(all_),PERCENT=f'{part*100:.0f}',ARC=f'{C*part:.1f} {C:.1f}',AGAIN=str(count['again']),TODO=str(count['todo']),MENDED=str(len(FOUND)),
     NOW=''.join(f'<li><span class="tick run">{icon("phone-portrait")}</span><div><b>Phone {i+1}</b><small>{e(n)}</small></div></li>' for i,n in enumerate(now)),LINKS=''.join(links),CARDS=''.join(cards),FOUND=found,
     CANNOT=''.join(f'<li class="no"><span class="tick">{icon("phone-portrait")}</span><div><b>{e(a)}</b><small>{e(b)}</small></div></li>' for a,b in CANNOT)).items(): page=page.replace('{{'+k+'}}',v)
 open(S+'/report/index.html','w').write(page); print(count,all_,f'{part*100:.0f}%',len(page))

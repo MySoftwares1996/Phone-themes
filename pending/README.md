@@ -5,7 +5,22 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 Nothing is parked at the moment.
 
-## Mended in the complete test of the app (owner, 30 Dec: "Start the complete App testing from Scratch with emulator ... If any errors or bugs found we need to reapeat loop until all succes") - needs an APK
+## After the APK of 30 Dec, 9:30 pm (all of it needs the next APK; the owner: "give permissions whatever you need", "if needed any permission or approval you should take freely")
+
+- **A film on its side stays large** (the owner's film of 30 Dec, 11:13 pm: "if click swipe down it is open notification some times it is open notification center thats why this video came to small video only"). Two causes. The strips at the top edge
+  (`TopSwipe.kt`) were as wide as on an upright phone, so beside them the finger pulled the phone's own panel: they are as wide as the lying screen now. And a video app shrinks its film as soon as it is told that the person leaves it
+  (`onUserLeaveHint`): the centres open with `FLAG_ACTIVITY_NO_USER_ACTION`, which tells nothing (`PanelActivity.open`). An app that shrinks its film all the same is remembered (`filmsThatShrink`), and its film brought back to its size, from then on before
+  it is seen (`leaves`). Both centres have a look for a screen that lies on its side. Tried with a film app of our own (`virtual-phone/films`), not with the owner's.
+- **The status bar over a film** (`StatusStrip.kt`: `touched`, `unseen`, `BLACK`): it had no ground of its own there, and Android's bar with its words was seen through it. The film's upper edge is pictured as the finger comes down; until that is there the bar is black.
+- **Stop, Pause and Resume of the phone's own recorder by the side bar of ColorOS** (`PhoneRecorder.kt`, `SideLook.kt`): the recorder's bar tells nothing of itself to other apps, so it is found by its look in a picture of the screen: the grey handle at the right
+  edge, the bar behind it, the red sign. Its places were read off the owner's films. `recentsTune` can move them (`sideBar`, `recorderStop`, `recorderPause`). Tried with a stand-in drawn after the films (`virtual-phone/sidebar`), not with ColorOS.
+- **The Home button closes every card over the home screen** (`src/design/Popup.tsx`): the options of a widget, the page of new ones, a note's page, the question before something goes. They stayed, and swallowed every swipe on the home screen.
+- **Search and the app drawer lie on frosted glass again** (`src/design/Frost.tsx`): expo-blur 58 forgets the strength it was given first as it learns what lies behind (`setBlurTarget` clears it), so it is told once more a picture later.
+- **A bottom icon without an app says so** (`src/apps.ts`): "This phone has no app for Messages". A tap did nothing at all before.
+- **Settings follow the phone's dark look at once; slim sliders go on from where a finger was taken away; a timer that is over leaves the pill; "Saving…" while a recording ends.**
+- **With Android's largest letters** a name beside a value was broken in the middle of a word (`longestWord` in `src/components/help/ui.tsx`), and "Do not disturb" was cut in the Control Center (`WIDE_GROWS` in `TileViews.tsx`).
+
+## Mended in the complete test of the app (owner, 30 Dec: "Start the complete App testing from Scratch with emulator ... If any errors or bugs found we need to reapeat loop until all succes") - in the APK of 30 Dec, 9:30 pm
 
 Tried on two virtual phones (Android 16, 360 x 791 dp) at the same time; the tools are in `pending/virtual-phone/`.
 
@@ -22,12 +37,12 @@ Tried on two virtual phones (Android 16, 360 x 791 dp) at the same time; the too
   cities in a small world clock shrink a little before they are cut, and a very small one shows only as many cities as have room (`clock.tsx`); the play button of the resting Music widget was cut off on a full home screen, it stands beside the words
   there (`device.tsx`); "Add widget" for a widget of another app was white and empty while Android asked (`AppWidgetPicker.tsx`); "Weather" and "No more events" are whole on the smallest cards (`shared.tsx`, `calendar.tsx`).
 
-## The pill stays small (owner, 30 Dec: "This marked large bar no need, normal pill is fine. This large pill should show only if I click small pill bar only.") - needs an APK
+## The pill stays small (owner, 30 Dec: "This marked large bar no need, normal pill is fine. This large pill should show only if I click small pill bar only.") - in the APK of 30 Dec, 9:30 pm
 
 Commit `b8223b9`. `Island.kt` had a long pill that told for a moment what had begun ("Incoming call", "Recording"), over other apps and over the Notification Center (the owner's picture). It is gone, with its switch "Say
 what starts". What runs stands small beside the camera; a tap opens the large card. One exception, asked for by the owner earlier that day: a ringing alarm or timer opens its card by itself (`Running.kt`, `begin`).
 
-## New: Photos widget, move and zoom, Hidden folder, double tap to lock (owner, 30 Dec: "If any new features idea's, Enhancements, Upgraded do those first ... For all you can do with Approval") - needs an APK
+## New: Photos widget, move and zoom, Hidden folder, double tap to lock (owner, 30 Dec: "If any new features idea's, Enhancements, Upgraded do those first ... For all you can do with Approval") - in the APK of 30 Dec, 9:30 pm
 
 Commit `5133f48`. `tests/photosWidget.test.tsx`, `framing.test.ts`, `moveAndZoom.test.tsx`, `hiddenFolder.test.tsx`.
 

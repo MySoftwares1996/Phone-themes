@@ -35,13 +35,17 @@ def photo(which='One wide photo',app='Test Gallery',b=None,where='Both',row_='Yo
     """One photo out of a gallery: the question which gallery, the gallery, the page to move and zoom."""
     page('Wallpaper'); to_top(); press(where); time.sleep(.5); scroll_to(row_); press(row_,then=['~photo.* from$','~^Test Gallery$'],tries=2); time.sleep(.5); b and shot(b,'which gallery'); g=[n.name for n in radios()]
     press(app,then=['One wide photo','~^Open from|^Recent']); time.sleep(1); b and shot(b,app); press(which); time.sleep(1); return g
+def seen_photo():
+    """Something else than black in the middle of the screen."""
+    im=look().crop((60,500,1020,1700)).resize((24,30)).convert('L'); return sum(im.getdata())/720>12
 def zoom():
     b=Sheet('w-zoom',8); g=photo('One wide photo','Test Gallery',b); says(set(g)>={'Test Gallery','Files'},'asks which gallery',g)
-    n=wait('~Drag to move it',60); says(n and n.l<=0 and n.t<=0 and n.r>=1080 and n.b>=2300,'the photo fills the whole screen',str(n)); shot(b,'move and zoom'); a=look()
+    t0=time.time(); n=wait('~Drag to move it',160); print('the page came after',round(time.time()-t0,1),'s'); t0=time.time(); lit=until(seen_photo,120,.5); print('the photo is seen after',round(time.time()-t0,1),'s more')
+    says(n and lit and n.l<=0 and n.t<=0 and n.r>=1080 and n.b>=2300,'the photo fills the whole screen',str(n)); shot(b,'move and zoom'); a=look()
     drag(220,400,90,400,500,200); time.sleep(1); shot(b,'moved to the left'); says(far(a,look()),'a finger moves it'); [print('   ',x) for x in names() if x.name]
-    m=look(); z=find('~[Ll]arger|Zoom in|Bigger'); z and (R.tap(z.x,z.y),time.sleep(1.5),shot(b,'larger')); says(z and far(m,look()),'the button makes it larger',str(z))
-    l=find('~^Blur'); m=look(); l and (R.tap(l.x,l.y),time.sleep(1.5),shot(b,'blurred')); says(l and far(m,look()),'blur',str(l))
-    press('~^(Done|Use|Set)'); ok=gone('~Drag to move it',60); time.sleep(4); to_top(); shot(b,'the page after'); s=kept('launcherSettings') or {}; says(ok and s.get('wallpaper')=='photo' and s.get('photo'),'the photo hangs',str(s.get('photo'))[-40:])
+    m=look(); z=find('~[Ll]arger|Zoom in|Bigger'); z and R.tap(z.x,z.y); ok=until(lambda: far(m,look()),20,.5); shot(b,'larger'); says(z and ok,'the button makes it larger',str(z))
+    l=find('~^Blur'); m=look(); l and R.tap(l.x,l.y); ok=until(lambda: far(m,look()),30,.5); shot(b,'blurred'); says(l and ok,'blur',str(l))
+    press('~^(Done|Use|Set)'); ok=gone('~Drag to move it',60); q=lambda: kept('launcherSettings') or {}; h=until(lambda: q().get('wallpaper')=='photo' and q().get('photo'),90,1); time.sleep(2); to_top(); shot(b,'the page after'); says(ok and h,'the photo hangs',str(q().get('photo'))[-40:])
     print(sh(f'ls -la /data/data/{P}/files | grep -E "wallpaper|kept|lock_|turn|widget"')); go_home(); time.sleep(3); b.add(still(12),'home screen'); b.save()
 def ways():
     """Closed without a choice, a broken one, the second gallery, Files, Back out of the page."""
@@ -54,11 +58,11 @@ def ways():
 def several():
     b=Sheet('w-several',10); page('Wallpaper'); to_top(); press('Both'); time.sleep(.4); press('Several'); time.sleep(1.5); shot(b,'Several')
     s=lambda: (kept('launcherSettings') or {}).get('several') or {}; n0=len(s().get('ids',[]))
-    scroll_to('Add your own photos'); press('Add your own photos',then='~^Test Gallery$'); press('Test Gallery',then='Three photos'); press('Three photos'); ok=until(lambda: len(s().get('ids',[]))==n0+3,60); time.sleep(1); shot(b,'three photos more'); says(ok,'three photos at once',s())
+    scroll_to('Add your own photos'); press('Add your own photos',then='~^Test Gallery$'); press('Test Gallery',then='Three photos'); press('Three photos'); t0=time.time(); ok=until(lambda: len(s().get('ids',[]))==n0+3,240,1); print('three photos after',round(time.time()-t0,1),'s'); time.sleep(1); shot(b,'three photos more'); says(ok,'three photos at once',s())
     scroll_to('Ocean wallpaper'); press('Ocean wallpaper'); ok=until(lambda: 'ocean' in str(s().get('ids')).lower(),10); shot(b,'Ocean ticked'); says(ok,'a wallpaper joins them',s().get('ids'))
-    press('Ocean wallpaper'); says(until(lambda: 'ocean' not in str(s().get('ids')).lower(),10),'and leaves again'); to_top(); r=scroll_to('Change'); press('~^Change$|Change, '); time.sleep(1); q=[n.name for n in radios()]; shot(b,'the paces'); print(q)
-    if q: press(q[0]); time.sleep(1); print(s().get('pace'))
-    switch('Wallpaper','Mixed order',b); says(True,'paces',q)
+    press('Ocean wallpaper'); says(until(lambda: 'ocean' not in str(s().get('ids')).lower(),10),'and leaves again'); to_top(); r=scroll_to('Change'); press('~^Change$|Change, '); q=until(lambda: [n.name for n in radios()],25) or []; time.sleep(.6); shot(b,'the paces'); print(q); was=s().get('pace')
+    if q: press(q[-1]); ok=until(lambda: s().get('pace')!=was,15); print(was,'then',s().get('pace')); until(lambda: not radios(),20); time.sleep(.6)
+    says(len(q)>4 and ok,'the pace can be changed',f"{q}: {was} then {s().get('pace')}"); to_top(); switch('Wallpaper','Mixed order',b)
     # The next one: as the time goes on.
     b.save()
 def one():
@@ -74,10 +78,13 @@ def themes():
     says(not bad,'every theme',str(bad)+str((kept('launcherSettings') or {}).get('theme'))); u=find('~Undo'); print(u); b.save()
 def save():
     """Into a file and back from it."""
-    b=Sheet('w-save',8); page('Save and restore'); press('Save my things',then='~^SAVE$|^Save$',tries=2); time.sleep(1.5); shot(b,'Android asks where'); press('~^SAVE$|^Save$'); n=wait('Saved',40); shot(b,'Saved'); says(n,'saved into a file',[x.name for x in names() if 'json' in x.name][:1])
-    f=sh('ls -la /sdcard/Download /sdcard/Documents 2>/dev/null | grep json'); print(f)
-    s0=kept('launcherSettings') or {}; page('Home screen'); press('Search bar'); time.sleep(1.5); s1=(kept('launcherSettings') or {}).get('searchBar'); page('Save and restore'); press('Restore',then=['~json','~^Open from|^Recent'],tries=2); time.sleep(3); shot(b,'which file')
-    n=scroll_to('~Phone Themes.*json'); n and press('~Phone Themes.*json'); time.sleep(3); shot(b,'asks'); press('Restore'); time.sleep(12); until(lambda: 'MainActivity' in top(),40); s2=(kept('launcherSettings') or {}).get('searchBar'); b.add(still(20),'after'); says(s0.get('searchBar')!=s1 and s2==s0.get('searchBar'),'restored from it',f'{s0.get("searchBar")} → {s1} → {s2}'); b.save()
+    b=Sheet('w-save',10); page('Save and restore'); USE='~^USE THIS FOLDER$|^Use this folder$'; press('Save my things',then=USE,tries=2); time.sleep(2); shot(b,'Android asks where')
+    if find('~^Can.t use this folder'): print('the picker begins where nothing can be saved'); press('Documents'); time.sleep(3); shot(b,'Documents')
+    press(USE,then='~^ALLOW$|^Allow$'); time.sleep(.6); shot(b,'may it?'); press('~^ALLOW$|^Allow$'); n=wait('Saved',60); shot(b,'Saved'); says(n,'saved into a file',[x.name for x in names() if 'json' in x.name][:1])
+    print(sh('ls -la /sdcard/Documents 2>/dev/null | grep -i phone')); s0=(kept('launcherSettings') or {}).get('wallpaper'); page('Wallpaper'); to_top(); press('Both'); press('One'); time.sleep(1); w='Emerald' if s0!='glass-emerald' else 'Silver'; scroll_to(w+' wallpaper'); press(w+' wallpaper'); time.sleep(2); s1=(kept('launcherSettings') or {}).get('wallpaper')
+    page('Save and restore'); press('Restore',then=['~json','~^Open from|^Recent','~^Files on|^Documents$'],tries=2); time.sleep(3); shot(b,'which file'); n=find('~Phone Themes.*json') or scroll_to('~Phone Themes.*json')
+    press('~Phone Themes.*json',then='~^Replace your things'); time.sleep(.6); shot(b,'asks'); press('Restore'); time.sleep(12); until(lambda: 'MainActivity' in top(),60); time.sleep(4); s2=(kept('launcherSettings') or {}).get('wallpaper'); b.add(still(20),'after')
+    says(s0!=s1 and s2==s0,'restored from it',f'{s0} then {s1} then {s2}'); b.save()
 PARTS=dict(pictures=pictures,sides=sides,zoom=zoom,ways=ways,several=several,one=one,switches=switches,themes=themes,save=save)
 if __name__=='__main__':
     for p in sys.argv[1:]:

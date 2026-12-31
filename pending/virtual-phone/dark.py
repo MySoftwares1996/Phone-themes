@@ -15,11 +15,14 @@ def dark(*which):
 def dark2():
     """The other screens in the dark."""
     from lib import library
-    b=Sheet('d-dark2',9); home(); b.add(still(8),'home'); library(); b.add(still(6),'App Library'); home(); press('Search apps and web',then='Search field'); b.add(still(6),'search'); home(); sh('for k in 1 2; do su 2000 cmd notification post -t "Letter $k" tag$k "Words $k" >/dev/null; done'); notes(); b.add(still(8),'Notification Center'); home(); controls(); b.add(still(8),'Control Center'); home(); off_on(); ours(); time.sleep(3); b.add(still(8),'lock screen'); sh('wm dismiss-keyguard'); time.sleep(2); home(); press('Dialer'); time.sleep(6); b.add(still(8),'Phone app'); home(); sh('cmd uimode night no'); time.sleep(2); says(True,'the other screens in the dark: to be looked at'); b.save()
+    b=Sheet('d-dark2',9); home(); b.add(still(8),'home'); library(); b.add(still(6),'App Library'); home(); press('Search apps and web',then='Search field'); b.add(still(6),'search'); home(); sh('for k in 1 2; do su 2000 cmd notification post -t "Letter $k" tag$k "Words $k" >/dev/null; done'); notes(); b.add(still(8),'Notification Center'); home(); controls(); b.add(still(8),'Control Center'); home(); off_on(); ours(); time.sleep(3); b.add(still(8),'lock screen'); sh('wm dismiss-keyguard'); time.sleep(2); home(); press('Phone'); time.sleep(6); b.add(still(8),'Phone app'); home(); sh('cmd uimode night no'); time.sleep(2); says(True,'the other screens in the dark: to be looked at'); b.save()
+def pull(name,x):
+    """One of the centres, down from the upper edge."""
+    vp.move(x,200,500,x,3); vp.up(); until(lambda: 'PanelActivity' in top(),60); time.sleep(6)
 def large():
     b=Sheet('d-large',9); sh('settings put system font_scale 1.3; wm density 540'); time.sleep(8); home(); b.add(still(12),'home, letters 1.3, display large'); first(); b.add(still(8),'Settings')
     for w in ('Wallpaper','iPhone status bar','Control Center'): first(); go_to(w); b.add(still(8),w)
-    home(); drag(180,600,180,200,350,60); time.sleep(3); b.add(still(8),'App Library'); home(); sh('settings put system font_scale 1.0; wm density reset'); time.sleep(6); home(); b.add(still(12),'back to normal'); says(True,'large letters: to be looked at'); b.save()
+    home(); drag(180,600,180,200,350,60); time.sleep(3); b.add(still(8),'App Library'); home(); pull('controls',294); b.add(still(12),'Control Center itself'); back(); time.sleep(3); home(); pull('notes',66); b.add(still(12),'Notification Center itself'); back(); time.sleep(3); home(); sh('settings put system font_scale 1.0; wm density reset'); time.sleep(40); home(); time.sleep(6); b.add(still(12),'back to normal'); says(True,'large letters: to be looked at'); b.save()
 def boot():
     b=Sheet('d-boot',6); s0=kept('launcherSettings'); w0=kept('homeWidgets'); sh('reboot'); time.sleep(20); t=time.time(); subprocess.run(ADB+['wait-for-device'],timeout=900)
     until(lambda: sh('getprop sys.boot_completed',30)=='1',900,5); print(f'booted {time.time()-t:.0f}s'); subprocess.run(ADB+['root'],capture_output=True); time.sleep(5); subprocess.run(ADB+['wait-for-device'],timeout=300)

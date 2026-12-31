@@ -1,0 +1,134 @@
+"""Recent apps on a phone that takes the finger at the foot for itself, as ColorOS does (grab/Grab.java stands in for it): the phone's own list is never seen.
+t_grab.py part…; "kind=…" before the parts says what the launcher hears of the finger: all (as it is), deaf (its strips are not there), mute (nor any
+word of the phone's), old (as on Android 11 to 13). Every picture of a gesture is compared with one of the phone's own list."""
+from t_rec import *
+import t_rec
+GR=None; KIND='all'; OUT=f'{S}/snap/grab-{SER[-4:]}.txt'; OWN=f'{S}/snap/own-{SER[-4:]}.png'
+KINDS={'all':{},'deaf':dict(strip=False,apps=False),'mute':dict(strip=False,apps=False,sign=False),'old':dict(take=False,listen=False,appsFrom=30)}
+BASE=dict(hold=2600,wait=250,most=15000,late=20000,patience=12,cover=15000)
+def ungrab(): sh("su 0 pkill -f 'app_process / Grab'; true")
+def grab(low=24,after=0,rest=4800):
+    """rest: 0.4 s on a real phone. This one is a dozen times slower (`patience`), and so is the maker's launcher on it: anything shorter would be no fair race."""
+    global GR
+    ungrab(); subprocess.run(ADB+['push',S+'/grab/grab.dex','/data/local/tmp/grab.dex'],capture_output=True)
+    GR=subprocess.Popen(ADB+['shell',f"su 0 sh -c 'CLASSPATH=/data/local/tmp/grab.dex exec app_process / Grab {low} {after} {rest}'"],stdout=open(OUT,'w'),stderr=subprocess.STDOUT)
+    ok=until(lambda: 'ready' in open(OUT).read(),90); print(open(OUT).read().strip()[-200:]); return ok
+def grabs(n=4): return ' / '.join(open(OUT).read().strip().splitlines()[-n:])
+def ready(kind=None):
+    """The list in the place of the phone's own, hearing as this kind of phone lets it."""
+    global KIND
+    KIND=kind or KIND; tune(**{**BASE,**KINDS[KIND]}); subprocess.run(['bash',S+'/on.sh'],capture_output=True); home(); time.sleep(6); print('kind',KIND,listed('recentsTune'))
+def used():
+    """Three apps, so that both lists have cards."""
+    for a in ('com.google.android.documentsui/com.android.documentsui.LauncherActivity','com.example.pillbox/.Front','com.android.settings/.Settings'):
+        sh(f'cmd activity start-activity -n {a} >/dev/null'); front(a.split('/')[0]); time.sleep(4)
+def reference():
+    """The phone's own list, on purpose: how it looks. Called up out of an app: over a home screen that is not its own, this Android shuts it again by itself."""
+    b=Sheet('grab-own',4); sh('settings put secure navigation_mode 2'); setting(False); subprocess.run(['bash',S+'/on.sh'],capture_output=True); tied(); there=lambda: 'Recents' in top() or 'nexus' in top()
+    for k in range(3):
+        used() if k==0 else (sh('cmd activity start-activity -n com.example.pillbox/.Front >/dev/null'),front('pillbox'))
+        time.sleep(4); sh('input keyevent KEYCODE_APP_SWITCH'); until(there,90,1); time.sleep(9); im=still(20); ok=there(); b.add(im,f'{k+1}. {top()[-30:]}')
+        if ok: break
+        print('not there',top(),flush=True)
+    ok and im.save(OWN); says(ok,"the phone's own list was there for its picture",top()); b.save(); sh('input keyevent KEYCODE_HOME'); front(P)
+    if not ok: raise RuntimeError('no reference')
+    open(OWN+'.ok','w').write(top()); setting(True); ready()
+def tied():
+    """The phone's own launcher is connected to Android's system screens, or neither its list nor its gestures come at all."""
+    c=lambda: 'isConnected=true' in sh('dumpsys activity service com.android.systemui/.SystemUIService 2>/dev/null | grep isConnected=')
+    if until(c,40,3): return True
+    sh('pm enable com.google.android.apps.nexuslauncher; kill $(pidof com.android.systemui)'); time.sleep(40); ok=until(c,240,6); print('connected',ok,flush=True); return ok
+def setting(on):
+    import json,html
+    sh(f'am force-stop {P}'); f=SHOTS+'/prefs.xml'; subprocess.run(ADB+['pull',XML,f],capture_output=True); s=open(f).read(); m=re.search(r'(<string name="setting:launcherSettings">)([^<]*)',s); own=json.loads(html.unescape(m.group(2))) if m else {}; own.update(replaceRecents=on,recentApps=on)
+    esc=lambda v: html.escape(json.dumps(v),quote=True).replace("'",'&apos;'); s=(s[:m.start(2)]+esc(own)+s[m.end(2):]) if m else s.replace('</map>',f'    <string name="setting:launcherSettings">{esc(own)}</string>\n</map>'); open(f,'w').write(s)
+    g=f'/data/data/{P}/shared_prefs/launcherkit_recents.xml'; open(SHOTS+'/on.xml','w').write(f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <boolean name=\"on\" value=\"{'true' if on else 'false'}\" />\n</map>\n")
+    subprocess.run(ADB+['push',f,XML],capture_output=True); subprocess.run(ADB+['push',SHOTS+'/on.xml',g],capture_output=True); sh(f'u=$(stat -c %u:%g /data/data/{P}); chown $u {XML} {g}; chmod 660 {XML} {g}; restorecon {XML} {g}')
+_ref=[None]
+def like(im):
+    """How near a picture is to that of the phone's own list, 0 (the same) to 255: by its bare ground at the edges, where no card ever lies. Five places of eight are enough: it may be on its way in."""
+    if _ref[0] is None: open(OWN+'.ok').close(); r=Image.open(OWN).convert('RGB'); _ref[0]=r.getpixel((18,300))
+    w,h=im.size[0]/3,im.size[1]/3; g=_ref[0]; p=im if im.mode=='RGB' else im.convert('RGB')
+    d=sorted(max(abs(a-b) for a,b in zip(p.getpixel((int(x*3),int(y*3))),g)) for x,y in ((6,100),(w-6,100),(6,h-51),(w-6,h-51),(20,60),(w-20,60),(20,h-31),(w-20,h-31)))
+    return d[4]
+def seen(r): return [(round(t,1),round(like(im))) for t,im in r if like(im)<14]
+def judge(name,r,want):
+    s=seen(r); w={'ours':lambda: ours() and pill(look()),'home':lambda: not ours() and 'MainActivity' in top()}.get(want,lambda: not ours() and want in top())
+    ok=until(w,60,1); time.sleep(1); im=look(); again=seen([(99,im)]); says(ok and not s and not again,f'{KIND}: {name}',f'want {want}, front {top()[-38:]}, theme’s list {ours()}, own list in {s+again} of {len(r)} pictures, grab: {grabs(2)}'); 
+    print(sh("logcat -d -s PhoneThemes | grep -E 'recents|foot|Film' | tail -9 | cut -c7-240") if not ok or s or again else '',flush=True)
+    return im
+class Tremble:
+    """A real finger never lies dead still: while it rests it goes by a hair, again and again, and the phone hears of that."""
+    con=None; on=False
+    def start(s):
+        import threading, vp
+        if s.con is None: s.con=vp.Console()
+        s.on=True; s.t=threading.Thread(target=s.run,daemon=True); s.t.start()
+    def run(s):
+        import vp
+        k=0
+        while s.on: k+=1; x,y=vp.at; s.con.do(f'event mouse {round(x*3)+(k%3-1)*2} {round(y*3)+vp.TOP+(k%2)*2} 0 1'); time.sleep(.05)
+    def stop(s):
+        if s.on: s.on=False; s.t.join()
+SHAKES=Tremble()
+def lift(): SHAKES.stop(); up()
+def rests(x0,y0,x1,y1,ms): put(x0,y0); time.sleep(.12); move(x1,y1,ms); SHAKES.start()
+def film(b,name,most=26,rest=6,n=6): r=changes(most,rest,every=.03); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,n)]; return r
+def hold_(b,name,want='ours',to=560,ms=260,x=X,n=6):
+    """Up from the very edge and rest; the finger goes up when all is still."""
+    note(name); rests(x,H-3,x,to,ms); r=film(b,name,n=n); lift(); time.sleep(.6); r+=[(50,look())]; im=judge(name,r,want); b.add(im,f'{name}: lifted'); return r
+def flick_(b,name,want,to=420,ms=130):
+    note(name); put(X,H-3); time.sleep(.05); move(X,to,ms); up(); r=film(b,name,n=5); im=judge(name,r,want); b.add(im,f'{name}: at the end')
+def leave(): sh('input keyevent KEYCODE_HOME'); until(lambda: not ours() and 'MainActivity' in top(),60); time.sleep(3)
+def openapp(a='com.example.pillbox/.Front'): leave(); sh(f'cmd activity start-activity -n {a} >/dev/null'); front(a.split('/')[0],60); time.sleep(6)
+def home_():
+    b=Sheet(f'grab-{KIND}-home',9); leave(); hold_(b,'home, up and rest'); leave(); hold_(b,'home again, at once'); flick_(b,'a flick in the list','home'); leave(); flick_(b,'home, a flick','home'); b.save()
+def app_():
+    b=Sheet(f'grab-{KIND}-app',9); openapp(); b.add(look(),'the app'); hold_(b,'app, up and rest'); a=look(); tap(X,MID); r=film(b,'its card'); b.add(judge('a card opens its app',r,'pillbox'),'its app')
+    hold_(b,'out of the app again, at once'); leave(); openapp(); flick_(b,'app, a flick','home'); openapp('com.android.settings/.Settings'); hold_(b,'another app, up and rest'); leave(); b.save()
+def quick_():
+    """A card tapped as soon as it is there, and Close all just after opening."""
+    b=Sheet(f'grab-{KIND}-quick',9); openapp()
+    for k in range(2):
+        note(f'tapped at once {k+1}'); rests(X,H-3,X,560,220); time.sleep(1.5); lift(); until(lambda: ours() and ' cards ' in sh("logcat -d -s PhoneThemes | grep 'recents:' | tail -5"),40,.2); tap(X,MID); r=film(b,f'at once {k+1}',n=4); judge(f'a card tapped as soon as it is there {k+1}',r,'pillbox')
+    note('Close all at once'); rests(X,H-3,X,560,220); time.sleep(1.5); lift(); until(lambda: ours() and ' cards ' in sh("logcat -d -s PhoneThemes | grep 'recents:' | tail -5"),40,.2); tap(X,PILL); r=film(b,'Close all',n=6); judge('Close all at once',r,'home'); used(); leave(); b.save()
+def centre_():
+    b=Sheet(f'grab-{KIND}-centre',9); leave()
+    for side,x in (('notes',66),('controls',294)): move(x,200,500,x,3); up(); until(lambda: 'PanelActivity' in top(),40); time.sleep(5); b.add(look(),side); hold_(b,f'out of the centre ({side})'); leave()
+    b.save()
+def turned_():
+    """The phone lies on its side in an app."""
+    b=Sheet(f'grab-{KIND}-turned',9); openapp('com.android.settings/.Settings'); sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); time.sleep(10); b.add(look(),'lies'); note('lying, up and rest')
+    # The foot of the lying screen is the left edge of the upright one.
+    rests(3,395,170,395,260); r=film(b,'lying'); lift(); im=judge('lying on its side, up and rest',r,'ours'); b.add(im,'lifted'); leave(); sh('settings put system user_rotation 0'); time.sleep(8); b.add(look(),'upright again'); b.save()
+def pip_():
+    """A small window with a film over the home screen."""
+    b=Sheet(f'grab-{KIND}-pip',9); leave(); sh('cmd activity start-activity -n com.example.films/.Player --es mode hint >/dev/null'); front('films',60); time.sleep(6); sh('input keyevent KEYCODE_HOME'); until(lambda: 'MainActivity' in top(),60); time.sleep(6); b.add(look(),'small film'); hold_(b,'home with a small film, up and rest'); leave(); openapp('com.android.settings/.Settings'); hold_(b,'app with a small film, up and rest'); leave(); sh('am force-stop com.example.films'); b.save()
+def film_():
+    """Out of a film that lies on its side."""
+    b=Sheet(f'grab-{KIND}-film',9); leave(); sh('cmd activity start-activity -n com.example.films/.Player --es mode hint >/dev/null'); front('films',60); time.sleep(8); b.add(look(),'film'); note('film')
+    for k in range(2):
+        rests(3,395,170,395,260); r=film(b,f'film {k+1}'); lift(); time.sleep(4); b.add(look(),f'lifted {k+1}'); s=seen(r); says(not s,f'{KIND}: film, {k+1}. swipe: the phone’s own list is never seen',f'{s} front {top()[-38:]} theme’s list {ours()} {grabs(2)}')
+        if ours(): break
+    says(ours(),f'{KIND}: out of a film: the theme’s list'); leave(); sh('am force-stop com.example.films'); b.save()
+def three_():
+    """With the three buttons: the square one, at home and over an app, once and twice."""
+    b=Sheet(f'grab-{KIND}-three',9); sh('cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton'); time.sleep(12); leave()
+    sq=(W*.79,H-24)
+    for name,go in (('home',leave),('app',openapp)):
+        go(); b.add(look(),name); note('three buttons, '+name); tap(*sq); r=film(b,name); im=judge(f'three buttons, {name}: the square one',r,'ours'); b.add(im,'there'); note('again'); tap(*sq); r=film(b,'again',n=4); judge(f'three buttons, {name}: once more shuts it',r,'home' if name=='home' else 'pillbox'); leave()
+    sh('cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural'); time.sleep(12); leave(); b.save()
+def key_():
+    """The recents key, as a keyboard or another app would press it."""
+    b=Sheet(f'grab-{KIND}-key',9)
+    for name,go in (('home',leave),('app',openapp)):
+        go(); note('key, '+name); sh('input keyevent KEYCODE_APP_SWITCH'); r=film(b,'key '+name); judge(f'the recents key, {name}',r,'ours'); leave()
+    b.save()
+if __name__=='__main__':
+    for p in sys.argv[1:]:
+        print('==',p,flush=True)
+        if p.startswith('kind='): ready(p[5:]); continue
+        if p.startswith('grab'): grab(*[int(v) for v in p.split(':')[1:]]); continue
+        try: (globals().get(p+'_') or globals()[p])()
+        except Exception as e: says(False,p,f'{type(e).__name__}: {e}'); lift()
+    print('done',flush=True)

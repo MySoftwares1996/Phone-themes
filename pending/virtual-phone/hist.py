@@ -34,5 +34,5 @@ def letin():
 def undo():
     """The rule left over is deleted: asks first, then it is gone."""
     b=Sheet('h-undo',5); first(); go_to('Notification Center','Notification history'); scroll_to('Rules'); press('Rules'); time.sleep(2); n=until(lambda: next((x for x in names() if x.can and re.search('urgent',x.name)),None),20); b.add(still(5),'the rule'); R.tap(n.x,n.y); time.sleep(1.5); scroll_to('Delete rule'); press('Delete rule'); ok=until(lambda: find('Cancel'),20); b.add(still(5),'asks'); says(ok,'deleting a rule asks first'); press('Delete'); time.sleep(1.5); says(until(lambda: not [x for x in names() if 'urgent' in x.name],20),'a rule is deleted'); b.add(still(5),'deleted'); home(); b.save()
-P3=dict(history=history,rules=rules,reminder=reminder,hides=hides,undo=undo)
+P3=dict(history=history,rules=rules,reminder=reminder,hides=hides,undo=undo,letin=letin)
 if __name__=='__main__': main(P3)

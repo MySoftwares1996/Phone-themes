@@ -114,7 +114,7 @@ def keeps():
 def split():
     """Split View alone: two apps, one above the other."""
     b=Sheet('rec-split',6); setup_apps(); edge(); a=look(); tap(X+CW/2-14,TOPY-32); m=b.add(still(before=a),'menu'); y=menu_top(m)+8+50+25; tap(X,y); b.add(still(),'choose'); tap(X,MID); halves=lambda: int(sh("dumpsys activity activities | grep -c 'mode=multi-window'").strip() or 0)>1
-    ok=until(halves,60); time.sleep(8); b.add(look(),'the two'); said(n=8); says(ok,'Split View: two apps at once',top()); home(); b.add(still(),'home again'); b.save()
+    ok=until(halves,60); time.sleep(8); b.add(look(),'the two'); t=log('recents',30,240); print(t); says(ok and 'split screen by way of' in t,'Split View: two apps at once',top()); home(); b.add(still(),'home again'); b.save()
 def from_app():
     b=Sheet('rec-app',8); setup_apps(); sh('cmd activity start-activity -n com.example.pillbox/.Front >/dev/null'); front('.Front'); time.sleep(4); note('from another app'); up_hold(560,500); r=changes(12,3); up(); [b.add(im,f'{t:.1f}s') for t,im in pick(r+changes(9,3),13)]
     im=opened(); b.add(im,'at rest'); said(); says(ours() and pill(im),'over another app: the list takes the place of the phone’s own',windows())

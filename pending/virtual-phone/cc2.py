@@ -2,7 +2,7 @@
 from lib import *
 BOX='com.example.pillbox'
 def box(cmd,k=0,app='pillbox',wait=2.5): sh(f'cmd activity start-foreground-service -n com.example.{app}/com.example.pillbox.Box --es do {cmd} --es n {k} >/dev/null 2>&1'); time.sleep(wait)
-def pull(side,what,most=14):
+def pull(side,what,most=60):
     for k in range(3):
         x=66 if side=='notes' else 294; put(x,3); move(x,430,450); up(); n=wait(what,most)
         if n: time.sleep(.8); return n
