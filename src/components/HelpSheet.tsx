@@ -25,6 +25,7 @@ import { CallSettings } from './help/calls';
 import { ChargingSettings } from './help/charging';
 import { ChoiceSheet } from './help/choice';
 import { EasyPlace, EasySettings, easyTitle } from './help/easy';
+import { NightSettings } from './help/night';
 import { EmergencySettings } from './help/emergency';
 import { FirstPage } from './help/FirstPage';
 import { DockApp, DockSettings, dockTitle, DrawerSettings, HiddenApps, HomeSettings, RecentsSettings, WidgetSettings, WorkSettings } from './help/homeScreen';
@@ -63,6 +64,7 @@ const PAGES: Record<SettingsPage, Page> = {
   hidden: { title: 'Hidden apps', draw: () => <HiddenApps />, list: true },
   recents: { title: 'Recent apps', draw: () => <RecentsSettings /> },
   work: { title: 'Work screen', draw: () => <WorkSettings /> },
+  night: { title: 'Night routine', draw: () => <NightSettings /> },
   easy: { title: 'Easy mode', draw: () => <EasySettings /> },
   easyApp: { title: easyTitle, draw: (at) => <EasyPlace at={at} />, list: true },
   widgets: { title: 'Widgets', draw: (_, { onAddWidgets }) => <WidgetSettings onAdd={onAddWidgets} /> },

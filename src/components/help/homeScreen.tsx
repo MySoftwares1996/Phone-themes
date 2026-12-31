@@ -12,6 +12,7 @@ import { space } from '../../design/tokens';
 import { hasDialer } from '../../dialer/native';
 import { useInstalledApps } from '../../hooks/useInstalledApps';
 import { launchIntent } from '../../launch';
+import { hasNight, readNight } from '../../night';
 import { themed } from '../../pixel/md';
 import { DIALER_ID, hiddenRecents, lockedRecents, toggleHiddenRecent, toggleLocked } from '../../recents';
 import { backdropOf } from '../../scenery';
@@ -151,6 +152,7 @@ export function HomeSettings() {
         <Go page="drawer" title="App drawer" value={onOff(settings.appDrawer)} icon="apps" tint={TINTS.cyan} />
         <Go page="recents" title="Recent apps" value={onOff(settings.recentApps)} icon="copy" tint={TINTS.violet} />
         <Go page="work" title="Work screen" value={onOff(settings.workScreen)} icon="briefcase" tint={TINTS.teal} />
+        {hasNight() && <Go page="night" title="Night routine" subtitle="Quiet and dark by itself" value={onOff(readNight().on)} icon="moon" tint={TINTS.violet} />}
         {!!controlCenter && <SwitchRow title="Earphones card" subtitle="Your music, as earphones connect" icon="headset" tint={TINTS.blue} value={settings.earCard} onValueChange={(earCard) => update({ earCard })} />}
       </Card>
     </>

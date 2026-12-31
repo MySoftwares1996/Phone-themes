@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
+import { hasNight } from '../../night';
 import { controlCenter } from '../../controlcenter/native';
 import { canLock } from '../../doubleTap';
 import { LightOrDark } from './FirstPage';
@@ -8,7 +9,7 @@ import { useOpenPage, type SettingsPage } from './nav';
 import { BankSwitch } from './service';
 import { Card, Footer, Row, TINTS, type IconName } from './ui';
 
-type Needs = 'lock' | 'control' | 'charging' | 'statusBar' | 'appsOpen' | 'screenSpeed' | 'batterySize' | 'bluetoothBattery' | 'blackBar' | 'canLock';
+type Needs = 'lock' | 'control' | 'charging' | 'statusBar' | 'appsOpen' | 'screenSpeed' | 'batterySize' | 'bluetoothBattery' | 'blackBar' | 'canLock' | 'night';
 export type OwnSetting = {
   title: string;
   /** Other words a person might type for it. */
@@ -48,6 +49,7 @@ const ENTRIES: (OwnSetting | Here)[] = [
   { title: 'Recent apps', words: 'recents switcher lock hide content close all', page: 'recents', icon: 'copy', tint: TINTS.violet, where: HOME },
   { title: 'Easy mode', words: 'simple big large icons words parents elders seniors', page: 'easy', icon: 'happy', tint: TINTS.green, where: HOME },
   { title: 'Earphones card', words: 'bluetooth headphones earbuds music connect', page: 'home', icon: 'headset', tint: TINTS.blue, where: HOME, needs: 'control' },
+  { title: 'Night routine', words: 'sleep bedtime do not disturb dim dark wake up', page: 'night', icon: 'moon', tint: TINTS.violet, where: HOME, needs: 'night' },
   { title: 'Work screen', words: 'office hours saturday', page: 'work', icon: 'briefcase', tint: TINTS.teal, where: HOME },
   { title: 'Widgets', words: 'add glass style dark photos', page: 'widgets', icon: 'grid', tint: TINTS.orange },
   { title: 'Lock screen', words: 'clock font face date hindi telugu glass neon colour color wallpaper shuffle torch camera customize', page: 'lock', icon: 'lock-closed', tint: TINTS.violet, needs: 'lock' },
@@ -103,6 +105,7 @@ const here = (): Has => ({
   bluetoothBattery: !!LauncherKit?.supportsBluetoothBattery?.(),
   blackBar: !!LauncherKit?.supportsBlackBar?.(),
   canLock: canLock(),
+  night: hasNight(),
 });
 
 /** The pages of this app that this phone and build have, for the home screen's Search. */

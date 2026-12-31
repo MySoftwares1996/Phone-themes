@@ -131,6 +131,8 @@ declare class LauncherKitModule extends NativeModule<{
   supportsBlackBar?(): boolean;
   /** Missing in builds where the volume keys bring Android's own bar. */
   supportsVolumeKeys?(): boolean;
+  /** The Night routine was changed in Settings. Missing in older builds. */
+  nightChanged?(): void;
   /** "Extra dim" in the Control Center. */
   supportsExtraDim?(): boolean;
   /** "Low battery" in the pill. */

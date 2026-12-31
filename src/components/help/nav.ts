@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react';
 /** Every page of Settings under the first one. */
 export type SettingsPage =
   | 'wallpaper' | 'themes' | 'movement'
-  | 'home' | 'dock' | 'dockApp' | 'drawer' | 'hidden' | 'recents' | 'work' | 'easy' | 'easyApp'
+  | 'home' | 'dock' | 'dockApp' | 'drawer' | 'hidden' | 'recents' | 'work' | 'easy' | 'easyApp' | 'night'
   | 'widgets'
   | 'statusBar' | 'pill' | 'pillApps'
   | 'lock' | 'lockNotes' | 'emergency'

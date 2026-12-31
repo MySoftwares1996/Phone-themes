@@ -144,7 +144,7 @@ export const EasyHome = memo(function EasyHome({ apps, defaults, active, onAllAp
   );
 });
 
-const glass = { backgroundColor: 'rgba(34,20,28,0.3)', boxShadow: 'inset 0px 2px 3px -1.5px rgba(255,255,255,0.35)' } as const;
+const glass = { backgroundColor: 'rgba(255,255,255,0.15)', boxShadow: 'inset 0px 2px 3px -1.5px rgba(255,255,255,0.35)' } as const;
 const styles = StyleSheet.create({
   page: { flex: 1, width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: 16, paddingBottom: 14, gap: 14 },
   head: { alignItems: 'center', marginTop: 4 },

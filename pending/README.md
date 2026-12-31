@@ -3,7 +3,16 @@
 Native changes need a new APK (they change the runtime fingerprint). Until the owner approves a build they are kept here as
 patches: `git apply pending/<name>.patch`, then delete the file.
 
-Nothing is parked at the moment.
+- `night-routine.patch` (idea 6 of `preview/six-ideas`, the owner's yes to the idea of 31 Dec, no yes to an APK yet): `NightRoutine.kt`. Do not disturb (favourites, repeated callers, alarms and media are heard), Extra dim and the theme's dark pages come on at
+  bedtime and go in the morning. Only what the routine switched on is switched off again; what the person changes at night stays. Rung by an alarm through `ControlCenterReceiver`, and looked at whenever the screen comes on. Its page (`src/components/help/night.tsx`) is in
+  the app already and stays hidden until the app has `nightChanged`. Compiled; the rule of the hours was run for two time zones; nothing tried on a phone.
+
+## By air after the APK of 31 Dec, afternoon (JavaScript only, computer checks only)
+
+- *People in Search* (`SearchPeople.tsx`, `searchPeople.ts`): name or three digits; call (asked first, `useCall.ts`), WhatsApp where that person has it. *Settings in Search* (`SearchSettings.tsx`, `searchSettings.ts`, `controlcenter/flip.ts`): the phone's switches and pages, and this app's own.
+- *Suggestions by the time of day* (`openedApps.ts`, setting `openTimes`): learnt on the phone from now on; "Used in the morning" and the like once four apps are known for that part of the day.
+- *Earphones card* (`earphones.ts`, `EarCard.tsx`): only on the home screen, only when something was newly connected in the last 10 minutes.
+- *Easy mode* (`easy.ts`, `EasyHome.tsx`, `help/easy.tsx`): Settings, Home screen.
 
 ## In the APK of 31 Dec, afternoon (the owner: "Yes, build the APK and give me the download link"; computer checks only)
 

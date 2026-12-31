@@ -253,3 +253,21 @@ test('Easy mode is switched on in Settings, and an app chosen for a place', asyn
   expect(s.title()).toBe('Photos place');
   s.unmount();
 });
+
+test('the Night routine is kept with sensible hours, and its page is there only where the app can do it', async () => {
+  const { clockOf, hasNight, NIGHT, readNight, saveNight } = require('../src/night');
+  expect(hasNight()).toBe(true);
+  expect(clockOf(NIGHT.from)).toBe('10:30 PM');
+  expect([0, 30, 720].map(clockOf)).toEqual(['12:00 AM', '12:30 AM', '12:00 PM']);
+  mockFake.store.set('night', '{"on":true,"from":7,"to":300,"dim":"x"}');
+  expect(readNight()).toEqual({ ...NIGHT, on: true, to: 300 });
+  mockFake.store.set('night', 'broken');
+  expect(readNight()).toEqual(NIGHT);
+  saveNight({ ...NIGHT, on: true });
+  const s = await openSettings();
+  await s.go('Home screen', 'Night routine');
+  expect(s.isOn('Do not disturb')).toBe(true);
+  await s.tap('Do not disturb');
+  expect(readNight().dnd).toBe(false);
+  s.unmount();
+});

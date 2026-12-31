@@ -1,4 +1,4 @@
-# Six ideas (preview sent to the owner on 31 Dec; nothing built, wait for the yes)
+# Six ideas (preview sent on 31 Dec; the owner: "Build all six ideas". 1 to 5 are written, 6 is parked in `pending/night-routine.patch`)
 
 1. **People in Search**: a name typed in Search shows the contact with WhatsApp and call. JavaScript only (`getContactsAsync` is there).
 2. **Settings in Search**: the entries of `src/components/help/search.tsx` in the home screen's Search, and the Control Center's switches (Wi-Fi) as a switch. JavaScript only.

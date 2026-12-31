@@ -14,11 +14,14 @@ let light = false;
 const listeners = new Set<() => void>();
 const phoneListeners = new Set<() => void>();
 
-try {
-  const saved = LauncherKit?.getSetting('themeMode');
-  if (saved === 'light' || saved === 'dark') mode = saved;
-} catch {
-  // as the phone is
+/** Read again on the way back too: the Night routine changes it while the app is away. */
+function readMode() {
+  try {
+    const saved = LauncherKit?.getSetting('themeMode');
+    mode = saved === 'light' || saved === 'dark' ? saved : 'auto';
+  } catch {
+    // as it was
+  }
 }
 
 function apply() {
@@ -29,6 +32,7 @@ function apply() {
 }
 
 function readSystem() {
+  readMode();
   try {
     const dark: unknown = LauncherKit?.getPhoneStatus()?.darkTheme;
     if (typeof dark === 'boolean' && dark !== systemDark) {
