@@ -1,0 +1,52 @@
+/* The keyboard's film. Every name and number is made up. */
+const av=(n,c,s)=>`<div class="av" style="width:${s}px;height:${s}px;font-size:${s*.42}px;background:${c}">${n[0]}</div>`;
+let tx='',caret=0,mark=null,ghost='',big=false;
+const esc=(t)=>t.replace(/ /g,'&nbsp;​');
+const paint=()=>{const f=$('#txt');if(!f)return;const a=[...tx].slice(0,caret).join(''),b=[...tx].slice(caret).join('');let l=a;if(mark&&a.includes(mark))l=a.replace(mark,`<span class="fixd">${mark}</span>`);
+ f.innerHTML=(tx?`${l}<span class="caret ${big?'big':''}"></span>${b}${ghost?`<span class="ghost">${ghost}</span>`:''}`:`<span class="caret"></span><span class="ph">Text Message</span>`);const has=!!tx.trim();$('.fld .go').style.display=has?'flex':'none';$('.fld .mc').style.display=has?'none':'block'};
+KB.on=(c)=>{const A=[...tx];if(c==='del'){A.splice(Math.max(0,caret-1),1);caret=Math.max(0,caret-1)}else{const i=[...c];A.splice(caret,0,...i);caret+=i.length}tx=A.join('');paint()};
+const set=(t)=>{tx=t;caret=[...t].length;paint()};
+const chatView=()=>{const v=el(`<div class="view"><div class="log"><div class="day">Today 12:14</div><div class="b">Are you coming to the function?</div><div class="b me gap">Yes, I will be there</div><div class="b gap">Super! Bring your camera 📷</div></div><div class="fade"></div><div class="top"><div class="gb glass">${ic('left')}</div><div class="who">${av('Priya','linear-gradient(#A78BFA,#7C5CE0)',50)}<div class="nm glass">Priya</div></div><div class="gb glass">${ic('call')}</div></div>
+<div class="foot"><div class="gb glass" style="width:44px;height:44px">${ic('plus','font-size:27px')}</div><div class="fld glass"><div id="txt"><span class="ph">Text Message</span></div><div class="go" style="display:none">${ic('send')}</div>${ic('mic').replace('class="i"','class="i mc"')}</div></div></div>`);return v};
+const lift=(on,h=302)=>{for(const s of ['.log','.foot'])$(s).style.transform=on?`translateY(-${h}px)`:''};
+const send=async()=>{await tap($('.fld .go'),{ms:240});const from=$('.fld').getBoundingClientRect(),t=tx;const b=el(`<div class="b me gap">${t}</div>`);$('.log').append(b);const r=b.getBoundingClientRect();
+ for(const c of $('.log').children)if(c!==b)c.animate([{transform:`translateY(${r.height+9}px)`},{transform:'none'}],{duration:420,easing:'cubic-bezier(.2,1.1,.3,1)'});
+ b.animate([{transform:`translate(${from.left-r.left}px,${from.top-r.top}px)`,opacity:.7},{transform:'none',opacity:1}],{duration:460,easing:'cubic-bezier(.2,1.15,.35,1)'});set('')};
+async function film(){
+ document.body.className='';scr().className='lt';bar();finger();
+ // 1
+ say('1. One switch','Settings › Keyboard');
+ const s=el(`<div class="view set"><h1>Keyboard</h1><div class="card"><div class="rw"><div class="sg" style="background:#0A7CFF">${ic('keypad')}</div><div class="g">Theme keyboard<small>In every app on the phone</small></div><div class="tg"></div></div></div><p class="nt" id="nt">Your phone’s keyboard now: Gboard</p><div class="card">${[['lang','Languages','English, తెలుగు, हिन्दी','#5E5CE6'],['spark','Suggestions','On','#FF9500'],['hand','Slide to type','On','#34C759'],['phone','Vibration','Soft','#FF3B30']].map(r=>`<div class="rw"><div class="sg" style="background:${r[3]}">${ic(r[0])}</div><div class="g">${r[1]}</div><div class="v" style="font-size:15.5px">${r[2]}</div></div>`).join('')}</div></div>`);
+ $('#bar').before(s);KB.mount();$('#bar').parentNode.append($('#bar'),F.el);await wait(900);
+ await tap($('.tg'),{ms:520});$('.tg').classList.add('on');await wait(380);$('#nt').innerHTML='On. This is now the keyboard in every app.';come($('#nt'),{opacity:0,transform:'translateY(6px)'});await wait(1500);
+ // 2
+ const v=chatView();s.before(v);say('2. Slides up like water','Clear glass, the page shines through');s.animate([{transform:'none',opacity:1},{transform:'translateX(-40px)',opacity:0}],{duration:300,fill:'forwards'}).finished.then(()=>s.remove());await wait(800);
+ KB.shift=true;KB.draw();KB.sug(['I','Yes','Ok']);await tap($('.fld'),{ms:420,fx:.4});paint();KB.up();lift(true);await wait(900);
+ say('3. Type','Letters grow, words are guessed');
+ const sg={Y:['“Y”','You','Yes'],Ye:['“Ye”','Yes','Yeah'],Yes:['Yes','Yesterday','Yes,'],'Yes ':['I','sure','we']};const O={ms:74,hold:44};
+ const on=KB.on;KB.on=(c)=>{on(c);if(sg[tx])KB.sug(sg[tx])};await KB.type('Yes',O);await KB.key(' ',O);
+ KB.sug(['“i”','I','in']);await KB.key('i',O);await KB.key(' ',O);set('Yes I ');KB.sug(['will','am','can']);ghost='will be there';paint();await wait(900);
+ say('4. Whole phrases','Tap space to take the grey words');await wait(700);ghost='';await KB.key(' ',{ms:260,hold:90});set('Yes I will be there ');KB.sug(['at','by','soon']);await wait(900);
+ // 5
+ say('5. Mistakes mend themselves','“tomorow” becomes “tomorrow”');for(const c of 'tomorow'){await KB.key(c,O);if(tx.endsWith('tomo'))KB.sug(['“tomo”','tomorrow','tomato'],1)}await wait(260);await KB.key(' ',O);mark='tomorrow';set('Yes I will be there tomorrow ');KB.sug(['with','at','morning']);await wait(1300);mark=null;paint();
+ // 6
+ say('6. Slide to type','Draw a word without lifting');await KB.swipe('with',760);set(tx+'with ');KB.sug(['my','the','you']);await wait(260);await KB.swipe('camera',1150);set(tx+'camera ');KB.sug(['and','📷','for']);await wait(700);
+ // 7
+ say('7. Hold space, move the cursor','The whole keyboard is a touchpad');{const e=KB.keys[' '],[x,y]=at(e);await F.go(x,y,300);F.dn();e.classList.add('on');await wait(380);e.classList.remove('on');$('#keys').classList.add('pad');big=true;paint();const n=[...tx].length,to=tx.indexOf('tomorrow');
+  await F.go(x-118,y-34,950,(a,b,k)=>{const c=Math.round(n+(to-n)*k);if(c!==caret){caret=c;paint()}});await wait(350);F.dn(false);$('#keys').classList.remove('pad');big=false;paint();await wait(500);set(tx)}
+ // 8
+ say('8. Hold a letter','More letters to choose from');await KB.alt('e',['e','é','è','ê','ë','ē'],2);await wait(420);await KB.key('del',{ms:200});await wait(200);
+ // 9
+ say('9. Numbers and signs','With the ₹ sign');await KB.key('123',{ms:240});KB.page='n';KB.draw();await wait(500);await KB.key('5',O);await KB.key('?',{ms:300});await wait(250);await KB.key('more',{ms:260});KB.page='s';KB.draw();await wait(700);await KB.key('123',{ms:260});KB.page='abc';KB.draw();for(let i=0;i<2;i++)await KB.key('del',{ms:90});
+ // 10
+ say('10. Emoji','The ones you use most come first');await tap(KB.keys.emo,{ms:260});await KB.turn('emoji');await wait(500);const G=$('#em .g>div');for(const e of ['🥳','🎉']){const q=$(`[data-e="${e}"]`);await tap(q,{ms:260});q.animate([{transform:'scale(1)'},{transform:'scale(1.5) translateY(-6px)'},{transform:'none'}],{duration:340});set(tx+e)}await wait(250);
+ {F.go(300,640,200);await wait(230);F.dn();G.style.transform='translateX(-172px)';await F.go(120,640,480);F.dn(false);await wait(500)}await tap($('.abc'),{ms:300});KB.turn('abc');await wait(300);await send();KB.sug(['I','Yes','Ok']);await wait(900);
+ // 11
+ say('11. Speak','The words come as you talk');await tap(KB.keys.mic,{ms:320});KB.keys.mic.innerHTML=ic('micOn');KB.keys.mic.style.color='#0A7CFF';KB.keys.mic.animate([{transform:'scale(1)'},{transform:'scale(1.22)'},{transform:'scale(1)'}],{duration:900,iterations:3});for(const w of ['See ','you ','at ','six ','in ','the ','evening']){set(tx+w);await wait(260)}await wait(350);KB.draw();
+ // 12
+ say('12. Languages and one hand','Hold the smile');{const e=KB.keys.emo,[x,y]=at(e);await F.go(x,y,320);F.dn();await wait(380);const m=el(`<div id="menu" class="glass"><p>Keyboard settings</p><p class="on">English ${ic('check')}</p><p id="te">తెలుగు</p><p>हिन्दी</p><div class="h"><u id="ol">${ic('left')}${ic('keypad')}</u><u class="on">${ic('keypad')}</u><u id="or">${ic('keypad')}${ic('right')}</u></div></div>`);scr().append(m);scr().append(F.el);come(m,{opacity:0,transform:'scale(.4)'},360);await wait(600);await F.go(...at($('#te')),380);await wait(260);F.dn(false);leave(m,{opacity:0,transform:'scale(.7)'});KB.page='te';KB.draw();KB.sug(['నేను','అవును','సరే']);await wait(800);
+  const w=['వ','స','్','త','ా','న','ు'];set('');for(const c of w)await KB.key(c,{ms:90,hold:50});KB.sug(['వస్తాను','వస్తారు','వచ్చాను']);await wait(1100);
+  await F.go(...at(KB.keys.emo),260);F.dn();await wait(320);const m2=el(m.outerHTML.replace('<p class="on">English '+ic('check'),'<p>English').replace('id="te">తెలుగు','class="on">తెలుగు '+ic('check')));m2.style.opacity='';scr().append(m2);scr().append(F.el);come(m2,{opacity:0,transform:'scale(.4)'},340);await wait(520);await F.go(...at($('#or',m2)),380);await wait(260);F.dn(false);leave(m2,{opacity:0,transform:'scale(.7)'});KB.page='abc';KB.draw();const K=$('#keys');K.style.transform='scale(.8,1)';KB.sug(['I','Yes','Ok']);await wait(1300);K.style.transform='';await wait(400)}
+ // 13
+ set('');say('13. Dark at night','Follows the theme');scr().animate([{filter:'brightness(1)'},{filter:'brightness(.5)'},{filter:'brightness(1)'}],{duration:500});await wait(240);scr().className='dk';await wait(700);KB.sug(['Good','Ok','I']);KB.shift=true;KB.draw();await KB.type('Good',O);await KB.key(' ',O);KB.sug(['night','morning','evening']);await wait(200);await tap($('#sug').children[0],{ms:240});set('Good night ');KB.sug(['🌙','Priya','all']);await wait(300);await tap($('#sug').children[0],{ms:200});set('Good night 🌙');await wait(200);await send();await wait(500);
+ F.show(false);say('Your own keyboard','In every app, light and dark');KB.up(false);lift(false);await wait(1500)}

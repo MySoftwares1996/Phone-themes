@@ -1,0 +1,48 @@
+const $=(s,r=document)=>r.querySelector(s),el=(h)=>{const d=document.createElement('div');d.innerHTML=h.trim();return d.firstChild};
+const wait=(ms)=>new Promise(r=>setTimeout(r,ms));
+const scr=()=>$('#scr');
+const say=(t,s='')=>{const b=$('#say'),first=!b.innerHTML;b.innerHTML=`<div><b>${t}</b><span>${s}</span></div>`;if(!first)b.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:320,easing:'ease-out'})};
+/* where something is on the phone's screen */
+const at=(e,fx=.5,fy=.5)=>{const a=e.getBoundingClientRect(),b=scr().getBoundingClientRect();return[a.left-b.left+a.width*fx,a.top-b.top+a.height*fy]};
+/* the finger: moved by hand so that its way can be followed */
+const F={x:180,y:850,el:null,async go(x,y,ms=260,each){const x0=this.x,y0=this.y,t0=performance.now();for(;;){const k=Math.min(1,(performance.now()-t0)/ms),e=k<.5?2*k*k:1-(2-2*k)**2/2;this.x=x0+(x-x0)*e;this.y=y0+(y-y0)*e;this.el.style.transform=`translate(${this.x}px,${this.y}px)`;each&&each(this.x,this.y,k);if(k>=1)return;await wait(16)}},
+ show(on=true){this.el.style.opacity=on?1:0},dn(on=true){this.el.classList.toggle('dn',on)}};
+async function tap(e,{ms=260,hold=90,fx=.5,fy=.5}={}){F.show();const[x,y]=at(e,fx,fy);await F.go(x,y,ms);F.dn();e.classList.add('on');await wait(hold);F.dn(false);e.classList.remove('on')}
+const spring='cubic-bezier(.2,1.25,.3,1)';
+const come=(e,from,ms=380,easing=spring)=>e.animate([from,{opacity:1,transform:'none'}],{duration:ms,easing,fill:'backwards'});
+const leave=(e,to,ms=200)=>{const a=e.animate([{opacity:1,transform:'none'},to],{duration:ms,easing:'ease-in',fill:'forwards'});return a.finished.then(()=>e.remove())};
+/* ---- keyboard ---- */
+const ROWS={abc:['qwertyuiop','asdfghjkl','zxcvbnm'],n:['1234567890','-/:;()₹&@"','.,?!\''],s:['[]{}#%^*+=','_\\|~<>€£$·','.,?!\''],
+ te:[['ౌ','ై','ా','ీ','ూ','బ','హ','గ','ద','జ','డ'],['ో','ే','్','ి','ు','ప','ర','క','త','చ','ట'],['ె','మ','న','వ','ల','స','య','ం']]};
+const KB={page:'abc',shift:false,keys:{},x0:6,W:348,on:()=>{},
+ mount(){scr().append(el(`<div id="kb"><div id="sug"></div><div id="keys"></div><div id="em"></div><svg id="trail" width="360" height="318"></svg></div>`));scr().append(el('<div class="home"></div>'));this.draw();this.emoji()},
+ k(t,x,y,w,cls='',id=t,h=43){const e=el(`<div class="k ${cls}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${t.startsWith('i:')?`<i class="i">${String.fromCodePoint(+t.slice(2))}</i>`:`<span>${t}</span>`}</div>`);this.keys[id]=e;$('#keys').append(e)},
+ draw(){const K=$('#keys');K.innerHTML='';this.keys={};const R=ROWS[this.page],W=this.W,x0=6,g=6,top=50,st=54,I=window.ICON,up=this.shift&&this.page==='abc';
+  const n=R[0].length,w=(W-g*(n-1))/n;
+  R.forEach((r,j)=>{const c=[...r];if(j<2){const off=(W-(c.length*w+(c.length-1)*g))/2;c.forEach((q,i)=>this.k(up?q.toUpperCase():q,x0+off+i*(w+g),top+j*st,w,'',q))}
+   else{const side=this.page==='te'?w*1.2:w*1.28+4,gap=this.page==='te'?6:12,room=W-2*side-2*gap,ww=(room-(c.length-1)*g)/c.length;c.forEach((q,i)=>this.k(up?q.toUpperCase():q,x0+side+gap+i*(ww+g),top+j*st,ww,'',q));
+    if(this.page==='abc')this.k('i:'+(up?I.shiftOn:I.shift),x0,top+j*st,side,'f '+(up?'lit':''),'shift');else if(this.page!=='te')this.k(this.page==='n'?'#+=':'123',x0,top+j*st,side,'f','more');else this.k('i:'+I.shift,x0,top+j*st,side,'f','shift');
+    this.k('i:'+I.back,x0+W-side,top+j*st,side,'f','del')}});
+  const y=top+3*st,s=84;this.k(this.page==='abc'||this.page==='te'?'123':'ABC',x0,y,s,'f','123');this.k(this.page==='te'?'తెలుగు':'space',x0+s+g,y,W-2*s-2*g,'sp',' ');this.k(this.ret||'i:'+I.ret,x0+W-s,y,s,this.act?'act':'f','ret');
+  K.append(this.keys.emo=el(`<div class="low" style="left:14px;bottom:12px"><i class="i">${String.fromCodePoint(I.smile)}</i></div>`));K.append(this.keys.mic=el(`<div class="low" style="right:14px;bottom:12px"><i class="i">${String.fromCodePoint(I.mic)}</i></div>`))},
+ emoji(){const E='😀 😂 🥰 😍 😎 🤩 😘 😊 🙏 👍 👏 🔥 ❤️ 🎉 💯 ✨ 😭 🤔 😴 😅 🤗 😇 🥳 😋 🙌 💪 🤝 👋 🌸 ☕ 🍛 🎂 😁 🙂 😉 😌 😜 🤭 😏 😮 😢 😡 🤯 😱 🌞 🌙 ⭐ 🌈 🍎 🥭 🍌 🍇 🚗 ✈️ 🏏 ⚽ 📱 💼 📚 🎵'.split(' '),I=window.ICON;
+  $('#em').innerHTML=`<div class="s"><i class="i">${String.fromCodePoint(I.search)}</i>Search Emoji</div><h6>FREQUENTLY USED</h6><div class="g"><div>${E.map(e=>`<span data-e="${e}">${e}</span>`).join('')}</div></div><div class="c glass">${[I.time,I.smile,I.paw,I.food,I.ball,I.car,I.bulb,I.flag].map((c,i)=>`<i class="i ${i?'':'on'}">${String.fromCodePoint(c)}</i>`).join('')}</div><div class="low abc" style="left:10px;bottom:16px;font-size:17px">ABC</div><div class="low edel" style="right:10px;bottom:16px"><i class="i">${String.fromCodePoint(I.back)}</i></div>`},
+ async turn(page){$('#sug').style.visibility=page==='emoji'?'hidden':'';if(page==='emoji'){$('#keys').style.opacity=0;$('#em').classList.add('on');await wait(160)}else{$('#em').classList.remove('on');$('#keys').style.opacity=1;this.page=page;this.draw()}},
+ up(on=true){$('#kb').classList.toggle('up',on)},
+ sug(a,fix=-1){$('#sug').innerHTML=a.map((t,i)=>`<div class="${i===fix?'fix':''}">${t}</div>`).join('')},
+ pop(e,t){this.unpop();const s=scr().getBoundingClientRect(),r=e.getBoundingClientRect(),w=r.width,h=r.height,W=w+24,H=h+58,x=r.left-s.left-12,y=r.top-s.top-58;let o=0;if(x<2)o=2-x;if(x+W>358)o=358-x-W;
+  const L=12-o,Q=L+w,p=`M14 0H${W-14}Q${W} 0 ${W} 14V38C${W} 52 ${Q} 52 ${Q} 68V${H-9}Q${Q} ${H} ${Q-9} ${H}H${L+9}Q${L} ${H} ${L} ${H-9}V68C${L} 52 0 52 0 38V14Q0 0 14 0Z`;
+  const d=el(`<div id="pop" style="left:${x+o}px;top:${y}px;width:${W}px;height:${H}px"><svg width="${W}" height="${H}"><path d="${p}" fill="var(--pop)"/></svg><b style="left:0;right:0;top:6px">${t}</b></div>`);scr().append(d);d.animate([{opacity:.4,transform:'translateY(9px) scale(.9)'},{opacity:1,transform:'none'}],{duration:90,easing:'ease-out'})},
+ unpop(){$('#pop')?.remove()},
+ async key(id,{ms=90,hold=52}={}){const e=this.keys[id];const[x,y]=at(e);F.show();await F.go(x,y+6,ms);F.dn();const ch=[...id].length===1&&id!==' ';if(ch)this.pop(e,this.shift?id.toUpperCase():id);else e.classList.add('on');await wait(hold);F.dn(false);this.unpop();e.classList.remove('on');
+  if(id==='shift'){this.shift=!this.shift;this.draw()}else if(id==='del')this.on('del');else if(id===' ')this.on(' ');else if(ch){this.on(this.shift?id.toUpperCase():id);if(this.shift){this.shift=false;this.draw()}}},
+ async type(t,o){for(const c of t){const l=c.toLowerCase();if(c!==l&&!this.shift)await this.key('shift',o);await this.key(l,o)}},
+ /* a word drawn over the keys */
+ async swipe(word,ms=1100){const P=[...word].map(c=>at(this.keys[c])),T=[],svg=$('#trail'),off=$('#kb').getBoundingClientRect().top-scr().getBoundingClientRect().top;await F.go(P[0][0],P[0][1],220);F.dn();
+  const paint=()=>{const n=performance.now();while(T.length&&n-T[0][2]>430)T.shift();svg.innerHTML=T.slice(1).map((p,i)=>`<line x1="${T[i][0]}" y1="${T[i][1]-off}" x2="${p[0]}" y2="${p[1]-off}" stroke="#0A7CFF" stroke-opacity="${.75*(1-(n-p[2])/430)}" stroke-width="${3+7*(1-(n-p[2])/430)}" stroke-linecap="round"/>`).join('')};
+  for(let i=1;i<P.length;i++)await F.go(P[i][0],P[i][1],ms/(P.length-1),(x,y)=>{T.push([x,y,performance.now()]);paint()});F.dn(false);while(T.length){await wait(16);paint()}},
+ async alt(id,list,pick){const e=this.keys[id],[x,y]=at(e);await F.go(x,y+4,220);F.dn();this.pop(e,id);await wait(420);this.unpop();const w=list.length*35+12,l=Math.max(6,Math.min(354-w,x-22));const d=el(`<div id="alt" style="left:${l}px;top:${y-86}px;background:var(--pop)">${list.map((c,i)=>`<b class="${i?'':'on'}">${c}</b>`).join('')}</div>`);scr().append(d);come(d,{opacity:0,transform:'translateY(14px) scale(.8)'},240);await wait(260);const B=[...d.children];
+  await F.go(...at(B[pick]),500,(px)=>{B.forEach(b=>{const r=at(b);b.classList.toggle('on',Math.abs(r[0]-px)<17.6)})});await wait(220);F.dn(false);d.remove();this.on(list[pick])},
+};
+const bar=(t='12:20')=>scr().append(el(`<div id="bar"><span>${t}</span><div class="pill"></div><div class="r"><i class="i" style="font-size:15px">${String.fromCodePoint(ICON.cell)}</i><i class="i" style="font-size:16px">${String.fromCodePoint(ICON.wifi)}</i><div class="bat">82</div></div></div>`));
+const finger=()=>{F.el=el('<div class="finger"></div>');scr().append(F.el);F.el.style.transform=`translate(${F.x}px,${F.y}px)`};
