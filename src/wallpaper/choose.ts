@@ -16,6 +16,12 @@ export const hang = (choice: string, where: Where, update: Update) => put({ wall
 /** The same for several that take turns. */
 export const hangSeveral = (several: Turns, where: Where, update: Update) => put({ wallpaper: 'several', several }, where, update);
 
+/** Lock and home screen out of the same turns: showing the same picture, or (`apart`) never the same one. */
+export function hangApart(apart: boolean) {
+  saveLock({ ...loadLock(), wallpaper: 'same', apart });
+  rereadLock();
+}
+
 function put(patch: { wallpaper: string; several?: Turns }, where: Where, update: Update) {
   if (where !== 'lock') update(patch);
   if (where !== 'home') {

@@ -15,7 +15,7 @@ import { themed } from '../../pixel/md';
 import { backdropOf } from '../../scenery';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { noted } from '../../support/errorLog';
-import { addPhotos, hang, hangAlone, hangPhoto, hangSeveral, joinPhoto, keepOne } from '../../wallpaper/choose';
+import { addPhotos, hang, hangAlone, hangApart, hangPhoto, hangSeveral, joinPhoto, keepOne } from '../../wallpaper/choose';
 import { CHOICES, nameOf, Tile } from '../../wallpaper/tiles';
 import { changeTurns, isPhoto, PACE_NAMES, PACES, useUnlocks, type Turns } from '../../wallpaper/turns';
 import { WALLPAPERS } from '../../wallpaper/wallpapers';
@@ -28,6 +28,8 @@ const WHERE = ['both', 'home', 'lock'] as const;
 const WHERE_NAMES: Record<Where, string> = { both: 'Both', home: 'Home', lock: 'Lock' };
 const MANY = ['one', 'several'] as const;
 const MANY_NAMES = { one: 'One', several: 'Several' };
+const PAIR = ['same', 'apart'] as const;
+const PAIR_NAMES = { same: 'Same picture', apart: 'Different pictures' };
 const SCALE = 0.3;
 /** The room between two pictures. */
 const GAP = 8;
@@ -67,6 +69,9 @@ export function WallpaperSettings() {
   const several = where === 'lock' ? lockMany : homeMany && (where === 'home' || lockMany);
   const turns = where === 'lock' && lock.wallpaper !== 'same' ? lock.several : settings.several;
   const { ids } = turns;
+  // Both screens take turns: with the same picture at a time, or not. A lock screen with a list of its own differs already.
+  const paired = hasLock && homeMany && lockMany && settings.several.ids.length > 1;
+  const apart = lock.apart || (lock.wallpaper === 'several' && JSON.stringify(lock.several) !== JSON.stringify(settings.several));
   /** Photos that were taken out while this page is open: still here, to be put back with a tap. */
   const [taken, setTaken] = useState<string[]>([]);
   const photos = [...new Set([...ids.filter(isPhoto), ...taken])];
@@ -122,6 +127,12 @@ export function WallpaperSettings() {
       </View>
       {hasLock && <Segments label="Change" options={WHERE} value={where} name={(w) => WHERE_NAMES[w]} onChange={setWhere} />}
       <Segments label="Wallpapers" options={MANY} value={several ? 'several' : 'one'} name={(m) => MANY_NAMES[m]} onChange={setMany} />
+      {paired && (
+        <View>
+          <Heading>Lock and home screen</Heading>
+          <Segments label="Lock and home screen" options={PAIR} value={apart ? 'apart' : 'same'} name={(p) => PAIR_NAMES[p]} onChange={(p) => hangApart(p === 'apart')} />
+        </View>
+      )}
       {several && (
         <Card icons>
           <Row title="Change" icon="time" tint={TINTS.blue} value={PACE_NAMES[turns.pace]} chevron onPress={askPace} />

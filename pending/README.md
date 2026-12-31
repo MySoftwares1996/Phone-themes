@@ -7,7 +7,26 @@ The owner, 31 Dec: "If any apk is required include next build itself." The APK i
 
 Parked now: nothing.
 
+Waiting for the owner's choice (preview only, no code; needs an APK): `preview/keyboard-lower`. The keyboard without its lowest
+row (smile and microphone in the keypad itself) and with the newest screenshots and recordings over the keys. To check first:
+whether ColorOS lets the keyboard hide the two small signs at the foot (`WindowInsets.Type.captionBar()`), and what an app
+does with a video from a keyboard (`contentMimeTypes`; Android's page speaks of pictures only).
+
+## By air to that APK (fingerprint a3b5c9dd), after the film of 6:36 pm (JavaScript only; nothing tried on a phone)
+
+- *Different pictures* (the owner: "i need different wallpappers from Selected images", then "Yes, add it"): Settings, Wallpaper,
+  Several, "Lock and home screen". The lock screen is half a round further on than the home screen, never the same picture.
+- Battery saver switched on inside the Control Center: Android stops the blur that moment and the home screen stood sharp behind
+  the buttons. The page now gets as dark as one without blur, and light again with it (`Panel.tsx`).
+- A switch pressed under the still picture stood there small for two seconds: it is back at full size before that is taken.
+
+The pill showed no screen recording in that film either: still open, see below.
+
+Not ours: the narrow bar with File Dock and Screenshot in that film is ColorOS's own Smart Sidebar.
+
 ## In the APK of 31 Dec evening, after the film of 5:11 pm (owner: "Yes, build the APK"; nothing tried on a phone)
+
+APK: run 52969483666, artifact 18331954223, fingerprint a3b5c9dd.
 
 - Android's own status bar showed for one frame on the way home: the theme's bar faded out for a moment and came back. It now
   leaves only if it is still meant to be gone 0.3 s later. The cause is read from the film, not seen on a phone.

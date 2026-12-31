@@ -11,6 +11,7 @@ import { openApp } from '../components/InstalledAppIcon';
 import { Slider } from '../components/Slider';
 import { Fading, Rising } from '../design/Fading';
 import { feel } from '../design/feel';
+import { backAtOnce } from '../design/useGive';
 import { Text } from '../design/systemFont';
 import { space } from '../design/tokens';
 import { useInstalledApps } from '../hooks/useInstalledApps';
@@ -366,6 +367,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
 
   /** For what Android lets no app switch: its quick settings are opened and the switch pressed there. */
   const quick = (id: string) => {
+    backAtOnce();
     const result = cc.quickTap?.(id);
     // An older app that has no button for this one opens its settings page instead.
     if (result === undefined || result === 'unsupported') return open(CONTROLS.find((c) => c.id === id)?.page ?? id);

@@ -18,6 +18,8 @@ const HOT = 2;
 const CHECK_MS = 30 * 1000;
 
 let saving = false;
+/** Battery saver alone, however warm the phone is. */
+let saver = false;
 let started = false;
 const listeners = new Set<() => void>();
 
@@ -25,8 +27,9 @@ function read() {
   try {
     const status = LauncherKit?.getPhoneStatus();
     const next = !!status?.powerSave || (status?.thermal ?? 0) >= HOT;
-    if (next !== saving) {
+    if (next !== saving || !!status?.powerSave !== saver) {
       saving = next;
+      saver = !!status?.powerSave;
       listeners.forEach((l) => l());
     }
   } catch {
@@ -62,4 +65,14 @@ function subscribe(listener: () => void) {
 /** Battery saver on, kept up to date in a component. */
 export function usePowerSave(): boolean {
   return useSyncExternalStore(subscribe, isPowerSave, () => false);
+}
+
+const isSaver = () => {
+  start();
+  return saver;
+};
+
+/** Android's own Battery saver alone: with it Android stops blurring what is behind a window, at once. */
+export function useBatterySaver(): boolean {
+  return useSyncExternalStore(subscribe, isSaver, () => false);
 }

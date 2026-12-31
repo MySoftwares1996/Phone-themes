@@ -95,6 +95,17 @@ function placeAt(n: number, step: number, mixed: boolean): number {
 /** The wallpaper whose turn it is: a picture's id, a photo's address, or '' when none is chosen. */
 export const turnOf = (t: Turns, now: Date) => (t.ids.length ? t.ids[placeAt(t.ids.length, stepOf(t.pace, now) - t.from, t.mixed)] : '');
 
+/**
+ * For the lock screen, where it is to show another than the home screen: half a round further on, and never `not`, the one
+ * the home screen has.
+ */
+export function otherTurnOf(t: Turns, now: Date, not: string): string {
+  const n = t.ids.length;
+  if (n < 2) return turnOf(t, now);
+  const up = t.ids[placeAt(n, stepOf(t.pace, now) - t.from + Math.floor(n / 2), t.mixed)];
+  return up === not ? t.ids[(t.ids.indexOf(up) + 1) % n] : up;
+}
+
 /** The same turns with something about them changed. What is up now stays up; when it was taken out, the one after it comes. */
 export function changeTurns(t: Turns, patch: Partial<Turns>, now: Date): Turns {
   const next = { ...t, ...patch };

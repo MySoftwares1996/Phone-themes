@@ -1168,7 +1168,8 @@ function LockPage({
   const busy = !preview && ((config.media && worthACard(music.playing)) || (config.privacy !== 'none' && items.length > 0));
   const reduce = reduceMotion();
   useUnlocks();
-  const background = wallpaperOf(config, now);
+  const [cameAt] = useState(() => new Date());
+  const background = wallpaperOf(config, now, preview || edit ? undefined : cameAt);
   const { picture } = background;
   // Your own photo's person or thing, when it was cut out.
   const cutout = background.photo && config.wallpaper === 'photo' && config.depth ? config.cutout : '';

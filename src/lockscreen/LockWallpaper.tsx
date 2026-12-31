@@ -4,33 +4,39 @@ import { Animated, AppState, Easing, Image, StyleSheet, View, useWindowDimension
 
 import { LauncherKit } from '../../modules/launcher-kit';
 import { reduceMotion } from '../design/motionPrefs';
-import { backdropOf } from '../scenery';
+import { backdropOf, turnsWait } from '../scenery';
 import { readHomeOptions } from '../settings/homeOptions';
 import { readThemeId } from '../settings/themes';
 import { noted } from '../support/errorLog';
 import { Layer, Picture, useDrift, type Place } from '../wallpaper/Picture';
 import { Swap, useReady } from '../wallpaper/Swap';
-import { isPhoto, NO_TURNS, turnOf, type Turns } from '../wallpaper/turns';
+import { isPhoto, NO_TURNS, otherTurnOf, turnOf, type Turns } from '../wallpaper/turns';
 import { pictureOf, placeOf, type Wallpaper } from '../wallpaper/wallpapers';
 import type { LockConfig } from './config';
 
 /** What hangs behind the clock: one of the app's own wallpapers, or a photo. */
 export type Hanging = { picture: Wallpaper | null; photo: string };
 
-export function wallpaperOf(config: Pick<LockConfig, 'wallpaper' | 'photo'> & { several?: Turns }, now: Date = new Date()): Hanging {
-  if (config.wallpaper === 'several') {
-    const up = turnOf(config.several ?? NO_TURNS, now);
-    return isPhoto(up) ? { picture: null, photo: up } : { picture: pictureOf(up, now), photo: '' };
-  }
+/** `since`: when this lock screen came up. Turns that wait for the next lock (see `turnsWait`) are taken as of then. */
+export function wallpaperOf(config: Pick<LockConfig, 'wallpaper' | 'photo'> & { several?: Turns; apart?: boolean }, now: Date = new Date(), since?: Date): Hanging {
   if (config.wallpaper === 'photo' && config.photo) return { picture: null, photo: config.photo };
-  if (config.wallpaper !== 'same') return { picture: pictureOf(config.wallpaper, now), photo: '' };
-  let home: Record<string, unknown> = {};
+  const several = config.wallpaper === 'several';
+  if (!several && config.wallpaper !== 'same') return { picture: pictureOf(config.wallpaper, now), photo: '' };
+  let saved: Record<string, unknown> = {};
   try {
-    home = JSON.parse(LauncherKit?.getSetting('launcherSettings') || '{}');
+    saved = JSON.parse(LauncherKit?.getSetting('launcherSettings') || '{}');
   } catch (e) {
     noted('LockScreen')(e);
   }
-  const { picture, photo } = backdropOf({ ...readHomeOptions(home), theme: readThemeId(home.theme) }, now);
+  const home = { ...readHomeOptions(saved), theme: readThemeId(saved.theme) };
+  const at = since && turnsWait(home.phoneWallpaper) ? since : now;
+  const apart = !!config.apart && home.wallpaper === 'several';
+  const turns = several ? (config.several ?? NO_TURNS) : apart ? home.several : null;
+  if (turns) {
+    const up = apart ? otherTurnOf(turns, at, turnOf(home.several, at)) : turnOf(turns, at);
+    return isPhoto(up) ? { picture: null, photo: up } : { picture: pictureOf(up, at), photo: '' };
+  }
+  const { picture, photo } = backdropOf(home, at);
   return photo ? { picture: null, photo } : { picture, photo: '' };
 }
 

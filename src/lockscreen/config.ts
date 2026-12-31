@@ -74,6 +74,8 @@ export type LockConfig = {
   wallpaper: string;
   /** The wallpapers that take turns while `wallpaper` is 'several'; kept while it is not. */
   several: Turns;
+  /** Where both screens have several that take turns: the lock screen shows another than the home screen. */
+  apart: boolean;
   /** The launcher's own copy of the chosen picture, or ''. */
   photo: string;
   /** The photo's person or thing, cut out to sit before the clock, or ''. */
@@ -121,6 +123,7 @@ export const DEFAULT_LOCK: LockConfig = {
   glance: true,
   wallpaper: 'glass-burgundy',
   several: NO_TURNS,
+  apart: false,
   photo: '',
   cutout: '',
   depth: true,
@@ -208,6 +211,7 @@ export function normalizeLock(saved: unknown): LockConfig {
         ? s.wallpaper
         : (readChoice(s.wallpaper) ?? DEFAULT_LOCK.wallpaper),
     several,
+    apart: s.apart === true,
     photo: typeof s.photo === 'string' ? s.photo : DEFAULT_LOCK.photo,
     cutout: typeof s.cutout === 'string' ? s.cutout : DEFAULT_LOCK.cutout,
     depth: bool(s.depth, DEFAULT_LOCK.depth),

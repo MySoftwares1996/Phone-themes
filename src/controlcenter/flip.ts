@@ -1,5 +1,6 @@
 import { ToastAndroid } from 'react-native';
 
+import { backAtOnce } from '../design/useGive';
 import { controlCenter, type PhoneState } from './native';
 import { readPhone } from './phoneState';
 import { CONTROLS } from './tiles';
@@ -34,6 +35,7 @@ export function flip(id: string, state: PhoneState): boolean {
     readPhone();
     return result === 'ok';
   }
+  backAtOnce();
   if (cc.quickTap?.(id) === 'ok') return true;
   openControl(id);
   return false;

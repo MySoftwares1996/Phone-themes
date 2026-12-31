@@ -15,6 +15,7 @@ import { RESTS_PART, soft } from '../design/soft';
 import { motion, space } from '../design/tokens';
 import { useLatest } from '../hooks/useLatest';
 import { useNotifications } from '../hooks/useNotifications';
+import { useBatterySaver } from '../hooks/powerSave';
 import { Arrival, AsPictures } from './Arrives';
 import { Controls } from './Controls';
 import { holding } from './HoldPopup';
@@ -96,6 +97,8 @@ const READY_MS = 150;
 /** How long the tint takes to go when the page goes by itself (the status bar does the same), and its way back, in ms. */
 const LEAVES_MS = Math.round(2440 / GOES);
 const BACK_MS = 300;
+/** So fast it gets darker where the blur stops while it is open, in ms. */
+const BARE_MS = 120;
 /** An app that was opened is in front by then. */
 const NOTHING_CAME_MS = 900;
 /** How far up a swipe back from the side of the screen takes the page while the finger is down, in screen heights. */
@@ -111,6 +114,20 @@ class Once {
     const first = !this.done;
     this.done = true;
     return first;
+  }
+}
+
+/** How dark the status bar is over the page: kept outside rendering, as the gestures read it. */
+class Tint {
+  constructor(private at: number) {}
+  part(of: number) {
+    return this.at * of;
+  }
+  /** False where it is that dark already. */
+  turns(to: number) {
+    const other = this.at !== to;
+    this.at = to;
+    return other;
   }
 }
 
@@ -207,7 +224,16 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
   }, [both, coming]);
 
   // How dark the page is behind. The status bar lies over it in a window of its own, and goes along with it.
-  const dark = (blurred ? 0.56 : 0.97) * (1 - options.panelClear);
+  const hides = 0.97 * (1 - options.panelClear);
+  const dark = blurred ? 0.56 * (1 - options.panelClear) : hides;
+  // Battery saver switched on in here: Android stops the blur that very moment, and the home screen stood sharp behind the
+  // buttons (the owner's film of 31 Dec, 6:36 pm). As dark then as a page that never had any, and light again with the blur.
+  const saver = useBatterySaver();
+  const bare = !!blurred && saver;
+  // On top of what is dark already: the window's own (PanelActivity.kt), or the tint in here.
+  const more = 1 - (1 - hides) / (1 - (ground ? 0.65 * (1 - options.panelClear) : dark));
+  const [bared] = useState(() => new Animated.Value(0));
+  const [tint] = useState(() => new Tint(dark));
   const [anim] = useState(() => new Animated.Value(0));
   const [veil] = useState(() => new Animated.Value(0));
   // While the whole page goes it is one picture for the phone, which is all that is moved. As it comes, each part moves by itself.
@@ -229,11 +255,18 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
   /** How much of the tint and of the blur behind the page is there. */
   const behind = useCallback(
     (part: number, time: number) => {
-      LauncherKit?.panelTint?.(dark * part, time);
+      LauncherKit?.panelTint?.(tint.part(part), time);
       LauncherKit?.panelBlur?.(part, time);
     },
-    [dark],
+    [tint],
   );
+  useEffect(() => {
+    const now = bare ? hides : dark;
+    if (closing.done || !tint.turns(now)) return;
+    const time = lasting(BARE_MS);
+    LauncherKit?.panelTint?.(now, time);
+    Animated.timing(bared, { toValue: bare ? 1 : 0, duration: time, useNativeDriver: true }).start();
+  }, [bare, hides, dark, bared, closing, tint]);
   const push = useCallback(
     (up: number) => {
       lift.setValue(up);
@@ -362,9 +395,10 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
     return {
       // Lies still: only what is on it comes down and goes up.
       tint: { opacity: seen(veil, TINT_FAR) },
+      bare: { opacity: Animated.multiply(bared, seen(veil, TINT_FAR)) },
       page: { opacity: seen(anim, 0.55, 0.3), transform: [{ translateY: lift }, { translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-FROM, 0] }) }] },
     };
-  }, [anim, veil, lift, height]);
+  }, [anim, veil, bared, lift, height]);
 
   if (!controlCenter) return null;
   return (
@@ -375,6 +409,9 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(38,24,36,${dark.toFixed(2)})` }, moves.tint]}
         />
+      )}
+      {blurred && (
+        <Animated.View testID="bare" pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(10,18,34,${more.toFixed(3)})` }, moves.bare]} />
       )}
       <Animated.View renderToHardwareTextureAndroid={flat} style={[StyleSheet.absoluteFill, moves.page]}>
         {/* Clear of the clock and battery: a list scrolled up is cut off there. */}

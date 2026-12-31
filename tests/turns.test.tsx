@@ -170,6 +170,37 @@ test('also the phone’s own wallpaper: nothing changes on the home screen until
   jest.useRealTimers();
 });
 
+test('different pictures: the lock screen never shows the home screen’s, and both come out of those chosen', () => {
+  const ids = ['glass-copper', 'petals-ocean', 'petals-fern', 'glass-burgundy'];
+  const lock = { wallpaper: 'same', photo: '', apart: true };
+  const up = (config: Parameters<typeof wallpaperOf>[0], now: Date, since?: Date) => wallpaperOf(config, now, since).picture!.id;
+  for (const mixed of [false, true]) {
+    for (const many of [2, 3, 4]) {
+      const several = changeTurns(of({ ids: [ids[0]] }), { ids: ids.slice(0, many), mixed }, at(0));
+      mockSaved.launcherSettings = JSON.stringify({ wallpaper: 'several', several });
+      for (let h = 0; h < 24; h++) {
+        for (const config of [lock, { ...lock, wallpaper: 'several', several }]) {
+          expect(ids.slice(0, many)).toContain(up(config, at(h)));
+          expect(up(config, at(h))).not.toBe(turnOf(several, at(h)));
+        }
+        // Not chosen: the two screens show the same one.
+        expect(up({ ...lock, apart: false }, at(h))).toBe(turnOf(several, at(h)));
+      }
+    }
+  }
+  // Also the phone’s own wallpaper, with the lock screen on: what was up as it came stays until the next lock.
+  const several = changeTurns(of({ ids: [ids[0]] }), { ids: ids.slice(0, 2) }, at(9));
+  mockSaved.launcherSettings = JSON.stringify({ wallpaper: 'several', several });
+  mockSaved.lockScreenOn = 'on';
+  expect(up(lock, at(10), at(9))).toBe(up(lock, at(9)));
+  expect(up(lock, at(10), at(9))).not.toBe(turnOf(several, at(9)));
+  delete mockSaved.lockScreenOn;
+  expect(up(lock, at(10), at(9))).toBe(up(lock, at(10)));
+  delete mockSaved.launcherSettings;
+  expect(normalizeLock({ ...DEFAULT_LOCK, apart: true }).apart).toBe(true);
+  expect(normalizeLock({ ...DEFAULT_LOCK, apart: undefined }).apart).toBe(false);
+});
+
 test('the next wallpaper waits until it has been read, and the one before goes only after it has come', () => {
   jest.useFakeTimers();
   const ready: Record<string, (() => void) | undefined> = {};

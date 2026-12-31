@@ -179,6 +179,20 @@ test('several wallpapers are chosen with taps, numbered as they were tapped, and
   expect([loadLock().wallpaper, loadLock().several.ids]).toEqual(['several', ['waves-dusk']]);
 });
 
+test('with several on both screens: the same picture, or different ones', async () => {
+  await s.go('Wallpaper', 'Copper wallpaper', 'Wallpapers: Several');
+  // With one picture there is nothing to tell apart.
+  expect(s.named('Lock and home screen: Different pictures')).toBeUndefined();
+  await s.go('Ocean wallpaper', 'Lock and home screen: Different pictures');
+  expect([loadLock().wallpaper, loadLock().apart]).toEqual(['same', true]);
+  // Chosen further, the two go on out of the same ones.
+  await s.go('Fern wallpaper', 'Lock and home screen: Same picture');
+  expect([loadLock().wallpaper, loadLock().apart, settings().several.ids.length]).toEqual(['same', false, 3]);
+  // A list of the lock screen's own is different by itself.
+  await s.go('Change: Lock', 'Fern wallpaper', 'Change: Both');
+  expect(s.named('Lock and home screen: Different pictures')!.props.accessibilityState).toEqual({ selected: true });
+});
+
 test('an unlock can bring the next wallpaper only while the lock screen is the launcher’s', async () => {
   await s.go('Wallpaper', 'Wallpapers: Several', 'Change');
   expect(answers()[0]).toBe('Every unlock');
