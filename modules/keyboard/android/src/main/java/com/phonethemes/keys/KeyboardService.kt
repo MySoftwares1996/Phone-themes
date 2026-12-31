@@ -214,7 +214,7 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
     val b = board ?: return
     b.keys.hand = if (page == "pad") 0 else options.hand
     val go = goWords()
-    b.keys.keys = Layouts.of(page, if (searching != null) "en" else language, if (page == "abc") shift else 0, b.keys.wideDp(), want, go.first, go.second, if (options.languages.size > 1) Layouts.NAMES[language]!! else "space")
+    b.keys.keys = Layouts.of(page, if (searching != null) "en" else language, if (page == "abc") shift else 0, b.keys.wideDp(), want, go.first, go.second, if (options.languages.size > 1) Layouts.NAMES[language]!! else "space", options.marks, options.digits)
     b.keys.slides = options.slides && page == "abc" && !secret && searching == null && want == Want.TEXT && language == "en"
     b.keys.locked = shift == 2
     b.keys.query = searching
@@ -439,7 +439,7 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
 
   private fun letter(text: String) {
     if (typesKeys && text.length == 1) { sendKeyChar(text[0]); return }
-    val sign = text.length == 1 && text[0] in ".,?!:;)"
+    val sign = text.length == 1 && text[0] in ".,?!:;)।"
     drew = null
     if (sign) {
       if (offersHere) finish()
@@ -456,7 +456,7 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
     if (shift == 1 && page == "abc") { shift = 0; draw() }
     // Back to the letters after a sign that ends something.
     if (page != "abc" && page != "pad" && text == "'") { page = "abc"; draw() }
-    if (text.length == 1 && text[0] in ".?!") capital()
+    if (text.length == 1 && text[0] in ".?!।") capital()
     ask()
   }
 

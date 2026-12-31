@@ -148,6 +148,8 @@ class TopSwipe(private val service: AccessibilityService) {
     var still = true
     // The same for the icons of the apps with a notification.
     var icons = false
+    // And for what stands in the free room beside them.
+    var useful: String? = null
     view.setOnTouchListener { _, e ->
       when (e.actionMasked) {
         MotionEvent.ACTION_DOWN -> {
@@ -158,6 +160,7 @@ class TopSwipe(private val service: AccessibilityService) {
           still = true
           pill = runCatching { OwnScreens.strip?.press(e.rawX, e.rawY) }.getOrNull() == true
           icons = !pill && runCatching { OwnScreens.strip?.onIcons(e.rawX) }.getOrNull() == true
+          useful = if (pill || icons) null else runCatching { OwnScreens.strip?.onUseful(e.rawX) }.getOrNull()
           runCatching { OwnScreens.strip?.touched() }
           Log.i(TAG, "Touch on the $panel strip")
         }
@@ -188,6 +191,9 @@ class TopSwipe(private val service: AccessibilityService) {
         else if (icons && still && !locked()) {
           runCatching { OwnScreens.strip?.felt() }
           PanelActivity.open(service, PanelActivity.ICONS)
+        } else if (useful != null && still && !locked()) {
+          val kind = useful
+          runCatching { if (kind != null) OwnScreens.strip?.openUseful(kind) }
         }
       }
       true

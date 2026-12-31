@@ -59,6 +59,8 @@ data class StatusNow(
   val unit: String = "",
   /** The connected Bluetooth device's battery, 0 to 100; -1 where it does not tell, -2 when none is connected. */
   val device: Int = -2,
+  /** Android has reached the internet through the network the phone is on, or has not tried yet. */
+  val loads: Boolean = true,
   val mic: Boolean = false,
   val camera: Boolean = false,
 )
@@ -206,7 +208,7 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
         val wifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
         onMobile = !wifi && caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
         if (onMobile && !typeWatched) mobileType()
-        set(now.copy(wifi = if (wifi) wifiLevel(caps) else 0, mobile = if (onMobile) type else ""))
+        set(now.copy(wifi = if (wifi) wifiLevel(caps) else 0, mobile = if (onMobile) type else "", loads = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)))
       }
 
       override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) {
@@ -219,7 +221,7 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
       override fun onLost(network: Network) {
         onMobile = false
         moved(null)
-        set(now.copy(wifi = 0, mobile = "", speed = "", unit = ""))
+        set(now.copy(wifi = 0, mobile = "", speed = "", unit = "", loads = true))
       }
     }
     connections.registerDefaultNetworkCallback(callback, main)

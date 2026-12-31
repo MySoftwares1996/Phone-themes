@@ -270,6 +270,8 @@ class LauncherKitModule : Module() {
     // "Extra dim" in the Control Center, and "Low battery" in the pill.
     Function("supportsExtraDim") { true }
     Function("supportsLowBattery") { true }
+    // The free room of the status bar, "Automatic".
+    Function("supportsBarRoom") { true }
     // The theme's keyboard for every app, without Android's lists and questions: an accessibility service may do that for a
     // keyboard of its own app. False where it can't, and the person has to.
     Function("putKeyboard") { id: String ->
@@ -737,7 +739,7 @@ class LauncherKitModule : Module() {
     /** From the lock screen, Android's unlock comes first. */
     Function("openNotification") { key: String ->
       val open = NotificationCenterService.opener(context, key)
-      val lock = LockScreenActivity.current
+      val lock = LockScreenActivity.current?.takeIf { LockScreenActivity.locked(context) }
       if (open != null) {
         if (lock != null) lock.runOnUiThread { lock.unlock { open(lock) } } else open(context)
       }
@@ -775,7 +777,7 @@ class LauncherKitModule : Module() {
 
     /** Steps taken today from the phone's step counter, or -1 when it has none or "Physical activity" is not allowed. */
     Function("getStepsToday") {
-      stepsToday()
+      Steps.today(context)
     }
 
     /** Pulls down the system notification shade (quick = true: the full quick settings). */
@@ -1072,43 +1074,6 @@ class LauncherKitModule : Module() {
   }
 
   private fun prefs() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-  @Volatile private var stepTotal = -1f
-  private var stepListener: android.hardware.SensorEventListener? = null
-
-  /**
-   * Today's steps: the step counter counts since the phone started, so the first reading of each day is kept as the
-   * day's start (steps taken before the launcher first read it that day are not counted).
-   */
-  private fun stepsToday(): Int {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-      context.checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED
-    ) return -1
-    val sensors = context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager ?: return -1
-    val counter = sensors.getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER) ?: return -1
-    if (stepListener == null) {
-      val listener = object : android.hardware.SensorEventListener {
-        override fun onSensorChanged(event: android.hardware.SensorEvent) {
-          stepTotal = event.values[0]
-        }
-        override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
-      }
-      stepListener = listener
-      sensors.registerListener(listener, counter, android.hardware.SensorManager.SENSOR_DELAY_NORMAL)
-    }
-    val total = stepTotal
-    if (total < 0) return -1 // the first reading is still on its way
-    val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
-    val saved = prefs()
-    val sameDay = saved.getString("stepsDay", null) == today
-    var base = saved.getFloat("stepsBase", -1f)
-    if (!sameDay || base < 0f || total < base) {
-      // A new day starts here; a count below the start means the phone restarted, so it counts from 0 again.
-      base = if (sameDay) 0f else total
-      saved.edit().putString("stepsDay", today).putFloat("stepsBase", base).apply()
-    }
-    return (total - base).toInt()
-  }
 
   private fun isDefaultLauncher(): Boolean {
     val ctx = appContext.reactContext ?: return false

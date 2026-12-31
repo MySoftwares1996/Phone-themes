@@ -18,6 +18,10 @@ class Options(context: Context) {
   val slides get() = on("slides")
   val dots get() = on("dots")
   val bubbles get() = on("bubbles")
+  /** A comma and a full stop beside the space bar. */
+  val marks get() = on("marks")
+  /** The numbers on the top row's letters, for a finger that rests. */
+  val digits get() = on("digits")
   val learns get() = on("learns")
   val sound get() = on("sound", false)
   /** "off", "soft" or "strong". */

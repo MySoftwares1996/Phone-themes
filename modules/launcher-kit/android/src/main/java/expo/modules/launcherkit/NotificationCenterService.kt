@@ -68,6 +68,18 @@ class NotificationCenterService : NotificationListenerService() {
     changed()
   }
 
+  /** Tapped, swiped away or cleared (1, 2, 3; 10 and 11 from this app's own list): the missed calls have been seen. */
+  override fun onNotificationRemoved(sbn: StatusBarNotification?, ranks: RankingMap?, reason: Int) {
+    super.onNotificationRemoved(sbn, ranks, reason)
+    if (sbn == null || !missed(sbn) || reason !in setOf(1, 2, 3, 10, 11)) return
+    val others = runCatching { activeNotifications.any { it.key != sbn.key && missed(it) } }.getOrDefault(false)
+    if (!others) OwnScreens.strip?.missedSeen()
+  }
+
+  private fun missed(sbn: StatusBarNotification) = sbn.notification.category == "missed_call" &&
+    (sbn.packageName == packageName || sbn.packageName == "com.android.server.telecom" ||
+      sbn.packageName == runCatching { getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage }.getOrNull())
+
   override fun onNotificationRemoved(sbn: StatusBarNotification?) {
     if (sbn != null) CallIsland.removed(this, sbn)
     if (sbn != null) Running.current?.removed(sbn)
@@ -264,21 +276,26 @@ class NotificationCenterService : NotificationListenerService() {
       val service = instance ?: return null
       val sbn = runCatching { service.activeNotifications.firstOrNull { it.key == key } }.getOrNull() ?: return null
       val tap = sbn.notification.contentIntent
-      val id = Copies.idOf(context, sbn.packageName, sbn.user)
+      // Messages is part of this package, and an app of its own.
+      val own = if (sbn.packageName == service.packageName && android.os.Build.VERSION.SDK_INT >= 26) OwnApps.ofChannel(sbn.notification.channelId) else null
+      val id = own ?: Copies.idOf(context, sbn.packageName, sbn.user)
       if (tap == null && !RecentList.door(context, id).first) return null
       return { from ->
+        // The app itself, where the notification has no tap of its own, or the one it has is not taken any more.
+        val app = { runCatching { RecentList.start(from, id, Launching.soft(true)?.toBundle()) }.onFailure { android.util.Log.w("PhoneThemes", "Notification: its app not opened (${it.javaClass.simpleName})") } }
         runCatching {
           Copies.opens(id)
-          if (tap == null) {
-            if (Copies.isOne(id)) Copies.start(from, id, Launching.soft(true)?.toBundle())
-            else from.startActivity(from.packageManager.getLaunchIntentForPackage(id)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), Launching.soft(true)?.toBundle())
-          } else if (android.os.Build.VERSION.SDK_INT >= 34) {
+          if (tap == null) app()
+          else if (android.os.Build.VERSION.SDK_INT >= 34) {
             tap.send(from, 0, null, null, null, null, mayOpenScreen(Launching.soft(true)))
           } else {
             tap.send(from, 0, null, null, null, null, Launching.soft(true)?.toBundle())
           }
           if (sbn.notification.flags and Notification.FLAG_AUTO_CANCEL != 0) dismiss(key)
-        }.onFailure { android.util.Log.w("PhoneThemes", "Notification couldn't open: ${it.javaClass.simpleName}") }
+        }.onFailure {
+          android.util.Log.w("PhoneThemes", "Notification couldn't open: ${it.javaClass.simpleName}")
+          app()
+        }
       }
     }
 

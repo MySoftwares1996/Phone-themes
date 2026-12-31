@@ -125,6 +125,7 @@ class KeysView(context: Context, private val told: Told) : View(context) {
       val big = when { k.sign -> 22f; k.kind == Key.SPACE -> 15f; k.kind == Key.GO || k.id.length > 1 && k.id != k.face || k.face.length > 2 -> 16f; else -> if (k.h > 45) 26f else 23f }
       if (k.id == "shift") { arrow(canvas, p.at.centerX(), p.at.centerY(), s, ink, keys.first { it.id == "shift" }.let { it.kind == Key.LIT }); continue }
       text(canvas, k.face, if (k.sign) signs else words, p.at.centerX(), p.at.centerY(), big * s, ink, p.at.width() - 3 * dp)
+      if (k.digit.isNotEmpty()) text(canvas, k.digit, words, p.at.right - 7 * dp, p.at.top + 8.5f * s * dp, 10f * s, looks.dim)
     }
     if (low) {
       val y = (Layouts.WHOLE - 26) * ky()
@@ -268,7 +269,8 @@ class KeysView(context: Context, private val told: Told) : View(context) {
   private var more: More? = null
 
   private fun openMore(p: Placed): Boolean {
-    val list = Layouts.more(p.key.id, told.language)
+    val digit = p.key.digit
+    val list = (Layouts.more(p.key.id, told.language).ifEmpty { if (digit.isEmpty()) emptyList() else listOf(p.key.id) } + digit).filter(String::isNotEmpty).toMutableList()
     if (list.size < 2) return false
     val each = min(38 * dp, (width - 24 * dp) / list.size)
     val w = list.size * each + 12 * dp
@@ -276,6 +278,8 @@ class KeysView(context: Context, private val told: Told) : View(context) {
     val y = max(1f, p.at.top - 58 * dp)
     more = More(list, RectF(x, y, x + w, y + 56 * dp), each, 0)
     more!!.on = near(more!!, fingerX)
+    // The number, or the sign itself, stands under the finger, wherever there was room: held and let go, that is what is written.
+    list.add(more!!.on, list.removeAt(if (digit.isNotEmpty()) list.size - 1 else 0))
     return true
   }
 

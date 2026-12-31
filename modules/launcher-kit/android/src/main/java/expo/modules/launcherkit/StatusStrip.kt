@@ -68,7 +68,12 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   private val windows = service.getSystemService(WindowManager::class.java)
   private val prefs = service.getSharedPreferences("launcher_kit", Context.MODE_PRIVATE)
   private val density = service.resources.displayMetrics.density
-  private val readings = StatusReadings(service) { view?.now = it }
+  private val readings = StatusReadings(service) {
+    view?.now = it
+    room.told(it)
+  }
+  /** What stands in the bar's free room by itself. */
+  private val room = BarRoom(service) { view?.useful = it }
   private val island = Island(service, this)
   private val running = Running(service, this)
   private var look = BarLook()
@@ -126,6 +131,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     look = next
     island.look = next
     running.look = next
+    room.look = next
     running.read()
     view?.look = next
     view?.middle = middle(view?.hole)
@@ -153,6 +159,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     lookBehind(null)
     remove()
     readings.stop()
+    room.stop()
     running.stop()
     OwnScreens.front?.let(OwnScreens::bars)
     if (OwnScreens.strip === this) OwnScreens.strip = null
@@ -163,11 +170,13 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     remove()
     size = measure()
     if (wanted()) {
+      room.start()
       readings.start()
       running.start()
       add()
     } else {
       readings.stop()
+      room.stop()
       running.stop()
     }
     unwatch()
@@ -204,6 +213,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
       readings.read()
       running.read()
     }
+    room.awake(awake)
     view?.awake = awake
     refresh()
   }
@@ -242,6 +252,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     val made = StatusStripView(service, island)
     made.bar = size.bar
     made.now = readings.now
+    made.useful = room.list
     made.look = look
     made.many = many
     made.apps = icons
@@ -407,6 +418,23 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     val v = view ?: return false
     if (mode == Mode.AWAY || v.iconsEnd <= v.iconsFrom) return false
     return x >= v.iconsFrom - 7 * density && x <= v.iconsEnd + 5 * density
+  }
+
+  /** What a finger came down on in the bar's free room, or null. */
+  fun onUseful(x: Float): String? {
+    val v = view ?: return null
+    if (mode == Mode.AWAY || v.usefulEnd <= v.usefulFrom) return null
+    return v.usefulKind.takeIf { x >= v.usefulFrom - 6 * density && x <= v.usefulEnd + 5 * density }
+  }
+
+  fun openUseful(kind: String) {
+    felt()
+    fold()
+    room.open(kind)
+  }
+
+  fun missedSeen() {
+    main.post { room.missedSeen() }
   }
 
   /** Android's own panel, its PIN pad or its power menu lies over the app. */
@@ -586,6 +614,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
       tops[activity.javaClass.simpleName].let { if (mode != Mode.SOLID) latest = it else if (it != null) dress(it, true) }
     }
     if (!working) return
+    OwnApps.of(activity)?.let(room::front)
     watch(activity)
     undecided = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && activity !is PanelActivity
     keep(OWN_MS)
@@ -1156,6 +1185,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
       return look(120, 450, 1100)
     }
     val another = from != app
+    if (another) room.front(from)
     if (staying != null) under = null
     staying = null
     app = from

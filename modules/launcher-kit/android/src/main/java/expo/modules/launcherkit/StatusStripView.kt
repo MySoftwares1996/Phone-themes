@@ -175,6 +175,32 @@ internal class StatusStripView(context: Context, private val island: Island) : V
   private val nearWide = Spring(RUNE_WIDE, 13f)
   /** Its battery as it was last told, for the moment it takes to go. */
   private var nearLevel = -1
+  // ---- The free room ----
+
+  /** What would be useful there, the most important first; the first that has room is shown. */
+  var useful: List<Useful> = emptyList()
+    set(value) {
+      if (field == value) return
+      field = value
+      invalidate()
+    }
+
+  /** One of them with the words that have room, on the right beside the other signs, or on the left before the pill. */
+  private data class Told(val what: Useful, val words: String, val right: Boolean)
+  private var stands: Told? = null
+  /** How much of its place on the right is made, how wide it is, and how much of it is to be seen. */
+  private val taken = Spring(0f, 13f)
+  private val toldWide = Spring(0f, 13f)
+  private val there = Spring(0f, 18f)
+  /** From where to where it lies, in pixels, and what it is; the same twice while there is nothing. */
+  var usefulFrom = 0f
+    private set
+  var usefulEnd = 0f
+    private set
+  val usefulKind: String? get() = stands?.what?.kind
+  private var toldAt = 0f
+  private var toldTo = 0f
+
   /** The battery's size: it grows and shrinks to the one chosen, and the others make room for it. */
   private val cell = Spring(1f, 13f)
 
@@ -275,6 +301,13 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     near.put(other.near.goal)
     nearWide.put(other.nearWide.goal)
     nearLevel = other.nearLevel
+    useful = other.useful
+    stands = other.stands
+    taken.put(other.taken.goal)
+    toldWide.put(other.toldWide.goal)
+    there.put(other.there.goal)
+    usefulFrom = other.usefulFrom
+    usefulEnd = other.usefulEnd
     cell.put(other.look.battery)
     ground = other.ground
     solid = if (other.solid > 0f) 1f else 0f
@@ -375,6 +408,9 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     numbered.step(dt, calm)
     near.step(dt, calm)
     nearWide.step(dt, calm)
+    taken.step(dt, calm)
+    toldWide.step(dt, calm)
+    there.step(dt, calm)
     if (cell.step(dt, calm)) moving = true
     canvas.save()
     canvas.scale(u, u)
@@ -486,6 +522,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     // It goes only where a wide pill or the round one takes its room; sizes the person chose make all of them a little smaller.
     numbered.go(if (number > 0 && (roomNumber - 4 * (count - 1)) / (least + number) >= 0.74f) 1f else 0f)
     val signs = least + batteryWide * (look.battery - 1) + number * numbered.goal
+    val first = !sideKnown
     // Where the speed goes: beside the signal; beside the time only while that side is full. Once there it waits for a little
     // more than just enough, or it would go to and fro.
     var moves = false
@@ -498,6 +535,9 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       sideKnown = true
     } else side.go(goal)
     val go = part(side.x)
+    var on = false
+    usefulFrom = 0f
+    usefulEnd = 0f
 
     if (al > 0.004f) {
       canvas.save()
@@ -521,14 +561,99 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       } else if (look.apps == "count" && many > 0) count(canvas, x + 5.5f, end, mid, ink, if (gone.isEmpty()) al * q else al)
       iconsFrom = iconsAt * k * u
       iconsEnd = iconsFrom + iconsWide * k * u
+      // What is useful takes what all the others leave: on the right with them, else between the icons and the pill.
+      val fast = if (goal == 1f) SPEED else 0f
+      on = chooses(
+        roomNumber - 4 * (if (fast > 0) count + 1 else count), signs + fast,
+        (cx - soon - 4.2f) / k - (iconsAt + iconsWide) - (if (iconsWide > 0) 8 else 6), first,
+      )
+      val shown = stands
+      if (shown != null && !shown.right && there.x > 0.004f) {
+        val free = iconsAt + if (look.apps == "capsule") capsuleWide.x * part(capsule.x) else iconsWide
+        val at = free + max(0f, (end - free - toldWide.x) / 2)
+        sign(canvas, shown, at, mid, ink, al * part(there.x))
+        usefulFrom = at * k * u
+        usefulEnd = (at + toldWide.x) * k * u
+      }
       canvas.restore()
       val to = wide - END
       canvas.save()
       canvas.scale(k, k, to, mid)
       right(canvas, to - (to - (cx + edge + 5 + spot + 34 * round)) / k, to, mid, ink, al, if (hasSpeed) go else 0f, kind, number)
       canvas.restore()
+      if (stands?.right == true && there.goal == 1f) {
+        usefulFrom = (to - (to - toldAt) * k) * u
+        usefulEnd = (to - (to - toldTo) * k) * u
+      }
     }
-    return moves || side.x != side.goal || numbered.x != numbered.goal || near.x != near.goal || nearWide.x != nearWide.goal
+    return moves || on || side.x != side.goal || numbered.x != numbered.goal || near.x != near.goal || nearWide.x != nearWide.goal
+  }
+
+  private fun wideOf(what: Useful, said: String): Float {
+    words.textSize = MOBILE
+    return RoomSigns.of(what.sign).wide * SIGN / 512 + if (said.isEmpty()) 0f else SIGN_OFF + words.measureText(said)
+  }
+
+  /**
+   * The most important thing that has room, with as many of its words as have it. The others on the right, [others] wide with
+   * [room] for them, may get a little smaller for it; [left]: the room before the pill. What stands there already keeps its
+   * place for a little less than it needed to come. True while something is on its way.
+   */
+  private fun chooses(room: Float, others: Float, left: Float, first: Boolean): Boolean {
+    var next: Told? = null
+    search@ for (what in useful) for (said in what.words) {
+      val wide = wideOf(what, said)
+      for (right in SIDES) {
+        val one = Told(what, said, right)
+        val now = stands.let { it != null && it.what.kind == what.kind && it.right == right && it.words.length == said.length }
+        if (if (right) room / (others + wide) >= (if (now) 0.8f else 0.85f) else left >= wide - (if (now) 3 else 0)) {
+          next = one
+          break@search
+        }
+      }
+    }
+    val was = stands
+    // The same thing in the same place: only its words are others now.
+    if (next != null && was != null && next.what.kind == was.what.kind && next.right == was.right) {
+      stands = next
+      toldWide.go(wideOf(next.what, next.words))
+      there.go(1f)
+      taken.go(if (next.right) 1f else 0f)
+    } else if (next != was || there.goal == 0f) {
+      // What was there goes first.
+      if (was == null || there.x < 0.03f || first) {
+        stands = next
+        there.put(0f)
+        if (next != null) {
+          val wide = wideOf(next.what, next.words)
+          if (taken.x < 0.01f || !next.right) toldWide.put(wide) else toldWide.go(wide)
+          there.go(1f)
+        }
+      } else there.go(0f)
+      taken.go(if (next?.right == true) 1f else 0f)
+    }
+    if (first) listOf(taken, toldWide, there).forEach { it.put(it.goal) }
+    return there.x != there.goal || taken.x != taken.goal || toldWide.x != toldWide.goal || stands != next
+  }
+
+  /** The sign in its own colour, a little deeper on a light page, and its words like the bar's others. */
+  private fun sign(canvas: Canvas, one: Told, x: Float, mid: Float, ink: Int, al: Float) {
+    if (al <= 0.004f) return
+    val sign = RoomSigns.of(one.what.sign)
+    val k = SIGN / 512
+    val own = one.what.colour
+    fill.color = soft(if (own == 0) ink else deeper(own), al)
+    canvas.save()
+    canvas.translate(x - sign.from * k, mid - SIGN / 2)
+    canvas.scale(k, k)
+    canvas.drawPath(sign.path, fill)
+    canvas.restore()
+    if (one.words.isNotEmpty()) put(canvas, one.words, x + sign.wide * k + SIGN_OFF, foot(mid, MOBILE), MOBILE, words, soft(ink, al))
+  }
+
+  private fun deeper(colour: Int): Int {
+    val k = 0.3f * part(black.x)
+    return Color.rgb((Color.red(colour) * (1 - k)).toInt(), (Color.green(colour) * (1 - k)).toInt(), (Color.blue(colour) * (1 - k)).toInt())
   }
 
   private fun manyWords() = if (many > 99) "99+" else many.toString()
@@ -637,17 +762,20 @@ internal class StatusStripView(context: Context, private val island: Island) : V
   /** (The speed, the Bluetooth device,) the signal, Wi-Fi or 4G, (the number) and the battery, spread over all the room there is. */
   private fun right(canvas: Canvas, from: Float, to: Float, mid: Float, ink: Int, al: Float, go: Float, kind: Float, number: Float) {
     val by = part(near.x)
-    val n = (if (kind > 0) 2 else 1) + go + by
+    val free = part(taken.x)
+    val n = (if (kind > 0) 2 else 1) + go + by + free
     val more = number * part(numbered.x)
     val size = cell.x
-    val all = SIGNAL + kind + batteryWide * size + more + SPEED * go + nearWide.x * by
+    val all = SIGNAL + kind + batteryWide * size + more + SPEED * go + nearWide.x * by + toldWide.x * free
     val gap = min(12f, (to - from - all) / n)
     canvas.save()
     // Hardly any room (the round one is there): all of them a little smaller rather than one against the other.
     var end = to
     var between = gap
+    var small = 1f
     if (gap < 4f) {
       val k = ((to - from - 4 * n) / all).coerceIn(0.7f, 1f)
+      small = k
       canvas.scale(k, k, to, mid)
       between = min(12f, ((to - from) / k - all) / n)
     }
@@ -673,6 +801,13 @@ internal class StatusStripView(context: Context, private val island: Island) : V
       device(canvas, end, mid, ink, al * part(by * 2 - 1))
     }
     if (go > 0) speed(canvas, end - (between + SPEED) * go - SPEED * (1 - go) / 2, mid, ink, al * part(go * 2 - 1))
+    val shown = stands
+    if (shown?.right == true && free > 0) {
+      val x = end - (between + SPEED) * go - (between + toldWide.x) * free
+      sign(canvas, shown, x, mid, ink, al * part(there.x) * part(free * 2 - 1))
+      toldAt = to - (to - x) * small
+      toldTo = toldAt + toldWide.x * small
+    }
     canvas.restore()
   }
 
@@ -852,6 +987,10 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     const val CELL_OFF = 2.4f
     const val CELL_WIDE = 5.2f
     const val CELL_TALL = 10.6f
+    /** The free room's sign, how far its words stand from it, and where it is looked for a place first. */
+    const val SIGN = 15f
+    const val SIGN_OFF = 2.8f
+    val SIDES = booleanArrayOf(true, false)
     /** The number of notifications. */
     const val COUNT = 10.5f
     val DARK = Color.rgb(11, 13, 16)

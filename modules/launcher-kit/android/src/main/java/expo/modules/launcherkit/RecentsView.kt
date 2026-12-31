@@ -37,7 +37,7 @@ internal enum class Deed(val words: String) { FLOAT("Floating window"), SPLIT("S
  * which a finger can take hold of or turn round at any moment. All sizes are in dp.
  */
 @SuppressLint("ViewConstructor")
-internal class RecentsView(context: Context, private val owner: Owner, private val corner: Float, private val pace: Float, private val calm: Boolean) :
+internal class RecentsView(context: Context, private val owner: Owner, private val corner: Float, private val pace: Float, private val haste: Float, private val calm: Boolean) :
   View(context), Choreographer.FrameCallback {
 
   /** Who does what is asked for here. */
@@ -205,12 +205,21 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
     wake()
   }
 
-  /** A flick: the app grows small and goes, and the home screen comes from behind it. */
-  fun goesHome() {
+  /**
+   * A flick: the app grows small and goes, and the home screen comes from behind it. [picture]: what that looked like last. It is
+   * there at once, and the real one, which takes its time to wake, comes to lie under it unseen.
+   */
+  fun goesHome(picture: Bitmap?) {
     leaving = true
     shut()
-    away.go(1f)
-    grown?.come?.go(0f, 9f * pace)
+    away.go(1f, 11f * pace * haste)
+    grown?.come?.go(0f, 9f * pace * haste)
+    if (picture != null && !showsHomeAgain) {
+      showsHomeAgain = true
+      home = picture
+      back.put(0.6f)
+      back.go(0f, 11f * pace * haste)
+    }
     cards.forEach { if (it !== grown) it.come.go(0f, 13f * pace) }
     foot.go(0f)
     wake()
@@ -349,8 +358,8 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
     card.come.put(1f)
     cards += card
     grown = card
-    back.go(0.55f, 9f * pace)
-    grow.go(1f, 13f * pace)
+    back.go(0.55f, 9f * pace * haste)
+    grow.go(1f, 13f * pace * haste)
     whenAt({ grow.x > 0.985f }, then)
     wake()
   }

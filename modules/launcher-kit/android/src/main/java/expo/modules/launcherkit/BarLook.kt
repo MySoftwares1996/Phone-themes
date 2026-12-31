@@ -25,6 +25,9 @@ internal data class BarLook(
   val apps: String = "capsule",
   /** The other SIM's signal, under the bars. */
   val second: Boolean = true,
+  /** Whether something useful stands in the bar's free room by itself, and which of [RoomRules.KINDS] never do. */
+  val room: Boolean = true,
+  val leaves: Set<String> = emptySet(),
   /** How many dp lower than its approved place; higher where it is less than 0. */
   val down: Float = 0f,
   // ---- The pill ----
@@ -48,7 +51,7 @@ internal data class BarLook(
       val said = runCatching { JSONObject(prefs.getString("setting:$SETTING", null).orEmpty()) }.getOrNull() ?: return BarLook()
       /** The first one where it says nothing, or something else. */
       fun one(name: String, vararg of: String) = said.optString(name).takeIf { it in of } ?: of[0]
-      val hides = said.optJSONArray("hides")
+      fun all(name: String) = said.optJSONArray(name)?.let { list -> (0 until list.length()).map { list.optString(it) }.toSet() }.orEmpty()
       return BarLook(
         ground = one("ground", "screen", "black"),
         percent = one("percent", "off", "in", "out"),
@@ -58,12 +61,14 @@ internal data class BarLook(
         bluetooth = said.optBoolean("bluetooth", true),
         apps = one("apps", "capsule", "stacked", "count", "off"),
         second = said.optBoolean("second", true),
+        room = said.optBoolean("room", true),
+        leaves = all("leaves"),
         down = said.optDouble("down", 0.0).toFloat().takeIf { it.isFinite() }?.coerceIn(-6f, 8f) ?: 0f,
         pill = one("pill", "always", "busy", "off"),
         long = when (one("length", "normal", "short", "long")) { "short" -> 92f; "long" -> 126f; else -> 108f },
         edge = one("edge", "thin", "off", "strong"),
         tap = one("tap", "card", "app"),
-        hides = if (hides == null) emptySet() else (0 until hides.length()).map { hides.optString(it) }.toSet(),
+        hides = all("hides"),
       )
     }
   }

@@ -1,7 +1,7 @@
 package com.phonethemes.keys
 
-/** A key: what it writes (or what it does, in words), what stands on it, and its place in dp. */
-class Key(val id: String, val face: String, val x: Float, val y: Float, val w: Float, val h: Float, val kind: Int = LETTER, val sign: Boolean = false) {
+/** A key: what it writes (or what it does, in words), what stands on it, and its place in dp. [digit]: small in its corner, written when it is held. */
+class Key(val id: String, val face: String, val x: Float, val y: Float, val w: Float, val h: Float, val kind: Int = LETTER, val sign: Boolean = false, val digit: String = "") {
   companion object { const val LETTER = 0; const val OTHER = 1; const val SPACE = 2; const val GO = 3; const val LIT = 4 }
 }
 
@@ -25,9 +25,9 @@ object Layouts {
   /** What a held key offers beside its own letter. */
   val MORE: Map<String, List<String>> = mapOf(
     "e" to "é è ê ë ē", "a" to "á à â ä ã å ā æ", "i" to "í ì î ï ī", "o" to "ó ò ô ö õ ø ō œ", "u" to "ú ù û ü ū", "s" to "ś š ß", "n" to "ñ ń", "c" to "ç ć č",
-    "y" to "ÿ", "z" to "ž ź ż", "l" to "ł", "0" to "°", "-" to "– — •", "/" to "\\", "₹" to "$ € £ ¥ ₩", "&" to "§", "\"" to "” “ „ » «", "." to "… .com .in .org .net", "?" to "¿", "!" to "¡", "'" to "’ ‘ `", "%" to "‰", "=" to "≠ ≈",
+    "y" to "ÿ", "z" to "ž ź ż", "l" to "ł", "0" to "°", "-" to "– — •", "/" to "\\", "₹" to "$ € £ ¥ ₩", "&" to "§", "\"" to "” “ „ » «", "," to "; : ' \" - ( )", "." to "? ! … : ; .com .in", "?" to "¿", "!" to "¡", "'" to "’ ‘ `", "%" to "‰", "=" to "≠ ≈",
     "ో" to "ొ", "ు" to "ృ", "ం" to "ఁ", "క" to "క్ష", "స" to "శ్ర", "జ" to "జ్ఞ", "త" to "త్ర", "ो" to "ॉ", "े" to "ॅ", "क" to "क्ष", "ज" to "ज्ञ", "त" to "त्र", "स" to "श्र", "र" to "ऱ",
-    "।" to "॥", "ु" to "ृ",
+    "।" to ". ? ! ॥", "ु" to "ृ",
   ).mapValues { it.value.split(' ') }
   private val DIGITS = mapOf("te" to "౧౨౩౪౫౬౭౮౯౦", "hi" to "१२३४५६७८९०")
   fun more(id: String, language: String): List<String> {
@@ -45,9 +45,10 @@ object Layouts {
 
   /**
    * [page]: "abc", "123", "#+=" or "pad"; [language]: its letters; [go]: what the return key says, "" for its arrow; [act]: it is
-   * blue; [space]: the words on the space bar. Places for a board of [wide] dp.
+   * blue; [space]: the words on the space bar; [marks]: a comma and a full stop beside it; [digits]: a number on each key of the
+   * top row. Places for a board of [wide] dp.
    */
-  fun of(page: String, language: String, shift: Int, wide: Float, want: Want, go: String, act: Boolean, space: String): List<Key> {
+  fun of(page: String, language: String, shift: Int, wide: Float, want: Want, go: String, act: Boolean, space: String, marks: Boolean = true, digits: Boolean = true): List<Key> {
     if (page == "pad") return pad(wide, want, go, act)
     val out = ArrayList<Key>(40)
     val g = 6f
@@ -60,10 +61,10 @@ object Layouts {
     val w = (room - g * (rows[0].size - 1)) / rows[0].size
     for ((j, row) in rows.withIndex()) {
       val y = TOP + j * STEP
-      fun add(c: String, x: Float, width: Float) { val t = if (up) c.uppercase() else c; out += Key(t, if (t.length == 1 && isMark(t[0])) "◌$t" else t, x, y, width, TALL) }
+      fun add(c: String, x: Float, width: Float, digit: String = "") { val t = if (up) c.uppercase() else c; out += Key(t, if (t.length == 1 && isMark(t[0])) "◌$t" else t, x, y, width, TALL, digit = digit) }
       if (j < 2) {
         val off = (room - (row.size * w + (row.size - 1) * g)) / 2
-        row.forEachIndexed { i, c -> add(c, x0 + off + i * (w + g), w) }
+        row.forEachIndexed { i, c -> add(c, x0 + off + i * (w + g), w, if (digits && abc && latin && j == 0) "${(i + 1) % 10}" else "") }
         continue
       }
       val many = row.size > 7
@@ -76,13 +77,15 @@ object Layouts {
       out += Key("del", Looks.sign(Looks.BACK), x0 + room - side, y, side, TALL, Key.OTHER, sign = true)
     }
     val y = TOP + 3 * STEP
-    val s = room * 0.241f
+    // An address needs its signs at hand; all else a comma before the space bar and a full stop after it.
+    val signs = when (want) { Want.EMAIL -> listOf("@", "."); Want.WEB -> listOf("/", "."); else -> if (marks && abc) listOf(if (language == "hi") "।" else ".") else emptyList() }
+    val comma = marks && abc && want == Want.TEXT
+    val s = room * if (comma) 0.2f else 0.241f
     out += Key(if (abc) "123" else "abc", if (abc) "123" else if (latin) "ABC" else if (language == "te") "అఆఇ" else "अआइ", x0, y, s, TALL, Key.OTHER)
-    // An address needs its signs at hand.
-    val signs = when (want) { Want.EMAIL -> listOf("@", "."); Want.WEB -> listOf("/", "."); else -> emptyList() }
     var x = x0 + s + g
     val end = x0 + room - s - g
     val sw = if (signs.isEmpty()) 0f else w * 1.12f
+    if (comma) { out += Key(",", ",", x, y, sw, TALL); x += sw + g }
     val signsWide = signs.sumOf { ((if (it.length > 1) sw * 1.5f else sw) + g).toDouble() }.toFloat()
     out += Key(" ", space, x, y, end - x - signsWide, TALL, Key.SPACE)
     x = end - signsWide + g

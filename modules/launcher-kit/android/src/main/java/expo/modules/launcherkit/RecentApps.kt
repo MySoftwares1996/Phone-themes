@@ -553,11 +553,15 @@ internal object RecentApps : RecentsView.Owner {
     state = State.LEAVES
     waiting = false
     main.removeCallbacks(rested)
-    view?.goesHome()
+    val at = turn
+    val picture = homeWas?.takeIf { service?.let { own -> tune(own).optBoolean("homePicture", true) } == true }
+    // The app may have gone already: nothing is to be seen through this.
+    if (picture != null) view?.let { it.animate().cancel(); it.alpha = 1f }
+    view?.goesHome(picture)
     expected = HOME
     if (atHome()) return ownCame()
-    goHome(quiet = false)
-    val at = turn
+    if (picture == null) goHome(quiet = false)
+    else main.postDelayed({ if (at == turn && state == State.LEAVES && !atHome()) goHome(quiet = false) }, tune(service ?: return).optLong("asks", AHEAD_MS))
     // Not there yet: asked for once more, by the phone's own Home button. The app is not to be seen again in between.
     val own = service ?: return
     main.postDelayed({ if (at == turn && state == State.LEAVES && !atHome()) runCatching { own.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME) } }, slowly(own, 900))
@@ -1238,7 +1242,7 @@ internal object RecentApps : RecentsView.Owner {
     val pace = when (o.optString("movement")) { "softest" -> 0.8f; "quick" -> 1.3f; else -> 1f } * tune(own).optDouble("pace", 1.0).toFloat()
     val corner = when (o.optString("iconShape")) { "circle" -> 0.5f; "rounded" -> 0.32f; "square" -> 0.06f; else -> 0.22f }
     val calm = Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled()
-    val v = RecentsView(own, this, corner, pace, calm)
+    val v = RecentsView(own, this, corner, pace, tune(own).optDouble("haste", 1.5).toFloat(), calm)
     v.ground = RecentsOverride.softGround(own)
     v.colours = RecentsOverride.colours(own)
     v.line = line(own)
@@ -1438,7 +1442,7 @@ internal object RecentApps : RecentsView.Owner {
       expected = null
       val at = turn
       // Drawn is not yet seen: out of an app the home screen needs a few pictures more, and is black until then.
-      whenDrawn(screen) { if (fromHome) { if (at == turn) clear() } else main.postDelayed({ if (at == turn) clear() }, slowly(screen, 50)) }
+      if (fromHome) whenDrawn(screen) { if (at == turn) clear() } else seen(screen, at)
     } else if (state == State.LEAVES && expected != null && expected == OwnApps.of(screen)) {
       val at = turn
       whenDrawn(screen) { if (at == turn) filledIn(screen, at) }
@@ -1531,9 +1535,25 @@ internal object RecentApps : RecentsView.Owner {
     }
     picture(screen, at) { v.postOnAnimation { main.post(go) } }
     main.postDelayed(go, t.optLong("cover", 140))
-    v.grow(app, RectF(icon.left / d, icon.top / d, icon.right / d, icon.bottom / d)) { if (at == turn) { filled = true; if (arrived) fade(170) } }
-    main.postDelayed({ if (at == turn) runCatching { OwnScreens.strip?.lands(name, null) } }, t.optLong("lands", 230))
+    v.grow(app, RectF(icon.left / d, icon.top / d, icon.right / d, icon.bottom / d)) { if (at == turn) { filled = true; if (arrived) fade(GOES_MS) } }
+    main.postDelayed({ if (at == turn) runCatching { OwnScreens.strip?.lands(name, null) } }, t.optLong("lands", 160))
     return true
+  }
+
+  /**
+   * The home screen after an app: until it has the focus and has been drawn twice, Android still shows the phone's wallpaper in
+   * its place. Not waited for longer than a moment.
+   */
+  private fun seen(screen: Activity, at: Int) {
+    var done = false
+    val go = { if (!done && at == turn) { done = true; clear() } }
+    fun look(looks: Int) {
+      if (done || at != turn) return
+      if (!screen.hasWindowFocus() && looks < 12) main.postDelayed({ look(looks + 1) }, slowly(screen, 35))
+      else whenDrawn(screen) { whenDrawn(screen) { main.postDelayed(go, slowly(screen, 50)) } }
+    }
+    look(0)
+    main.postDelayed(go, slowly(screen, 900))
   }
 
   private fun whenDrawn(screen: Activity, then: () -> Unit) {
@@ -1570,7 +1590,7 @@ internal object RecentApps : RecentsView.Owner {
       }
     }
   }
-  private fun goes() { if (expected == HOME) clear() else { arrived = true; if (filled) fade(180) } }
+  private fun goes() { if (expected == HOME) clear() else { arrived = true; if (filled) fade(GOES_MS) } }
 
   /**
    * A press of Home. Just after a finger that rested too shortly for the phone, it is the phone's word for "a flick": but
@@ -1629,11 +1649,11 @@ internal object RecentApps : RecentsView.Owner {
     val at = turn
     // Its first picture is on the screen a moment after its word; an app's that Android opens, once it has moved it there. Gone
     // sooner, this would let what lies behind be seen in between.
-    val stay = service?.takeIf { askedAt > 0 }?.let { askedAt + slowly(it, STAYS) - SystemClock.uptimeMillis() } ?: 0L
+    val stay = service?.takeIf { askedAt > 0 }?.let { askedAt + slowly(it, tune(it).optLong("stays", STAYS)) - SystemClock.uptimeMillis() } ?: 0L
     main.postDelayed({
       if (at == turn && state == State.LEAVES) {
         arrived = true
-        if (filled) fade(150)
+        if (filled) fade(GOES_MS)
       }
     }, maxOf(70L, stay))
   }
@@ -1859,7 +1879,11 @@ internal object RecentApps : RecentsView.Owner {
   /** A picture that comes later than this would only be seen to come. */
   private const val LATE = 110L
   /** How long Android takes from being asked for an app until that is on the screen, in ms. */
-  private const val STAYS = 430L
+  private const val STAYS = 320L
+  /** So long the card takes to let the app be seen. */
+  private const val GOES_MS = 110L
+  /** The card is on its way before the home screen is asked for: that wakes on the same thread, and holds everything up. */
+  private const val AHEAD_MS = 60L
   /** A finger that the phone took at once: so long nothing is known of it, and the screen lies over everything as it is. */
   private const val LOST_MS = 1200L
   /** As long as this it may lie still before the phone takes it: it rested on the line first, or went up slowly. */

@@ -74,6 +74,21 @@ object HomeData {
     }
   }
 
+  /** The next event that begins within [ahead] ms after [now]: its id, begin and end. Not what lasts all day or was turned down. */
+  fun soon(context: Context, now: Long, ahead: Long): LongArray? {
+    if (!granted(context, Manifest.permission.READ_CALENDAR)) return null
+    val builder = CalendarContract.Instances.CONTENT_URI.buildUpon()
+    ContentUris.appendId(builder, now)
+    ContentUris.appendId(builder, now + ahead)
+    val self = CalendarContract.Instances.SELF_ATTENDEE_STATUS
+    return context.contentResolver.query(
+      builder.build(), arrayOf(CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END),
+      "${CalendarContract.Instances.VISIBLE} = 1 AND ${CalendarContract.Instances.ALL_DAY} = 0 AND ${CalendarContract.Instances.BEGIN} > ?" +
+        " AND ($self IS NULL OR $self != ${CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED})",
+      arrayOf(now.toString()), "${CalendarContract.Instances.BEGIN} ASC",
+    )?.use { c -> if (c.moveToFirst()) longArrayOf(c.getLong(0), c.getLong(1), c.getLong(2)) else null }
+  }
+
   /** To about two kilometres. */
   private fun rough(degrees: Double) = Math.round(degrees * 50) / 50.0
 
