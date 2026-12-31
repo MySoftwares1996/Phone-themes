@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { feel } from '../design/feel';
@@ -15,6 +15,9 @@ import { Native, onBack, type Chat, type Message } from './native';
 import { Come, Face, Glass, Icon, Menu, Over } from './parts';
 import { pinnedOf, readChats, removeChats, togglePin, toggleQuiet, useMessages } from './store';
 import { useColors } from './theme';
+
+/** The corner of a chat's card. */
+const CARD = 26;
 
 type Filter = 'all' | 'unread' | Kind;
 const CHIPS: { key: Filter; label: string }[] = [{ key: 'all', label: 'All' }, { key: 'unread', label: 'New' }, ...KINDS];
@@ -40,39 +43,47 @@ const Row = memo(function Row({ chat, now, quiet, draft, chosen, found, onOpen, 
   const words = draft ? draft : chat.last || (chat.picture ? 'Picture' : '');
   const time = listTime(found?.message.at ?? chat.at, now);
   const row = (
-    <Pressable
+    <SoftPressable
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${chat.unread ? `${chat.unread} new. ` : ''}${words}. ${time}`}
       accessibilityState={chosen === null ? undefined : { checked: chosen }}
       onPress={() => onOpen(chat)}
       onLongPress={() => onHold(chat)}
-      android_ripple={{ color: c.line }}
-      style={[styles.row, { backgroundColor: c.page }]}
+      style={[styles.row, { backgroundColor: c.card }]}
     >
-      {chosen === null ? <View style={[styles.dot, !!chat.unread && { backgroundColor: c.blue }]} /> : <View style={styles.check}><Icon name={chosen ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={chosen ? c.blue : c.dim} /></View>}
+      {!!chat.unread && <LinearGradient pointerEvents="none" colors={c.news} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.4 }} style={StyleSheet.absoluteFill} />}
+      {chosen === null ? null : <View style={styles.check}><Icon name={chosen ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={chosen ? c.blue : c.dim} /></View>}
       <Face who={chat.who} size={50} />
-      <View style={[styles.words, { borderColor: c.line }]}>
+      <View style={styles.words}>
         <View style={styles.head}>
-          <Text numberOfLines={1} style={[styles.name, { color: c.ink }]}>{title}</Text>
+          <Text numberOfLines={1} style={[styles.name, { color: c.ink }, !!chat.unread && { fontWeight: '700' }]}>{title}</Text>
           {quiet && <Icon name="notifications-off" size={13} color={c.dim} />}
-          <Text style={{ fontSize: 14.5, color: c.dim }}>{time}</Text>
+          <Text style={{ fontSize: 14, color: c.dim }}>{time}</Text>
         </View>
-        {part ? (
-          <Text numberOfLines={2} style={[styles.last, { color: c.dim }]}>{part.before}<Text style={{ backgroundColor: c.mark, color: c.ink }}>{part.hit}</Text>{part.after}</Text>
-        ) : (
-          <Text numberOfLines={2} style={[styles.last, { color: c.dim }]}>{draft ? <Text style={{ color: c.red }}>Not sent yet: </Text> : null}{words}</Text>
-        )}
-        {code && chosen === null ? <CopyCode code={code} /> : null}
+        <View style={styles.under}>
+          {part ? (
+            <Text numberOfLines={2} style={[styles.last, { color: c.dim }]}>{part.before}<Text style={{ backgroundColor: c.mark, color: c.ink }}>{part.hit}</Text>{part.after}</Text>
+          ) : (
+            <Text numberOfLines={1} style={[styles.last, { color: c.dim }]}>{draft ? <Text style={{ color: c.red }}>Not sent yet: </Text> : null}{words}</Text>
+          )}
+          {!!chat.unread && !found && (
+            <View style={[styles.news, { backgroundColor: c.blue }]}><Text allowFontScaling={false} style={styles.newsWords}>{chat.unread > 99 ? '99+' : chat.unread}</Text></View>
+          )}
+        </View>
+        {code && chosen === null ? <View style={styles.copy}><CopyCode code={code} /></View> : null}
       </View>
-    </Pressable>
+    </SoftPressable>
   );
+  // The shadow lies outside the swiping part, which cuts off what goes past its edge.
   return (
-    <SwipeRow round enabled={chosen === null && !found} end={[
-      { icon: <Icon name={quiet ? 'notifications' : 'notifications-off'} size={24} color="#fff" />, label: quiet ? 'With a sound again' : 'Quiet', color: '#8E8E93', onPress: () => toggleQuiet(chat.id) },
-      { icon: <Icon name="trash" size={24} color="#fff" />, label: 'Delete', color: '#FF3B30', onPress: () => onDelete(chat) },
-    ]}>
-      {row}
-    </SwipeRow>
+    <View style={[styles.card, { boxShadow: c.lift }]}>
+      <SwipeRow round radius={CARD} enabled={chosen === null && !found} end={[
+        { icon: <Icon name={quiet ? 'notifications' : 'notifications-off'} size={24} color="#fff" />, label: quiet ? 'With a sound again' : 'Quiet', color: '#8E8E93', onPress: () => toggleQuiet(chat.id) },
+        { icon: <Icon name="trash" size={24} color="#fff" />, label: 'Delete', color: '#FF3B30', onPress: () => onDelete(chat) },
+      ]}>
+        {row}
+      </SwipeRow>
+    </View>
   );
 });
 
@@ -91,6 +102,14 @@ export function List({ behind, onOpen, onNew, onSettings }: { behind: boolean; o
   const [menu, setMenu] = useState<Chat | null>(null);
   const field = useRef<{ blur(): void } | null>(null);
   const words = query.trim();
+  // The first ones come up one after the other; whatever is drawn later is just there.
+  const [opening, setOpening] = useState(true);
+  const had = !!chats;
+  useEffect(() => {
+    if (!had) return;
+    const done = setTimeout(() => setOpening(false), 700);
+    return () => clearTimeout(done);
+  }, [had]);
 
   useEffect(() => {
     if (words.length < 2) return;
@@ -184,9 +203,9 @@ export function List({ behind, onOpen, onNew, onSettings }: { behind: boolean; o
             {big.length > 0 && (
               <View style={styles.pins}>
                 {big.map((chat, i) => (
-                  <Come key={chat.id} delay={i * 34} style={{ width: '33.33%' }}>
+                  <Come key={chat.id} delay={i * 40} style={{ width: '33.33%' }}>
                     <SoftPressable accessibilityRole="button" accessibilityLabel={`${titleOf(chat.who)}${chat.unread ? `, ${chat.unread} new` : ''}`} onPress={() => open(chat)} onLongPress={() => hold(chat)} style={styles.pin}>
-                      <Face who={chat.who} size={82} />
+                      <View style={[styles.ring, { backgroundColor: c.card, boxShadow: c.lift }]}><Face who={chat.who} size={76} /></View>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                         {chat.unread > 0 && <View style={[styles.dot, { marginTop: 0, backgroundColor: c.blue }]} />}
                         <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ fontSize: 13.5, color: c.dim }}>{titleOf([chat.who[0]]).split(' ')[0]}</Text>
@@ -197,19 +216,20 @@ export function List({ behind, onOpen, onNew, onSettings }: { behind: boolean; o
               </View>
             )}
             {!words && !unknown && !chosen && filter === 'all' && strangers.length > 0 && (
-              <Pressable accessibilityRole="button" onPress={() => setUnknown(true)} android_ripple={{ color: c.line }} style={styles.apart}>
-                <View style={styles.dot} />
-                <View style={[styles.stranger, { backgroundColor: c.bubble }]}><Icon name="person-outline" size={24} color={c.dim} /></View>
+              <SoftPressable accessibilityRole="button" onPress={() => setUnknown(true)} style={[styles.card, styles.apart, { backgroundColor: c.card, boxShadow: c.lift }]}>
+                <View style={[styles.stranger, { backgroundColor: c.well }]}><Icon name="person-outline" size={24} color={c.dim} /></View>
                 <Text style={{ flex: 1, fontSize: 17, fontWeight: '600', color: c.ink }}>Unknown senders</Text>
                 <Text style={{ fontSize: 15.5, color: c.dim }}>{strangers.length}</Text>
                 <Icon name="chevron-forward" size={17} color={c.dim} />
-              </Pressable>
+              </SoftPressable>
             )}
           </>
         }
         ListEmptyComponent={chats ? <Text style={styles.none}>{words ? `Nothing with “${words}”` : filter === 'all' ? 'No messages yet' : 'Nothing here'}</Text> : undefined}
-        renderItem={({ item }) => (
-          <Row chat={item.chat} found={item.found} now={now} quiet={quiet.includes(item.chat.id)} draft={item.found ? undefined : drafts[item.chat.id]} chosen={chosen && !item.found ? chosen.includes(item.chat.id) : null} onOpen={open} onHold={hold} onDelete={remove} />
+        renderItem={({ item, index }) => (
+          <Come still={!opening || index > 7} from={26} scale={0.96} delay={index * 55}>
+            <Row chat={item.chat} found={item.found} now={now} quiet={quiet.includes(item.chat.id)} draft={item.found ? undefined : drafts[item.chat.id]} chosen={chosen && !item.found ? chosen.includes(item.chat.id) : null} onOpen={open} onHold={hold} onDelete={remove} />
+          </Come>
         )}
       />
 
@@ -269,14 +289,20 @@ const styles = StyleSheet.create({
   chip: { height: 34, borderRadius: 17, paddingHorizontal: 14, justifyContent: 'center' },
   pins: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8, rowGap: 10 },
   pin: { alignItems: 'center', gap: 6 },
-  row: { flexDirection: 'row', gap: 11, paddingTop: 11, paddingLeft: 7, minHeight: 78 },
+  card: { marginHorizontal: 12, marginBottom: 9, borderRadius: CARD },
+  row: { flexDirection: 'row', gap: 12, padding: 12, minHeight: 76, borderRadius: CARD, overflow: 'hidden' },
   dot: { width: 11, height: 11, borderRadius: 6, marginTop: 20 },
-  check: { width: 26, marginTop: 13, marginLeft: 6 },
-  words: { flex: 1, borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 11, paddingRight: 16 },
+  check: { width: 26, marginTop: 13 },
+  words: { flex: 1, paddingRight: 3 },
+  under: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
+  news: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  newsWords: { color: '#fff', fontSize: 13, fontWeight: '600' },
+  ring: { borderRadius: 42, padding: 4 },
+  copy: { alignItems: 'flex-start' },
   head: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   name: { flex: 1, fontSize: 17, fontWeight: '600' },
-  last: { fontSize: 15.5, lineHeight: 20, marginTop: 1 },
-  apart: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingLeft: 7, paddingRight: 16, minHeight: 70 },
+  last: { flex: 1, fontSize: 15.5, lineHeight: 20 },
+  apart: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 12, paddingRight: 16, minHeight: 74 },
   stranger: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
   none: { textAlign: 'center', fontSize: 16, color: '#8E8E93', marginTop: 60, marginHorizontal: 30 },
   foot: { position: 'absolute', left: 16, right: 16, bottom: 14, flexDirection: 'row', gap: 10 },

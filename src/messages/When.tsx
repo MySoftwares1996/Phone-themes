@@ -14,7 +14,7 @@ const STEP_MS = 5 * 60_000;
 function Step({ label, value, onLess, onMore }: { label: string; value: string; onLess: () => void; onMore: () => void }) {
   const c = useColors();
   const button = (sign: string, words: string, onPress: () => void) => (
-    <SoftPressable accessibilityRole="button" accessibilityLabel={words} onPress={() => { feel('tick'); onPress(); }} style={[styles.step, { backgroundColor: c.bubble }]}>
+    <SoftPressable accessibilityRole="button" accessibilityLabel={words} onPress={() => { feel('tick'); onPress(); }} style={[styles.step, { backgroundColor: c.well }]}>
       <Text allowFontScaling={false} style={{ fontSize: 25, lineHeight: 30, color: c.ink }}>{sign}</Text>
     </SoftPressable>
   );
@@ -56,7 +56,7 @@ export function When({ title, onChoose, onClose }: { title: string; onChoose: (a
                 d.setDate(d.getDate() + n);
                 const on = d.toDateString() === chosen;
                 return (
-                  <SoftPressable key={n} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => day(n)} style={[styles.day, { backgroundColor: on ? c.blue : c.bubble }]}>
+                  <SoftPressable key={n} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => day(n)} style={[styles.day, { backgroundColor: on ? c.blue : c.well }]}>
                     <Text style={{ fontSize: 12.5, color: on ? '#fff' : c.dim }}>{n === 0 ? 'Today' : d.toLocaleDateString([], { weekday: 'short' })}</Text>
                     <Text style={{ fontSize: 18, fontWeight: '600', color: on ? '#fff' : c.ink }}>{d.getDate()}</Text>
                   </SoftPressable>

@@ -73,7 +73,7 @@ export function useArrival(show: Show | null, fresh: boolean) {
       show === 'slam' ? Animated.timing(v, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true })
       : show === 'loud' ? Animated.timing(v, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true })
       : show === 'gentle' ? Animated.timing(v, { toValue: 1, duration: 1500, easing: Easing.inOut(Easing.quad), useNativeDriver: true })
-      : Animated.spring(v, { toValue: 1, tension: 90, friction: 11, useNativeDriver: true });
+      : Animated.spring(v, { toValue: 1, tension: 70, friction: 9, useNativeDriver: true });
     move.start();
     // Once, as it comes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -82,7 +82,8 @@ export function useArrival(show: Show | null, fresh: boolean) {
   if (show === 'slam') return { opacity: between([0, 0.4, 1], [0, 1, 1]), transform: [{ scale: between([0, 0.55, 0.75, 1], [2.4, 0.92, 1.04, 1]) }] };
   if (show === 'loud') return { opacity: between([0, 0.1, 1], [0, 1, 1]), transform: [{ scale: between([0, 0.25, 0.7, 1], [0.6, 1.5, 1.5, 1]) }, { rotate: v.interpolate({ inputRange: [0, 0.25, 0.35, 0.45, 0.55, 0.65, 1], outputRange: ['0deg', '0deg', '-4deg', '4deg', '-4deg', '0deg', '0deg'] }) }] };
   if (show === 'gentle') return { opacity: between([0, 0.35, 1], [0, 0.75, 1]), transform: [{ scale: between([0, 0.45, 1], [0.42, 0.5, 1]) }] };
-  return { opacity: between([0, 0.5, 1], [0, 1, 1]), transform: [{ translateY: between([0, 1], [26, 0]) }, { scale: between([0, 1], [0.92, 1]) }] };
+  // Blooms out of its own lower corner; the little past the end is part of it.
+  return { opacity: between([0, 0.5, 1], [0, 1, 1]), transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [34, 0] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.72, 1] }) }] };
 }
 
 export const Large = ({ text, color }: { text: string; color: string }) => <Text style={{ fontSize: 46, lineHeight: 58, color }}>{text}</Text>;

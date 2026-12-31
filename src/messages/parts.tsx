@@ -8,7 +8,7 @@ import { Text } from '../design/systemFont';
 import { reduceMotion } from '../design/motionPrefs';
 import { isNumber, keyOf, nameOf, senderName } from './logic';
 import type { Who } from './native';
-import { faceOf, GREY_FACE, useColors } from './theme';
+import { faceOf, GLIDE, GREY_FACE, useColors } from './theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 export const Icon = ({ name, size = 23, color }: { name: IconName; size?: number; color: string }) => <Ionicons name={name} size={size} color={color} />;
@@ -45,10 +45,10 @@ export function Face({ who, size }: { who: Who[]; size: number }) {
 }
 
 /** Comes up out of where it belongs as it is first drawn. */
-export function Come({ children, from = 18, scale = 1, delay = 0, style, origin }: { children: ReactNode; from?: number; scale?: number; delay?: number; style?: StyleProp<ViewStyle>; origin?: string }) {
-  const [v] = useState(() => new Animated.Value(reduceMotion() ? 1 : 0));
+export function Come({ children, from = 18, scale = 1, delay = 0, style, origin, still }: { children: ReactNode; from?: number; scale?: number; delay?: number; style?: StyleProp<ViewStyle>; origin?: string; /** Is there already. */ still?: boolean }) {
+  const [v] = useState(() => new Animated.Value(still || reduceMotion() ? 1 : 0));
   useEffect(() => {
-    const move = Animated.spring(v, { toValue: 1, delay, useNativeDriver: true, tension: 90, friction: 11 });
+    const move = Animated.spring(v, { toValue: 1, delay, useNativeDriver: true, tension: 68, friction: 10 });
     move.start();
     return () => move.stop();
   }, [v, delay]);
@@ -87,6 +87,9 @@ export function Menu({ items, style }: { items: Choice[]; style?: StyleProp<View
   );
 }
 
+/** A page's way in or out. The one under it moves along with the same one. */
+export const glide = (v: Animated.Value, open: boolean) => Animated.timing(v, { toValue: open ? 1 : 0, duration: reduceMotion() ? 0 : open ? 520 : 380, easing: GLIDE, useNativeDriver: true });
+
 /** One page over another: comes in from the right, goes back to it. */
 export function Slide({ open, onGone, children }: { open: boolean; onGone: () => void; children: ReactNode }) {
   const [v] = useState(() => new Animated.Value(reduceMotion() ? 1 : 0));
@@ -95,17 +98,18 @@ export function Slide({ open, onGone, children }: { open: boolean; onGone: () =>
     gone.current = onGone;
   });
   useEffect(() => {
-    const move = Animated.spring(v, { toValue: open ? 1 : 0, useNativeDriver: true, tension: 80, friction: 14, overshootClamping: true, restDisplacementThreshold: 0.004, restSpeedThreshold: 0.02 });
+    const move = glide(v, open);
     move.start(({ finished }) => finished && !open && gone.current());
     return () => move.stop();
   }, [v, open]);
-  return <Animated.View pointerEvents={open ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { zIndex: 30, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: ['100%', '0%'] }) }] }]}>{children}</Animated.View>;
+  return <Animated.View pointerEvents={open ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, styles.page, { zIndex: 30, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: ['100%', '0%'] }) }] }]}>{children}</Animated.View>;
 }
 
 const styles = StyleSheet.create({
   glass: { flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
   words: { fontSize: 17, fontWeight: '500' },
   center: { alignItems: 'center', justifyContent: 'center' },
+  page: { boxShadow: '-10px 0px 30px rgba(40,30,80,0.14)' },
   menu: { borderRadius: 24, paddingVertical: 7, paddingHorizontal: 8, minWidth: 212, boxShadow: '0px 6px 26px rgba(0,0,0,0.2)' },
   item: { flexDirection: 'row', alignItems: 'center', gap: 13, height: 46, paddingHorizontal: 13 },
 });

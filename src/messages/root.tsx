@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
+import { Animated, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BarWords } from '../design/BarWords';
@@ -14,7 +14,7 @@ import { List } from './List';
 import { askForMessages, letMessagesIn, openAppList } from './ask';
 import { Native, onNative, type Asked, type Chat as ChatOf, type Who } from './native';
 import { NewMessage } from './NewMessage';
-import { Glass, Icon, Slide } from './parts';
+import { glide, Glass, Icon, Slide } from './parts';
 import { keyOf } from './logic';
 import { now, useMessages } from './store';
 import { SEND, useColors, useKeptLook } from './theme';
@@ -70,6 +70,22 @@ function parse(json: string | null | undefined): Asked | null {
   }
 }
 
+/** The list steps back a little and darkens while a page lies over it. */
+function Under({ covered, children }: { covered: boolean; children: ReactNode }) {
+  const [v] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const move = glide(v, covered);
+    move.start();
+    return () => move.stop();
+  }, [v, covered]);
+  return (
+    <Animated.View style={{ flex: 1, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, -56] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.94] }) }] }}>
+      {children}
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 25, backgroundColor: '#000', opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0, 0.1] }) }]} />
+    </Animated.View>
+  );
+}
+
 function App({ asked }: { asked?: string }) {
   const c = useColors();
   const { ours } = useMessages();
@@ -118,12 +134,14 @@ function App({ asked }: { asked?: string }) {
   }, [ours, first, answer]);
   useEffect(() => onNative('open', (json) => void answer(parse(json))), [answer]);
 
-  if (!ours) return <><BarWords of="messages" dark={!c.dark} /><NotYet /></>;
   const front = pages.findLast((p) => p.open);
+  if (!ours) return <><BarWords of="messages" dark={!c.dark} /><NotYet /></>;
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: c.page }}>
       <BarWords of="messages" dark={!c.dark} />
-      <List behind={!!front} onOpen={openChat} onNew={() => put({ key: ++count, open: true, of: 'new' })} onSettings={() => Native.openSettings()} />
+      <Under covered={!!front}>
+        <List behind={!!front} onOpen={openChat} onNew={() => put({ key: ++count, open: true, of: 'new' })} onSettings={() => Native.openSettings()} />
+      </Under>
       {pages.map((p) => (
         <Slide key={p.key} open={p.open} onGone={() => gone(p.key)}>
           {p.of === 'new' ? <NewMessage active={p === front} onClose={() => close(p.key)} onOpen={(who) => void openWith(who, p.asked)} /> : <Chat thread={p.thread} who={p.who} text={p.text} picture={p.picture} active={p === front} onClose={() => close(p.key)} />}

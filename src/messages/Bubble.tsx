@@ -87,9 +87,9 @@ export const Bubble = memo(function Bubble({ line: m, heart, fresh, show, last, 
   const status = failed ? 'Not sent' : m.mine ? m.state : from ?? '';
   return (
     <View>
-      {m.day && <Text style={[styles.day, { color: c.dim }]}>{`Text Message${sim ? ` · ${sim}` : ''}\n${dayTime(m.at, now)}`}</Text>}
+      {m.day && <Text style={[styles.day, { color: c.dim, backgroundColor: c.dark ? '#17171B' : '#E9E8F2' }]}>{`Text Message${sim ? ` · ${sim}` : ''}\n${dayTime(m.at, now)}`}</Text>}
       {from && m.gap && <Text style={[styles.from, { color: c.dim }]}>{from}</Text>}
-      <Animated.View style={[{ alignSelf: m.mine ? 'flex-end' : 'flex-start', marginTop: heart ? 20 : m.gap ? 9 : 3, maxWidth: '78%', transformOrigin: m.mine ? 'bottom right' : 'bottom left', alignItems: m.mine ? 'flex-end' : 'flex-start', gap: 3 }, arrival]}>
+      <Animated.View style={[{ alignSelf: m.mine ? 'flex-end' : 'flex-start', marginTop: heart ? 22 : m.gap ? 12 : 5, maxWidth: '78%', transformOrigin: m.mine ? 'bottom right' : 'bottom left', alignItems: m.mine ? 'flex-end' : 'flex-start', gap: 3 }, arrival]}>
         <View ref={place} collapsable={false} style={{ alignItems: m.mine ? 'flex-end' : 'flex-start', gap: 3 }}>
           {m.files?.map((f) =>
             f.type.startsWith('image/') ? <Picture key={f.uri} file={f} onOpen={onPicture} /> : (
@@ -108,9 +108,12 @@ export const Bubble = memo(function Bubble({ line: m, heart, fresh, show, last, 
           {!!words && (
             <Pressable accessibilityLabel={`${m.text}. ${status}`} accessibilityActions={[{ name: 'longpress' }]} onAccessibilityAction={hold} onLongPress={hold} delayLongPress={320} onPress={failed ? () => onAgain(m) : press}>
               {large ? <Text style={styles.large}>{m.text}</Text> : m.mine ? (
-                <LinearGradient colors={GREEN} style={styles.bubble}><Words text={words} color="#fff" mine /></LinearGradient>
+                // The shadow on a view of its own: the gradient's own view does not draw one.
+                <View style={[styles.mine, styles.glow]}>
+                  <LinearGradient colors={GREEN} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.bubble, styles.mine]}><Words text={words} color="#fff" mine /></LinearGradient>
+                </View>
               ) : (
-                <View style={[styles.bubble, { backgroundColor: c.bubble }]}><Words text={words} color={c.ink} mine={false} /></View>
+                <View style={[styles.bubble, styles.theirs, { backgroundColor: c.bubble, boxShadow: c.lift }]}><Words text={words} color={c.ink} mine={false} /></View>
               )}
             </Pressable>
           )}
@@ -129,10 +132,13 @@ export const Bubble = memo(function Bubble({ line: m, heart, fresh, show, last, 
 
 const styles = StyleSheet.create({
   words: { fontSize: 17, lineHeight: 22 },
-  bubble: { paddingVertical: 9, paddingHorizontal: 14, borderRadius: 21, overflow: 'hidden' },
+  bubble: { paddingVertical: 10, paddingHorizontal: 15, borderRadius: 23, overflow: 'hidden' },
+  mine: { borderRadius: 23, borderBottomRightRadius: 9 },
+  theirs: { borderBottomLeftRadius: 9 },
+  glow: { boxShadow: '0px 5px 14px rgba(39,169,107,0.28)' },
   file: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   large: { fontSize: 46, lineHeight: 60 },
-  day: { alignSelf: 'center', textAlign: 'center', fontSize: 12.5, lineHeight: 16, fontWeight: '500', marginTop: 16, marginBottom: 6 },
+  day: { alignSelf: 'center', textAlign: 'center', fontSize: 12.5, lineHeight: 16, fontWeight: '500', marginTop: 16, marginBottom: 6, paddingVertical: 5, paddingHorizontal: 13, borderRadius: 13, overflow: 'hidden' },
   from: { fontSize: 12.5, marginLeft: 14, marginTop: 8, marginBottom: -5 },
   under: { alignSelf: 'flex-end', fontSize: 12, fontWeight: '500', marginTop: 3, marginRight: 4 },
   heart: { position: 'absolute', top: -20, width: 36, height: 34, borderRadius: 18, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },

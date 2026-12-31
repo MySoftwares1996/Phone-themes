@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SoftPressable } from '../design/SoftPressable';
@@ -51,7 +51,7 @@ export function NewMessage({ active, onOpen, onClose }: { active: boolean; onOpe
         <Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '600', color: c.ink }}>{group ? 'New group' : 'New message'}</Text>
         {group?.length ? <Glass label="Write to them" words="Next" color={c.blue} onPress={() => onOpen(group)} /> : <Glass icon="people-outline" label={group ? 'One person only' : 'Write to several'} color={group ? c.blue : undefined} onPress={() => setGroup(group ? null : [])} />}
       </View>
-      <View style={[styles.to, { borderColor: c.line }]}>
+      <View style={[styles.to, { backgroundColor: c.card, boxShadow: c.lift }]}>
         <Text style={{ fontSize: 17, color: c.dim }}>To:</Text>
         {group?.map((g) => (
           <SoftPressable key={g.number} accessibilityRole="button" accessibilityLabel={`${nameOf(g)}, take out`} onPress={() => pick(g)} style={[styles.chip, { backgroundColor: c.tint }]}>
@@ -67,14 +67,14 @@ export function NewMessage({ active, onOpen, onClose }: { active: boolean; onOpe
         initialNumToRender={14}
         ListEmptyComponent={<Text style={{ textAlign: 'center', marginTop: 40, fontSize: 16, color: c.dim }}>{query ? 'Nobody with that name' : 'No contacts'}</Text>}
         renderItem={({ item }) => (
-          <Pressable accessibilityRole="button" onPress={() => pick(item)} android_ripple={{ color: c.line }} style={styles.row}>
+          <SoftPressable accessibilityRole="button" onPress={() => pick(item)} style={[styles.row, { backgroundColor: c.card, boxShadow: c.lift }]}>
             <Face who={[item]} size={42} />
             <View style={{ flex: 1 }}>
               <Text numberOfLines={1} style={{ fontSize: 17, color: c.ink }}>{item.name ?? `Write to ${item.number}`}</Text>
               {item.name && <Text style={{ fontSize: 14, color: c.dim }}>{item.number}</Text>}
             </View>
             {group?.some((g) => g.number === item.number) && <Icon name="checkmark-circle" size={24} color={c.blue} />}
-          </Pressable>
+          </SoftPressable>
         )}
       />
     </View>
@@ -83,7 +83,7 @@ export function NewMessage({ active, onOpen, onClose }: { active: boolean; onOpe
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 14 },
-  to: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, paddingHorizontal: 18, marginTop: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  to: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 7, paddingHorizontal: 16, marginHorizontal: 12, marginTop: 10, marginBottom: 10, borderRadius: 25 },
   chip: { height: 32, borderRadius: 16, paddingHorizontal: 12, justifyContent: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 18, minHeight: 62 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 12, minHeight: 62, marginHorizontal: 12, marginBottom: 7, borderRadius: 24 },
 });

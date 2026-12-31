@@ -8,7 +8,7 @@ import type { Line } from './logic';
 import { Native } from './native';
 import { Come, Menu, Over } from './parts';
 import { setHeart } from './store';
-import { useColors } from './theme';
+import { SEND, useColors } from './theme';
 
 export const HEARTS = ['❤️', '👍', '👎', '😂', '‼️', '❓'];
 const ROW = 46;
@@ -32,7 +32,7 @@ export function Hold({ line, y, top, heart, onAnswer, onRemind, onDelete, onClos
           </SoftPressable>
         ))}
       </Come>
-      <View pointerEvents="none" style={[styles.copy, side, { top: copy, backgroundColor: line.mine ? '#2BB54C' : c.bubble }]}>
+      <View pointerEvents="none" style={[styles.copy, side, { top: copy, backgroundColor: line.mine ? SEND : c.bubble }]}>
         <Text numberOfLines={5} style={{ fontSize: 17, lineHeight: 22, color: line.mine ? '#fff' : c.ink }}>{line.text || 'Picture'}</Text>
       </View>
       <Come from={0} scale={0.5} origin={`top ${from}`} style={[{ position: 'absolute', top: Math.min(height - tall - 24, copy + 50 + words) }, side]}>

@@ -296,7 +296,7 @@ export function Chat({ thread, who, text: given, picture: added, active, onClose
         <View style={styles.foot}>
           {answers && (
             <Come from={14}>
-              <View style={[styles.strip, { backgroundColor: c.bubble }]}>
+              <View style={[styles.strip, { backgroundColor: c.bubble, boxShadow: c.lift }]}>
                 <Icon name="arrow-undo" size={18} color={c.blue} />
                 <Text numberOfLines={1} style={{ flex: 1, color: c.dim, fontSize: 14.5 }}>{answers.text}</Text>
                 <SoftPressable accessibilityRole="button" accessibilityLabel="Not as an answer" onPress={() => setAnswers(null)}><Icon name="close" size={20} color={c.dim} /></SoftPressable>
@@ -305,7 +305,7 @@ export function Chat({ thread, who, text: given, picture: added, active, onClose
           )}
           {later && (
             <Come from={14}>
-              <SoftPressable accessibilityRole="button" onPress={() => setLayer({ of: 'when' })} style={[styles.strip, { backgroundColor: c.bubble, minHeight: 52 }]}>
+              <SoftPressable accessibilityRole="button" onPress={() => setLayer({ of: 'when' })} style={[styles.strip, { backgroundColor: c.bubble, boxShadow: c.lift, minHeight: 52 }]}>
                 <Icon name="time" size={22} color={c.blue} />
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 14.5, fontWeight: '600', color: c.ink }}>Send later</Text>
@@ -323,15 +323,17 @@ export function Chat({ thread, who, text: given, picture: added, active, onClose
           )}
           <View style={styles.line}>
             <Glass icon="add" label="More to send" size={44} onPress={() => setLayer({ of: 'plus' })} />
-            <View style={[styles.field, { backgroundColor: c.dark ? '#1C1C1F' : '#fff', borderColor: c.line }]}>
+            <View style={[styles.field, { backgroundColor: c.card, boxShadow: c.lift }]}>
               <TextInput
                 accessibilityLabel="Message" value={text} onChangeText={setText} multiline placeholder={sims.list.length > 1 ? `Text Message · ${simName(sim)}` : 'Text Message'} placeholderTextColor={c.dim}
                 selectionColor={c.blue} cursorColor={c.blue} style={[styles.input, { color: c.ink }]}
               />
               {ready ? (
-                <SoftPressable accessibilityRole="button" accessibilityLabel={later ? 'Send later' : 'Send'} accessibilityHint="Hold to send with an effect" onPress={() => void send()} onLongPress={() => { feel('hold'); if (!later) setLayer({ of: 'shows' }); }} delayLongPress={320} style={styles.go}>
-                  <Icon name={later ? 'time' : 'arrow-up'} size={22} color="#fff" />
-                </SoftPressable>
+                <Come from={0} scale={0.3}>
+                  <SoftPressable accessibilityRole="button" accessibilityLabel={later ? 'Send later' : 'Send'} accessibilityHint="Hold to send with an effect" onPress={() => void send()} onLongPress={() => { feel('hold'); if (!later) setLayer({ of: 'shows' }); }} delayLongPress={320} style={styles.go}>
+                    <Icon name={later ? 'time' : 'arrow-up'} size={22} color="#fff" />
+                  </SoftPressable>
+                </Come>
               ) : (
                 <SoftPressable accessibilityRole="button" accessibilityLabel="Speak" onPress={() => void Native.speak().then((said) => said && setText(said), () => {})} style={[styles.go, { backgroundColor: 'transparent' }]}>
                   <Icon name="mic-outline" size={23} color={c.dim} />
@@ -443,9 +445,9 @@ const styles = StyleSheet.create({
   name: { marginTop: -8, paddingVertical: 4, paddingHorizontal: 12, borderRadius: 14, flexDirection: 'row', gap: 4, alignItems: 'center' },
   foot: { paddingHorizontal: 12, paddingTop: 6, paddingBottom: 10, gap: 8 },
   line: { flexDirection: 'row', alignItems: 'flex-end', gap: 9 },
-  field: { flex: 1, minHeight: 44, borderRadius: 22, borderWidth: 1, flexDirection: 'row', alignItems: 'flex-end', paddingLeft: 16 },
-  input: { flex: 1, fontSize: 17, maxHeight: 132, paddingTop: 10, paddingBottom: 10, paddingHorizontal: 0 },
-  go: { width: 40, height: 34, borderRadius: 17, margin: 4, backgroundColor: SEND, alignItems: 'center', justifyContent: 'center' },
+  field: { flex: 1, minHeight: 48, borderRadius: 26, flexDirection: 'row', alignItems: 'flex-end', paddingLeft: 16 },
+  input: { flex: 1, fontSize: 17, maxHeight: 136, paddingTop: 12, paddingBottom: 12, paddingHorizontal: 0 },
+  go: { width: 40, height: 36, borderRadius: 18, margin: 6, backgroundColor: SEND, alignItems: 'center', justifyContent: 'center' },
   strip: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 22, paddingHorizontal: 14, minHeight: 42, marginLeft: 53 },
   added: { width: 92, height: 92, borderRadius: 18 },
   off: { position: 'absolute', right: -8, top: -8, width: 26, height: 26, borderRadius: 13, backgroundColor: '#636366', alignItems: 'center', justifyContent: 'center' },
