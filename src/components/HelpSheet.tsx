@@ -37,7 +37,7 @@ import { MovementSettings } from './help/movement';
 import { PagesContext, type SettingsPage } from './help/nav';
 import { SaveRestore } from './help/saveRestore';
 import { SettingsFound } from './help/search';
-import { About } from './help/sections';
+import { About } from './help/AboutPage';
 import { SetupCheck } from './help/setupCheck';
 import { BarRoomSettings, PillApps, PillSettings, StatusBarSettings } from './help/statusBar';
 import { ThemeSettings } from './help/themes';

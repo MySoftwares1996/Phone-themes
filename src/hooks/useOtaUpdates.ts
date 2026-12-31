@@ -26,7 +26,7 @@ type ManualCheckResult = 'idle' | 'checking' | 'downloading' | 'up-to-date' | 'd
  * the next time Android starts the app afresh).
  */
 export function useOtaUpdates() {
-  const { currentlyRunning, downloadedUpdate, isUpdatePending } = Updates.useUpdates();
+  const { currentlyRunning, downloadedUpdate, isUpdatePending, downloadProgress, lastCheckForUpdateTimeSinceRestart } = Updates.useUpdates();
   const [manual, setManual] = useState<ManualCheckResult>('idle');
   const lastCheck = useRef(0);
 
@@ -78,6 +78,9 @@ export function useOtaUpdates() {
     // Only what was asked for by hand: a check in the background that hangs must not lock the row.
     busy: manual === 'checking' || manual === 'downloading',
     manual,
+    /** How far a download is, 0 to 1; undefined where the phone does not say. */
+    progress: downloadProgress,
+    lastChecked: lastCheckForUpdateTimeSinceRestart ?? null,
     checkNow,
     apply,
   };

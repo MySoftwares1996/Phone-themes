@@ -5,7 +5,7 @@ import { LauncherKit } from '../../../modules/launcher-kit';
 import { Text } from '../../design/systemFont';
 import type { useOtaUpdates } from '../../hooks/useOtaUpdates';
 import { ReportSheet } from '../../support/ReportSheet';
-import { Card, Hero, Row, styles, TINTS } from './ui';
+import { Card, Row, styles, TINTS } from './ui';
 
 const MANUAL_TEXT = {
   idle: '',
@@ -57,16 +57,11 @@ export function ReportRow() {
   const [report, setReport] = useState(false);
   return (
     <>
-      <Row title="Report a problem" icon="mail" tint={TINTS.blue} onPress={() => setReport(true)} chevron />
+      <Row title="Report a problem" subtitle="Sends what went wrong" icon="mail" tint={TINTS.blue} onPress={() => setReport(true)} chevron />
       <ReportSheet visible={report} onClose={() => setReport(false)} />
     </>
   );
 }
-
-const versionOf = (updates: ReturnType<typeof useOtaUpdates>) =>
-  updates.runningUpdateDate
-    ? updates.runningUpdateDate.toLocaleDateString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-    : 'Built-in';
 
 /** The row that looks for an update, or restarts into one already downloaded. */
 export function UpdatesRow({ updates }: { updates: ReturnType<typeof useOtaUpdates> }) {
@@ -83,28 +78,5 @@ export function UpdatesRow({ updates }: { updates: ReturnType<typeof useOtaUpdat
       subtitle={status || undefined}
       chevron={!updates.busy}
     />
-  );
-}
-
-/** Settings → About and updates. */
-export function About({ updates }: { updates: ReturnType<typeof useOtaUpdates> }) {
-  return (
-    <>
-      <Hero
-        icon="layers"
-        tint={TINTS.violet}
-        title="Phone Themes"
-        note={
-          updates.supported
-            ? `Version ${versionOf(updates)}\n${updates.channel ?? '–'} · ${(updates.runtimeVersion ?? '–').slice(0, 8)}`
-            : 'Updates work in release builds of the app.'
-        }
-      />
-      <Card icons>
-        {updates.supported && <UpdatesRow updates={updates} />}
-        <ReportRow />
-      </Card>
-      <CrashCard />
-    </>
   );
 }
