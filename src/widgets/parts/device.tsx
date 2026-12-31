@@ -465,7 +465,8 @@ export function SuggestedWidget({ widget, width, height, apps, editing, onLongPr
   const rows = low ? 1 : Math.ceil(count / cols);
   const pad = 12;
   const header = low ? 0 : 18;
-  const cellW = (width - pad * 2) / cols;
+  // A hair less than its share: rounded to the phone's own dots, the last of a row fell to the next one, and out of the card.
+  const cellW = (width - pad * 2) / cols - 0.5;
   const cellH = (height - pad * 2 - header) / rows;
   // Names only where most of them stand whole.
   const showLabels = widget.size !== 'small' && cellH >= 70 && cellW >= 52;
