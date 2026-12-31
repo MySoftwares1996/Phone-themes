@@ -7,7 +7,10 @@ Parked now: nothing. The owner, 31 Dec: "If any apk is required include next bui
 
 ## In the APK of 31 Dec after the film of 3:47 pm (owner: "Send update, build APK")
 
-The App Library fix went by air to the APK e8bbd645 first. In this APK (nothing tried on a phone):
+APK: run 52952476657, artifact 18325362283, fingerprint 1972af63. The App Library fix went by air to the APK e8bbd645
+first (run 52954177056, group c86532f2-5c2b-4dfc-8e35-03f5a56c4ec1). A first try (run 52952141611) failed in
+tests/nativeModule.test.ts, which reads the parked patches: run the checks again after parking one.
+In this APK (nothing tried on a phone):
 
 - Android's own recent apps screen flashed as our open list was left.
 - On the way home, a blurred screen with a fading card where the kept home picture was not opened yet (likely cause).
