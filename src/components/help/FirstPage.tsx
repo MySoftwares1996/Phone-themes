@@ -19,6 +19,8 @@ import { UpdatesRow } from './sections';
 import { BankSwitch, OneMoreStep, useService } from './service';
 import { stepsLeft } from './setupCheck';
 import { useOpenPage } from './nav';
+import { FOCUS_LOOKS, hasFocus, useFocus } from '../../focus';
+import { hasScreenTime } from '../../screenTime';
 import { Card, TINTS } from './ui';
 
 const MODES: Record<ThemeMode, string> = { light: 'Light', dark: 'Dark', auto: 'Automatic' };
@@ -56,6 +58,7 @@ export function FirstPage({ updates }: { updates: ReturnType<typeof useOtaUpdate
   const lockOn = useKept('lockScreenOn') === 'on';
   const barOn = useKept('statusBar') !== 'off';
   useKept('lastSaved');
+  const focus = useFocus();
   return (
     <>
       {(steps > 0 || (updates.supported && updates.isUpdatePending)) && (
@@ -80,6 +83,8 @@ export function FirstPage({ updates }: { updates: ReturnType<typeof useOtaUpdate
         <Arrives order={3} up><Card icons>
           <Go page="alerts" title="Notification Center" value={onOff(settings.notificationCenter)} icon="notifications" tint={TINTS.red} />
           <Go page="control" title="Control Center" value={onOff(settings.controlCenter)} icon="options" tint={TINTS.grey} />
+          {hasFocus() && <Go page="focus" title="Focus" value={focus ? FOCUS_LOOKS[focus.mode].name : 'Off'} icon="moon" tint={TINTS.violet} />}
+          {hasScreenTime() && <Go page="screenTime" title="Screen time" icon="hourglass" tint={TINTS.orange} />}
         </Card></Arrives>
       )}
       <Arrives order={4} up><Card icons>

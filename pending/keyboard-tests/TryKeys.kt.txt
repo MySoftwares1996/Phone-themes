@@ -38,6 +38,8 @@ class TryKeys {
     override fun mic() { said += "mic" }
     override fun pictures() { said += "pictures" }
     override fun shot(shot: Shot) { said += "shot ${shot.key}" }
+    override fun clip() { said += "clip" }
+    override fun short() { said += "short" }
     override fun bothHands() { said += "both" }
     override val language = "en"
   }
@@ -142,10 +144,12 @@ class TryKeys {
     shoot(e, "emoji")
     val chosen = ArrayList<String>()
     val album = Album(a) {}
-    val s = ShotsView(a, album, { chosen += it.key }) { chosen += "closes" }
-    s.show(shots + Shot(7, false, "g", "image/png", now - 3 * 3600_000L, 0) + Shot(8, true, "h", "video/mp4", now - 30 * 3600_000L, 3_700_000) + Shot(9, false, "i", "image/png", now - 90 * 3600_000L, 0))
+    val clips = Clips(a, { true }) {}
+    fun by() = object : ShotsView.Told { override fun chosen(shot: Shot) { chosen += shot.key }; override fun pasted(clip: Clip) {}; override fun turn(copied: Boolean) {}; override fun closes() { chosen += "closes" } }
+    val s = ShotsView(a, album, clips, by())
+    s.show(shots + Shot(7, false, "g", "image/png", now - 3 * 3600_000L, 0) + Shot(8, true, "h", "video/mp4", now - 30 * 3600_000L, 3_700_000) + Shot(9, false, "i", "image/png", now - 90 * 3600_000L, 0), true)
     shoot(s, "tray"); assertEquals(532, s.height)
-    shoot(ShotsView(a, album, {}, {}).also { it.show(emptyList()) }, "tray-empty")
+    shoot(ShotsView(a, album, clips, by()).also { it.show(emptyList(), true) }, "tray-empty")
     val w = TalkView(a) {}; shoot(w, "talk")
   }
 }

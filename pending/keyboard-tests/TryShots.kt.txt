@@ -135,7 +135,7 @@ class TryShots {
     assertFalse(p.keys.pictures); assertEquals(0, p.keysShown().size)
     val s = rig(InputType.TYPE_CLASS_TEXT, EditorInfo.IME_ACTION_SEARCH)
     assertTrue(s.keys.pictures); assertEquals(0, s.keysShown().size)
-    val off = rig { it.saved.edit().putBoolean("shots", false).commit() }
+    val off = rig { it.saved.edit().putBoolean("shots", false).putBoolean("clips", false).commit() }
     assertFalse(off.keys.pictures); assertEquals(0, off.keysShown().size)
   }
 

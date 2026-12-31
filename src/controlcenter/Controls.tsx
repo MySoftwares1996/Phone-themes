@@ -28,6 +28,8 @@ import { controlCenter, readSaved, writeSaved, type PhoneState } from './native'
 import { MusicCard } from './MusicCard';
 import { Button, local, Note, Pills } from './parts';
 import { EditBar } from '../components/editParts';
+import { FOCUS_LOOKS, focusNow, untilWords, useFocus } from '../focus';
+import { FocusPopup } from './FocusPopup';
 import { faceAt, LinkTile, MusicPage, pageOf, Rail, Tabs, type Face } from './CcFaces';
 import { allow, notAllowed, notYetAsked, setAsked, WHY, type NameKind } from './names';
 import { readPhone as read, usePhoneState } from './phoneState';
@@ -54,8 +56,8 @@ const TEXT_SIZE_NAMES: Record<number, string> = { 0.85: 'Small', 1: 'Normal', 1.
 const NEEDS_WRITE = ['rotation', 'autoBrightness', 'touchSounds', 'touchVibration', 'dialTones'];
 /** Held, these open a pop-up here; every other tile opens its page in the phone's settings. */
 const HAS_POPUP = ['torch', 'wifi', 'bluetooth', 'mobileData'] as const;
-type Held = 'brightness' | 'volume' | (typeof HAS_POPUP)[number];
-const HELD_TITLES: Record<Held, string> = { brightness: 'Brightness', volume: 'Sound', torch: 'Torch', wifi: 'Wi-Fi', bluetooth: 'Bluetooth', mobileData: 'Mobile data' };
+type Held = 'brightness' | 'volume' | 'focus' | (typeof HAS_POPUP)[number];
+const HELD_TITLES: Record<Held, string> = { brightness: 'Brightness', volume: 'Sound', focus: 'Focus', torch: 'Torch', wifi: 'Wi-Fi', bluetooth: 'Bluetooth', mobileData: 'Mobile data' };
 const NEEDS_SERVICE = ['lockNow', 'screenshot', 'powerMenu'];
 /** The app a button opens, by its name: said where the phone has none. */
 const APP_FOR: Record<string, string> = { calculator: 'calculator', camera: 'camera', alarms: 'clock', timer: 'clock', calendar: 'calendar' };
@@ -90,13 +92,16 @@ const MORE_SHORTCUTS = ['ringer', 'camera', 'calculator', 'alarms', 'screenshot'
 /** Those on the small icon pages as they were shown to the owner. */
 const PAGE_SHORTCUTS = ['calendar', 'timer', 'cast', 'darkMode', 'note', 'clipboard', 'makeQr', 'nfc', 'emergency', 'dataUsage', 'wallpaper', 'storage'];
 export function withMoreShortcuts() {
-  const saved = everyday();
-  // Once, beside the camera, with the first app that has it. Taken off, it stays off.
-  if (!offered('extraDim') || readSaved('extraDimAdded')) return saved;
-  writeSaved('extraDimAdded', true);
-  if (saved.tiles.includes('extraDim')) return saved;
-  const at = saved.tiles.indexOf('camera') + 1 || saved.tiles.length;
-  return saveTiles([...saved.tiles.slice(0, at), 'extraDim', ...saved.tiles.slice(at)]);
+  let saved = everyday();
+  // Once, beside the one they belong to, with the first app that has them. Taken off, they stay off.
+  for (const [id, beside] of [['extraDim', 'camera'], ['focus', 'dnd']] as const) {
+    if (!offered(id) || readSaved(`${id}Added`)) continue;
+    writeSaved(`${id}Added`, true);
+    if (saved.tiles.includes(id)) continue;
+    const at = saved.tiles.indexOf(beside) + 1 || saved.tiles.length;
+    saved = saveTiles([...saved.tiles.slice(0, at), id, ...saved.tiles.slice(at)]);
+  }
+  return saved;
 }
 function everyday() {
   const stored = readSaved('settings') as { tiles?: unknown } | null;
@@ -147,6 +152,11 @@ export function look(id: string, state: PhoneState, appName: (pkg: string) => st
       return { ...base, name: RINGER[state.ringer], icon: state.ringer === 0 ? 'notifications' : state.ringer === 1 ? 'phone-portrait' : 'notifications-off', ring: state.ringer, color: RING_FILL[state.ringer] ?? base.color, on: state.ringer !== 0, state: 'Tap to change' };
     case 'dnd':
       return switched(state.dnd);
+    case 'focus': {
+      const on = focusNow();
+      const now = on && FOCUS_LOOKS[on.mode];
+      return now ? { ...base, name: now.name, icon: now.icon, color: now.color, on: true, state: untilWords(on) } : { ...base, on: false, state: 'Off' };
+    }
     case 'rotation':
       return switched(state.rotation);
     case 'autoBrightness':
@@ -214,6 +224,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   shown?: boolean;
 }) {
   const real = usePhoneState()!;
+  useFocus();
   // What was pressed in the phone's own quick settings shows as done at once: until it is, a picture of this page is all
   // there is to be seen.
   const [hoped, setHoped] = useState<{ id: string; on: boolean } | null>(null);
@@ -442,6 +453,8 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
       case 'touchVibration':
       case 'dialTones':
         return set(id, state[id] ? 0 : 1);
+      case 'focus':
+        return setHeld('focus');
       case 'extraDim':
         return state.service ? set(id, state.extraDim ? 0 : 1) : setAsk('service');
       case 'bluetooth':
@@ -506,6 +519,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   };
   /** Touch and hold: a pop-up with more for that control, or else the phone's own page for it. */
   const hold = (id: string) => {
+    if (id === 'focus') return setHeld('focus');
     const popup = HAS_POPUP.find((h) => h === id);
     if (popup) {
       notAllowed(state).then(setLacks, noted('controls'));
@@ -564,7 +578,7 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   // As on an iPhone: the connections in one box, rotation, Do not disturb and the ringer beside the bars, and all
   // the rest round, in pages underneath. A button for something this phone says it does not have (NFC) is left off
   // rather than shown faded.
-  const missing = [...(state.nfc === null ? ['nfc'] : []), ...(offered('extraDim') ? [] : ['extraDim'])];
+  const missing = [...(state.nfc === null ? ['nfc'] : []), ...['extraDim', 'focus'].filter((id) => !offered(id))];
   // On its side there is little height and much width: the boxes and the bars stand to the left, the shortcuts to the right.
   const lies = window.width > window.height;
   const all = laid || Math.min(window.width, lies ? ACROSS : COLUMN) - (lies ? 60 : 32);
@@ -725,6 +739,18 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
       <HoldStage onClose={() => setHeld(null)}>
         {state.hasTorch ? <TorchStage at={torchAt} steps={strengthNames} onChange={setTorch} /> : <Text style={styles.message}>This phone has no torch.</Text>}
       </HoldStage>
+    ) : held === 'focus' ? (
+      <FocusPopup
+        onClose={() => setHeld(null)}
+        onOpened={onOpened}
+        onTurned={() => {
+          if (!state.canDnd) {
+            setHeld(null);
+            setAsk('dnd');
+          }
+          setTimeout(read, 400);
+        }}
+      />
     ) : held === 'wifi' || held === 'bluetooth' || held === 'mobileData' ? (
       <HoldPopup title={HELD_TITLES[held]} onClose={() => setHeld(null)}>
         <PopupSwitch

@@ -26,7 +26,10 @@ import { ChargingSettings } from './help/charging';
 import { ChoiceSheet } from './help/choice';
 import { EasyPlace, EasySettings, easyTitle } from './help/easy';
 import { NightSettings } from './help/night';
+import { FocusModePage, FocusSettings, focusTitle } from './help/focus';
 import { KeyboardSettings } from './help/keyboard';
+import { LimitApps, ScreenTimeSettings } from './help/screenTime';
+import { ShortWord, ShortWords } from './help/shorts';
 import { MessageSettings } from './help/messages';
 import { EmergencySettings } from './help/emergency';
 import { FirstPage } from './help/FirstPage';
@@ -91,6 +94,12 @@ const PAGES: Record<SettingsPage, Page> = {
   control: { title: 'Control Center', draw: () => <ControlCenterPage /> },
   buttons: { title: 'Buttons', draw: () => <ButtonsPage /> },
   calls: { title: 'Phone calls', draw: () => <CallSettings /> },
+  focus: { title: 'Focus', draw: () => <FocusSettings /> },
+  focusMode: { title: focusTitle, draw: (at) => <FocusModePage at={at} /> },
+  screenTime: { title: 'Screen time', draw: () => <ScreenTimeSettings /> },
+  limitApps: { title: 'Limit an app', draw: () => <LimitApps />, list: true },
+  shorts: { title: 'Short words', draw: () => <ShortWords /> },
+  short: { title: (at) => (at ? 'Short word' : 'New short word'), draw: (at) => <ShortWord at={at} /> },
   keyboard: { title: 'Keyboard', draw: () => <KeyboardSettings /> },
   messages: { title: 'Messages', draw: () => <MessageSettings /> },
   charging: { title: 'Charging', draw: () => <ChargingSettings /> },

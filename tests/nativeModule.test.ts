@@ -23,7 +23,8 @@ const functions = (code: string) => all(code, /\b(?:Async)?Function\("(\w+)"\)/g
 const native = functions(launcherKotlin);
 // Native code that waits in pending/ for the next APK. The app knows its functions already.
 const parked = readdirSync(join(root, 'pending')).filter((f) => f.endsWith('.patch')).map((f) => readFileSync(join(root, 'pending', f), 'utf8')).join('\n');
-const waiting = functions(parked.replace(/^[^+].*$/gm, '')).filter((name) => !functions(kotlin).includes(name));
+const parkedFor = (part: string) => parked.split(/^diff --git /m).filter((d) => d.split('\n')[0].includes(part)).join('\n').replace(/^[^+].*$/gm, '');
+const waiting = functions(parkedFor('modules/launcher-kit/')).filter((name) => !functions(kotlin).includes(name));
 
 test('the app declares exactly the functions the Android code has', () => {
   expect(native.length).toBeGreaterThan(20);
@@ -33,6 +34,12 @@ test('the app declares exactly the functions the Android code has', () => {
 test('what waits for the next APK is declared as something that can be missing', () => {
   const maybe = all(declared, /^ {2}(\w+)\?\(/gm);
   expect(waiting.filter((name) => !maybe.includes(name))).toEqual([]);
+});
+
+test('so is what waits for the keyboard', () => {
+  const keys = readFileSync(join(root, 'modules/keyboard/android/src/main/java/com/phonethemes/keys/KeyboardModule.kt'), 'utf8');
+  const maybe = all(readFileSync(join(root, 'src/keyboard.ts'), 'utf8'), /\b(\w+)\?\(/g);
+  expect(functions(parkedFor('modules/keyboard/')).filter((name) => !functions(keys).includes(name) && !maybe.includes(name))).toEqual([]);
 });
 
 test('the Control Center declares exactly the functions its Android code has', () => {

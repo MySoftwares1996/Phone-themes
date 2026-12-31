@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 
 import { LauncherKit } from '../../../modules/launcher-kit';
+import { hasFocus } from '../../focus';
 import { hasNight } from '../../night';
+import { hasScreenTime } from '../../screenTime';
 import { controlCenter } from '../../controlcenter/native';
 import { Keyboard } from '../../keyboard';
 import { hasMessages } from '../../messages/native';
@@ -11,7 +13,7 @@ import { useOpenPage, type SettingsPage } from './nav';
 import { BankSwitch } from './service';
 import { Card, Footer, Row, TINTS, type IconName } from './ui';
 
-type Needs = 'lock' | 'control' | 'charging' | 'statusBar' | 'appsOpen' | 'screenSpeed' | 'batterySize' | 'bluetoothBattery' | 'blackBar' | 'barRoom' | 'canLock' | 'night' | 'keyboard' | 'messages';
+type Needs = 'lock' | 'control' | 'charging' | 'statusBar' | 'appsOpen' | 'screenSpeed' | 'batterySize' | 'bluetoothBattery' | 'blackBar' | 'barRoom' | 'canLock' | 'night' | 'keyboard' | 'messages' | 'focus' | 'screenTime' | 'extras' | 'shorts';
 export type OwnSetting = {
   title: string;
   /** Other words a person might type for it. */
@@ -80,7 +82,12 @@ const ENTRIES: (OwnSetting | Here)[] = [
   { title: 'Phone calls', words: 'dialer call ask before calling', page: 'calls', icon: 'call', tint: TINTS.green },
   { title: 'Messages', words: 'sms text mms chat otp codes default sim delivered unknown senders', page: 'messages', icon: 'chatbubble', tint: TINTS.green, needs: 'messages' },
   { title: 'Keyboard', words: 'typing keys telugu hindi english emoji language autocorrect suggestions slide swipe voice', page: 'keyboard', icon: 'keypad', tint: TINTS.blue, needs: 'keyboard' },
+  { title: 'Short words', words: 'text replacement shortcut address email upi copied clipboard paste', page: 'shorts', icon: 'text', tint: TINTS.blue, where: 'Keyboard', needs: 'shorts' },
+  { title: 'Focus', words: 'work driving sleep personal do not disturb dnd silent quiet mode calls', page: 'focus', icon: 'moon', tint: TINTS.violet, needs: 'focus' },
+  { title: 'Screen time', words: 'app usage limit daily hours wellbeing', page: 'screenTime', icon: 'hourglass', tint: TINTS.orange, needs: 'screenTime' },
+  { title: 'Tap the back', words: 'back tap double knock screenshot torch gesture', page: 'movement', icon: 'phone-portrait', tint: TINTS.teal, where: 'Movement and touch', needs: 'extras' },
   { title: 'Charging', words: 'charge animation battery plug 80% remind', page: 'charging', icon: 'flash', tint: TINTS.yellow, needs: 'charging' },
+  { title: 'Charging clock', words: 'standby stand by sideways night landscape bedside', page: 'charging', icon: 'time', tint: TINTS.dark, where: 'Charging', needs: 'extras' },
   { title: 'Bank mode', words: 'banking accessibility security', here: () => <BankSwitch />, needs: 'lock' },
   { title: 'Phone check', words: 'permissions battery default accessibility access setup fix', page: 'check', icon: 'checkmark-circle', tint: TINTS.green },
   { title: 'Save and restore', words: 'backup copy export import', page: 'save', icon: 'save', tint: TINTS.blue },
@@ -112,6 +119,10 @@ const here = (): Has => ({
   barRoom: !!LauncherKit?.supportsBarRoom?.(),
   canLock: canLock(),
   night: hasNight(),
+  focus: hasFocus(),
+  screenTime: hasScreenTime(),
+  extras: !!LauncherKit?.extrasChanged,
+  shorts: !!Keyboard?.hasClips?.(),
   keyboard: !!Keyboard,
   messages: hasMessages,
 });

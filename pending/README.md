@@ -5,7 +5,19 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 The owner, 31 Dec: "If any apk is required include next build itself." The APK is still started only when the owner says so.
 
-Parked now: nothing. Everything below goes into the APK that the owner approved on 31 Dec, ~7:30 pm ("Build look 5 and APK"). Nothing of it was tried on a phone.
+Parked now: `six-features.patch` (the owner, 31 Dec: "Implement expect 1", all of the eight ideas but App lock). The app's side of it is in the code
+already and stays hidden until an APK has these functions. **The APK waits for the owner's yes.** Nothing of it was tried on a phone.
+
+- **Focus** (`FocusModes.kt`, `src/focus.ts`): Work, Driving, Sleep, Personal. Who may call and write goes through Android's own Do not disturb
+  (starred, contacts, everyone; whoever calls twice); its settings of before are kept and come back. By hand from the Control Center or at set hours
+  (alarm). With the Night routine the two hand over to each other. A wallpaper of its own is JavaScript.
+- **Screen time and daily limits** (`ScreenTime.kt`, `AppLimits.kt`): out of Android's usage events; a page over the app when its time is up. Needs Usage access and the service.
+- **Charging clock** (`StandBy.kt`): locked, on a cable and on its side; three looks, dim and red in the dark.
+- **Tap the back twice** (`BackTap.kt`): off until chosen; the acceleration sensor runs only with the screen on. How firm a tap is on this phone is a guess: three strengths to choose from.
+- **Keyboard: copied words** (`Clips.kt`: a day, 15 at most, what an app marks as secret is left out, never leaves the phone) **and short words** ("adr" for the whole address).
+- **Tried on the computer** (Robolectric): 8 tests with pictures for the new parts (`keyboard-tests/NewParts.kt.txt`, belongs to `modules/launcher-kit`, package `expo.modules.launcherkit`), 31 for the keyboard.
+
+Everything below went into the APK that the owner approved on 31 Dec, ~7:30 pm ("Build look 5 and APK"). Nothing of it was tried on a phone.
 
 APK: run 52982790027, artifact 18336988861, fingerprint c2efb045 (valid to 30 Jan 2027). Air updates from here reach only this one.
 
@@ -15,7 +27,7 @@ APK: run 52982790027, artifact 18336988861, fingerprint c2efb045 (valid to 30 Ja
 - **Newest screenshots and recordings over the keys** (`Album.kt`, `ShotsView.kt`): those of the last hour as the keyboard opens in an empty field, or one made while it
   is open; typing brings the words back. A tap hands it to the field (`commitContent`), else to that app's share page, else to the phone's list. In our own
   Messages it goes into the open chat (`here`). Not in passwords, not on a locked phone. Needs "Allow all" for photos and videos; only screenshots and screen recordings are looked for.
-- **Tried on the computer** (Robolectric draws and taps the real Kotlin code): `keyboard-tests/`, 24 tests. To run: put the `.kt.txt` files into
+- **Tried on the computer** (Robolectric draws and taps the real Kotlin code): `keyboard-tests/`, 31 tests. To run: put the `.kt.txt` files into
   `modules/keyboard/android/src/test/java/com/phonethemes/keys/` of a *copy* of the app after prebuild, add `build.gradle.txt` to that module's `build.gradle`, `./gradlew :keyboard:testDebugUnitTest` (~25 s).
 
 - **The recording was missing from the pill since 31 Dec, 4:55 pm** (the owner: "FIX THIS FIRST"). Cause, seen in the film of

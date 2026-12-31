@@ -77,6 +77,7 @@ import { WallpaperInk } from './ink';
 import { LockBackdrop, LockFront, useHang, wallpaperOf } from './LockWallpaper';
 import { clockSizeWith, clockWidthWith, LockClock, LockDate, Together, type ClockLook } from './LockClock';
 import { front } from '../dialer/native';
+import { focusPicture, useFocus } from '../focus';
 import { front as messagesInFront } from '../messages/native';
 import { Crossing, SwipeHint } from './SwipeHint';
 
@@ -1169,7 +1170,9 @@ function LockPage({
   const reduce = reduceMotion();
   useUnlocks();
   const [cameAt] = useState(() => new Date());
-  const background = wallpaperOf(config, now, preview || edit ? undefined : cameAt);
+  const focus = useFocus();
+  const focused = preview || edit ? null : focusPicture(focus);
+  const background = focused ? { picture: focused, photo: '' } : wallpaperOf(config, now, preview || edit ? undefined : cameAt);
   const { picture } = background;
   // Your own photo's person or thing, when it was cut out.
   const cutout = background.photo && config.wallpaper === 'photo' && config.depth ? config.cutout : '';

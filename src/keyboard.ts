@@ -11,6 +11,8 @@ type Native = {
   /** Whether it may see the phone's screenshots and recordings; missing in APKs before that. */
   seesPictures?(): boolean;
   askPictures?(): void;
+  /** It keeps what was copied, and knows short words. Missing in older APKs. */
+  hasClips?(): boolean;
   options(): string;
   setFlag(key: string, on: boolean): void;
   setWord(key: string, value: string): void;
@@ -35,6 +37,7 @@ export type KeyboardOptions = {
   marks: boolean;
   digits: boolean;
   shots: boolean;
+  clips: boolean;
   sound: boolean;
   feel: 'off' | 'soft' | 'strong';
   look: 'phone' | 'light' | 'dark';
@@ -43,7 +46,7 @@ export type KeyboardOptions = {
 /** The same as in Options.kt. */
 export const USUAL: KeyboardOptions = {
   languages: ['en', 'te', 'hi'],
-  offers: true, mends: true, capitals: true, slides: true, dots: true, bubbles: true, learns: true, marks: true, digits: true, shots: true, sound: false,
+  offers: true, mends: true, capitals: true, slides: true, dots: true, bubbles: true, learns: true, marks: true, digits: true, shots: true, clips: true, sound: false,
   feel: 'soft', look: 'phone', size: 'normal',
 };
 
@@ -65,6 +68,25 @@ export function saveKeyboard(part: Partial<KeyboardOptions>) {
     else Keyboard?.setWord(key, Array.isArray(value) ? value.join(',') : value);
   }
 }
+
+/** Short words of one's own and what they stand for, in the order they were made. */
+export type Short = { short: string; full: string };
+export const SHORT_MAX = 20;
+export const FULL_MAX = 500;
+/** Without spaces or signs: the keyboard looks at one word. */
+export const shortWord = (typed: string) => typed.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]/gu, '').slice(0, SHORT_MAX);
+
+export function readShorts(): Short[] {
+  try {
+    const options = JSON.parse(Keyboard?.options() || '{}') as { shorts?: string };
+    const saved = JSON.parse(options.shorts || '{}') as Record<string, unknown>;
+    return Object.entries(saved).flatMap(([short, full]) => (shortWord(short) === short && typeof full === 'string' && full ? [{ short, full }] : []));
+  } catch {
+    return [];
+  }
+}
+
+export const saveShorts = (shorts: Short[]) => Keyboard?.setWord('shorts', JSON.stringify(Object.fromEntries(shorts.map((s) => [s.short.toLowerCase(), s.full]))));
 
 const BEFORE = 'keyboardBefore';
 

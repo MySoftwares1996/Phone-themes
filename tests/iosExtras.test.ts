@@ -54,8 +54,9 @@ test('shuffle is kept and changes each hour', () => {
 });
 
 test('search finds the charging animation, and offers no page the phone has not got', () => {
-  expect(found('charging')).toEqual(['Charging']);
-  expect(found('charging', { charging: false })).toEqual([]);
+  expect(found('charging')).toEqual(['Charging', 'Charging clock']);
+  expect(found('charging', { extras: false })).toEqual(['Charging']);
+  expect(found('charging', { charging: false, extras: false })).toEqual([]);
   expect(found('lock screen', { lock: false })).toEqual([]);
   expect(found('control center')).toEqual(['Control Center', 'Control Center buttons']);
   expect(found('control center', { control: false })).toEqual([]);

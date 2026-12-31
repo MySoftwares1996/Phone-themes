@@ -4,6 +4,7 @@ import { useWindowDimensions } from 'react-native';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
 import { ColourPicks, FinishPicks, FontPicks, GlassLine, ThicknessLine } from '../lockscreen/clockParts';
 import { DEFAULT_LOCK, fromWallpaper, type LockConfig } from '../lockscreen/config';
+import { focusPicture, useFocus } from '../focus';
 import { WallpaperInk } from '../lockscreen/ink';
 import { LockClock } from '../lockscreen/LockClock';
 import { wallpaperOf } from '../lockscreen/LockWallpaper';
@@ -22,7 +23,12 @@ export function NcClock({ now, size, face, onChange }: { now: number; size: numb
   };
   // The page lies over the home screen.
   const minute = Math.floor(now / 60_000);
-  const behind = useMemo(() => wallpaperOf({ wallpaper: 'same', photo: '' }, new Date(minute * 60_000)), [minute]);
+  const focus = useFocus();
+  const behind = useMemo(() => {
+    const picture = focusPicture(focus);
+    return picture ? { picture, photo: '' } : wallpaperOf({ wallpaper: 'same', photo: '' }, new Date(minute * 60_000));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [minute, focus?.mode]);
   return (
     <WallpaperInk {...behind} reads={open || fromWallpaper(face.color)}>
       <Pressable accessibilityRole="button" accessibilityLabel="Clock style" onPress={() => setOpen(true)}>

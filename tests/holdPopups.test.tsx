@@ -19,7 +19,7 @@ jest.mock('../src/controlcenter/native', () => ({
   readSaved: (key: string) => JSON.parse(mockStore.get(key) ?? 'null'),
   writeSaved: (key: string, value: unknown) => mockStore.set(key, JSON.stringify(value)),
   controlCenter: {
-    getState: () => ({ brightness: 0.5, autoBrightness: false, darkMode: false, timeout: 30000, volumes: [{ name: 'media', level: 3, min: 0, max: 10 }], ringer: 0, dnd: false, torch: false, hasTorch: true, torchLevels: 4, health: null, temperature: null, storageFree: 1, storageTotal: 2, network: 'wifi' }),
+    getState: () => ({ brightness: 0.5, autoBrightness: false, darkMode: false, timeout: 30000, volumes: [{ name: 'media', level: 3, min: 0, max: 10 }], ringer: 0, dnd: false, canDnd: true, torch: false, hasTorch: true, torchLevels: 4, health: null, temperature: null, storageFree: 1, storageTotal: 2, network: 'wifi' }),
     set: (name: string, value: number) => mockSet(name, value),
     getDevice: () => undefined,
     getBluetoothDevices: () => null,
@@ -166,4 +166,21 @@ test('with nothing playing the music buttons cannot be pressed', async () => {
   mockStore.clear();
   await draw();
   expect(find('Play')[0].props.disabled).toBe(true);
+});
+
+test('the Focus button comes once, beside Do not disturb, and opens the four of them', async () => {
+  const kit = mockFake.kit as unknown as { focusChanged?: () => void };
+  kit.focusChanged = jest.fn();
+  mockStore.clear();
+  mockStore.set('moreShortcuts', '3');
+  mockStore.set('settings', JSON.stringify({ tiles: ['torch', 'dnd', 'camera'] }));
+  await draw();
+  expect(JSON.parse(mockStore.get('settings')!).tiles).toEqual(['torch', 'dnd', 'focus', 'camera']);
+  await act(async () => find('Focus').find((n) => n.props.onPress)!.props.onPress());
+  await act(async () => tree.root.findAll((n) => !!n.props?.onPress && n.props.accessibilityRole === 'button' && n.findAll((c) => c.props?.children === '1 hour').length > 0).at(-1)!.props.onPress());
+  await act(async () => find('Driving').find((n) => n.props.onPress)!.props.onPress());
+  expect(kit.focusChanged).toHaveBeenCalled();
+  expect(JSON.parse(mockFake.store.get('focusNow')!).mode).toBe('driving');
+  expect(find('Driving').some((n) => n.props.accessibilityRole === 'switch' && n.props.accessibilityState?.checked)).toBe(true);
+  delete kit.focusChanged;
 });

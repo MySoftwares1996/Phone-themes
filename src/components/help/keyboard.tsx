@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { AppState, ToastAndroid } from 'react-native';
 
 import { TextInput } from '../../design/systemFont';
-import { Keyboard, LANGUAGES, readKeyboard, saveKeyboard, turnOff, turnOn, type KeyboardOptions, type Language } from '../../keyboard';
+import { Keyboard, LANGUAGES, readKeyboard, readShorts, saveKeyboard, turnOff, turnOn, type KeyboardOptions, type Language } from '../../keyboard';
 import { Choice } from './choice';
+import { Go } from './Go';
 import { Card, DIM, FILL, Footer, Heading, INK, Row, SwitchRow, TINTS } from './ui';
 
 const FEELS = { off: 'Off', soft: 'Soft', strong: 'Strong' } as const;
@@ -94,6 +95,16 @@ export function KeyboardSettings() {
               }}
             />
           </Card>
+        </>
+      )}
+      {Keyboard?.hasClips?.() && (
+        <>
+          <Heading>Less typing</Heading>
+          <Card>
+            <Go page="shorts" title="Short words" subtitle="Type “adr”, get your whole address" value={String(readShorts().length || 'None')} />
+            <SwitchRow title="Copied words" subtitle="What you copied last, one tap away" value={options.clips} onValueChange={(clips) => change({ clips })} />
+          </Card>
+          <Footer>Copied words stay on this phone for a day. A pinned one stays. Passwords are never kept.</Footer>
         </>
       )}
       <Heading>Typing</Heading>

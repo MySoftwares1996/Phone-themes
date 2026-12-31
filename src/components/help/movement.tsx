@@ -8,11 +8,38 @@ import { APP_OPENINGS, MOVEMENTS, VIBRATIONS, type HomeOptions } from '../../set
 import { setKept, useKept } from '../../settings/kept';
 import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { Choice } from './choice';
+import { OneMoreStep, useService } from './service';
 import { Card, Footer, SwitchRow, TINTS } from './ui';
 
 export const MOVES: Record<HomeOptions['movement'], string> = { softest: 'Softest', soft: 'Soft', quick: 'Quick' };
 const OPENINGS: Record<HomeOptions['appsOpen'], string> = { icon: 'Out of the icon', reveal: 'In a circle', phone: 'Phone’s own way' };
 const FELT: Record<HomeOptions['vibration'], string> = { off: 'Off', soft: 'Soft', strong: 'Strong' };
+
+const TAPS = ['off', 'screenshot', 'torch', 'camera', 'controls', 'notifications', 'lock'] as const;
+const TAP_NAMES = { off: 'Off', screenshot: 'Screenshot', torch: 'Torch', camera: 'Camera', controls: 'Control Center', notifications: 'Notification Center', lock: 'Lock the phone' };
+const FORCES = ['soft', 'normal', 'hard'] as const;
+const FORCE_NAMES = { soft: 'Light', normal: 'Normal', hard: 'Firm' };
+
+/** Two taps on the back of the phone. */
+function BackTaps() {
+  const [service] = useService();
+  const tap = (useKept('backTap') || 'off') as (typeof TAPS)[number];
+  const force = (useKept('backTapForce') || 'normal') as (typeof FORCES)[number];
+  const keep = (name: string, value: string) => {
+    setKept(name, value);
+    LauncherKit?.extrasChanged?.();
+  };
+  return (
+    <>
+      <Card icons>
+        <Choice title="Tap the back twice" note="Two short taps on the back of the phone." icon="phone-portrait" tint={TINTS.teal} options={TAPS} value={tap} name={(t) => TAP_NAMES[t]} onChange={(t) => keep('backTap', t)} />
+        {tap !== 'off' && <Choice title="How firm" note="Light if it is missed, Firm if it comes by itself." icon="hand-left" tint={TINTS.orange} options={FORCES} value={force} name={(f) => FORCE_NAMES[f]} onChange={(f) => keep('backTapForce', f)} />}
+        {tap !== 'off' && !service && <OneMoreStep />}
+      </Card>
+      <Footer>Only while the screen is on. A thick cover may swallow the taps.</Footer>
+    </>
+  );
+}
 
 /** Settings → Movement and touch: how fast everything moves, how an app comes, and what the fingers feel. */
 export function MovementSettings() {
@@ -72,6 +99,7 @@ export function MovementSettings() {
         )}
       </Card>
       {!!LauncherKit?.applyScreenSpeed && <Footer>Smoother while something moves. Off saves a little battery.</Footer>}
+      {!!LauncherKit?.extrasChanged && <BackTaps />}
     </>
   );
 }

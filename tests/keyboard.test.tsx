@@ -13,7 +13,7 @@ jest.mock('expo', () => ({
 jest.mock('../modules/launcher-kit', () => ({ LauncherKit: { keyboardInUse: () => mockKeys.inUse, putKeyboard: (id: string) => mockKeys.service && (mockKeys.calls.push(['use', id]), (mockKeys.inUse = id), true) } }));
 jest.mock('../src/settings/kept', () => ({ readKept: (k: string) => mockKept.get(k) ?? null, setKept: (k: string, v: unknown) => void mockKept.set(k, v) }));
 
-import { readKeyboard, saveKeyboard, turnOff, turnOn, USUAL } from '../src/keyboard';
+import { readKeyboard, readShorts, saveKeyboard, saveShorts, shortWord, turnOff, turnOn, USUAL } from '../src/keyboard';
 
 beforeEach(() => { mockKept.clear(); Object.assign(mockKeys, { state: 'off', options: '{}', calls: [], inUse: 'other/.Keys', service: true }); });
 
@@ -46,4 +46,14 @@ test('screenshots: the usual is on, and off is kept', () => {
   expect(readKeyboard().shots).toBe(true);
   mockKeys.options = JSON.stringify({ shots: false });
   expect(readKeyboard().shots).toBe(false);
+});
+
+test('short words: letters only, small, and nonsense is none', () => {
+  expect([shortWord('My Adr!'), shortWord('చిరు 1'), shortWord('a'.repeat(30)).length]).toEqual(['MyAdr', 'చిరు1', 20]);
+  saveShorts([{ short: 'Adr', full: 'Flat 4, Station Road' }]);
+  expect(mockKeys.calls).toEqual([['shorts', JSON.stringify({ adr: 'Flat 4, Station Road' })]]);
+  mockKeys.options = JSON.stringify({ shorts: JSON.stringify({ adr: 'Flat 4', 'a b': 'x', no: 7, empty: '' }) });
+  expect(readShorts()).toEqual([{ short: 'adr', full: 'Flat 4' }]);
+  mockKeys.options = JSON.stringify({ shorts: '{broken' });
+  expect(readShorts()).toEqual([]);
 });

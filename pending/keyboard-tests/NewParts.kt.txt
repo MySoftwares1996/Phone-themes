@@ -1,0 +1,200 @@
+package expo.modules.launcherkit
+
+import android.app.NotificationManager
+import android.app.NotificationManager.Policy
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import java.io.File
+import java.util.Calendar
+import java.util.TimeZone
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w360dp-h791dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class NewParts {
+  private val app get() = RuntimeEnvironment.getApplication()
+  private val prefs get() = app.getSharedPreferences("launcher_kit", Context.MODE_PRIVATE)
+  private val nm get() = app.getSystemService(NotificationManager::class.java)
+  @Before fun zone() = TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kolkata"))
+  private fun at(day: Int, h: Int, m: Int = 0) = Calendar.getInstance().run { clear(); set(2026, 11, day, h, m, 0); timeInMillis } // 28 Dec 2026 is a Monday
+
+  // ---- Focus ----
+
+  @Test fun hours() {
+    val work = FocusHours("work", 570, 1080, (2..6).toSet())
+    val sleep = FocusHours("sleep", 1350, 390, (1..7).toSet())
+    val all = listOf(sleep, work)
+    assertEquals(at(28, 9, 30) to at(28, 18), FocusRule.window(at(28, 12), work))
+    assertNull("Sunday", FocusRule.window(at(27, 12), work))
+    assertEquals(at(28, 22, 30) to at(29, 6, 30), FocusRule.window(at(29, 3), sleep))
+    val friday = FocusHours("x", 1320, 120, setOf(6))
+    assertNotNull("into the day after its own", FocusRule.window(at(2, 1).let { at(26, 1) }, friday))
+    assertEquals(FocusNow("work", at(28, 18), true), FocusRule.at(at(28, 12), null, 0, all))
+    assertNull("switched off by hand", FocusRule.at(at(28, 12), null, at(28, 11), all))
+    assertNotNull("comes the next day again", FocusRule.at(at(29, 12), null, at(28, 11), all))
+    val hand = FocusNow("personal", 0, false)
+    assertEquals(hand, FocusRule.at(at(28, 12), hand, 0, all))
+    assertEquals("work", FocusRule.at(at(28, 12), FocusNow("driving", at(28, 11), false), 0, all)!!.mode)
+    assertNull(FocusRule.at(at(28, 19), FocusNow("work", at(28, 18), true), 0, all))
+    assertEquals(at(28, 18), FocusRule.next(at(28, 12), null, all))
+    assertEquals(at(28, 13), FocusRule.next(at(28, 12), FocusNow("driving", at(28, 13), false), all))
+    assertNull(FocusRule.next(at(28, 12), hand, emptyList()))
+  }
+
+  private fun put(key: String, value: JSONObject?) = prefs.edit().apply { if (value == null) remove(key) else putString(key, value.toString()) }.commit()
+  private fun turn(mode: String, until: Long = 0) = put("setting:focusNow", JSONObject().put("mode", mode).put("until", until).put("auto", false).put("ended", if (mode.isEmpty()) System.currentTimeMillis() else 0))
+  private fun filter() = nm.currentInterruptionFilter
+
+  @Test fun quietAndBack() {
+    shadowOf(nm).setNotificationPolicyAccessGranted(true)
+    nm.notificationPolicy = Policy(Policy.PRIORITY_CATEGORY_CALLS, Policy.PRIORITY_SENDERS_ANY, Policy.PRIORITY_SENDERS_ANY)
+    nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+    put("setting:focus", JSONObject().put("work", JSONObject().put("calls", "favourites").put("texts", "nobody").put("twice", false)).put("driving", JSONObject().put("calls", "nobody").put("texts", "contacts")))
+    turn("work"); FocusModes.look(app)
+    assertEquals(NotificationManager.INTERRUPTION_FILTER_PRIORITY, filter())
+    assertEquals(Policy.PRIORITY_SENDERS_STARRED, nm.notificationPolicy.priorityCallSenders)
+    assertEquals(0, nm.notificationPolicy.priorityCategories and (Policy.PRIORITY_CATEGORY_MESSAGES or Policy.PRIORITY_CATEGORY_REPEAT_CALLERS))
+    assertTrue(nm.notificationPolicy.priorityCategories and Policy.PRIORITY_CATEGORY_ALARMS != 0)
+    turn("driving"); FocusModes.look(app)
+    assertEquals(0, nm.notificationPolicy.priorityCategories and Policy.PRIORITY_CATEGORY_CALLS)
+    assertTrue(nm.notificationPolicy.priorityCategories and Policy.PRIORITY_CATEGORY_REPEAT_CALLERS != 0)
+    turn(""); FocusModes.look(app)
+    assertEquals(NotificationManager.INTERRUPTION_FILTER_ALL, filter())
+    assertEquals(Policy.PRIORITY_CATEGORY_CALLS, nm.notificationPolicy.priorityCategories)
+    // Its time is over.
+    turn("work", System.currentTimeMillis() - 1000); FocusModes.look(app)
+    assertFalse(FocusModes.on(app)); assertEquals(NotificationManager.INTERRUPTION_FILTER_ALL, filter())
+    // Do not disturb of one's own stays.
+    nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+    turn("work"); FocusModes.look(app); turn(""); FocusModes.look(app)
+    assertEquals(NotificationManager.INTERRUPTION_FILTER_PRIORITY, filter())
+  }
+
+  private fun night(on: Boolean) {
+    val c = Calendar.getInstance(); val now = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
+    put("setting:night", JSONObject().put("on", on).put("from", (now + 1440 - 60) % 1440).put("to", (now + 120) % 1440).put("dnd", true).put("dim", false).put("dark", false))
+    NightRoutine.look(app)
+  }
+
+  @Test fun nightAndFocus() {
+    shadowOf(nm).setNotificationPolicyAccessGranted(true)
+    fun fresh() { nm.notificationPolicy = Policy(Policy.PRIORITY_CATEGORY_CALLS, Policy.PRIORITY_SENDERS_ANY, Policy.PRIORITY_SENDERS_ANY); nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL) }
+    put("setting:focus", JSONObject().put("work", JSONObject().put("calls", "contacts")))
+    // A Focus in the night: the night's quiet goes on after it, and the day is as before.
+    fresh(); night(true); assertEquals(NotificationManager.INTERRUPTION_FILTER_PRIORITY, filter())
+    turn("work"); FocusModes.look(app); assertEquals(Policy.PRIORITY_SENDERS_CONTACTS, nm.notificationPolicy.priorityCallSenders)
+    turn(""); FocusModes.look(app)
+    assertEquals(NotificationManager.INTERRUPTION_FILTER_PRIORITY, filter()); assertEquals(Policy.PRIORITY_SENDERS_STARRED, nm.notificationPolicy.priorityCallSenders)
+    night(false); assertEquals(NotificationManager.INTERRUPTION_FILTER_ALL, filter()); assertEquals(Policy.PRIORITY_CATEGORY_CALLS, nm.notificationPolicy.priorityCategories)
+    // The night ends within a Focus: that goes on, then the day.
+    fresh(); night(true); turn("work"); FocusModes.look(app); night(false)
+    assertEquals(NotificationManager.INTERRUPTION_FILTER_PRIORITY, filter()); assertEquals(Policy.PRIORITY_SENDERS_CONTACTS, nm.notificationPolicy.priorityCallSenders)
+    turn(""); FocusModes.look(app)
+    assertEquals(NotificationManager.INTERRUPTION_FILTER_ALL, filter()); assertEquals(Policy.PRIORITY_CATEGORY_CALLS, nm.notificationPolicy.priorityCategories)
+    // The night begins within a Focus: its own quiet comes when that ends.
+    fresh(); turn("work"); FocusModes.look(app); night(true); turn(""); FocusModes.look(app)
+    assertEquals(NotificationManager.INTERRUPTION_FILTER_PRIORITY, filter()); assertEquals(Policy.PRIORITY_SENDERS_STARRED, nm.notificationPolicy.priorityCallSenders)
+    night(false); assertEquals(NotificationManager.INTERRUPTION_FILTER_ALL, filter())
+  }
+
+  // ---- Screen time ----
+
+  @Test fun time() {
+    val m = 60_000L
+    val days = listOf(0L until 1440 * m, 1440 * m until 2880 * m)
+    fun e(at: Long, app: String, page: String, kind: Int) = Seen(at * m, app, page, kind)
+    val out = ScreenRule(days) { it != "home" }.read(sequenceOf(
+      e(10, "", "", 18), e(10, "home", "h", 1), e(20, "home", "h", 2), e(20, "a", "1", 1),
+      // Page to page in one app, the new one first.
+      e(30, "a", "2", 1), e(30, "a", "1", 2), e(40, "a", "2", 2), e(40, "b", "1", 1), e(50, "", "", 16), e(50, "b", "1", 2),
+      // Over midnight.
+      e(1430, "b", "1", 1), e(1450, "b", "1", 23),
+      // The phone goes off without a word.
+      e(1500, "a", "1", 1), e(1510, "", "", 18), e(1700, "", "", 27),
+      e(1800, "a", "1", 1)), 1805 * m)
+    assertEquals(mapOf("a" to 20 * m, "b" to 20 * m), out[0].apps)
+    assertEquals(mapOf("b" to 10 * m, "a" to 15 * m), out[1].apps)
+    assertEquals(listOf(1, 1), out.map { it.unlocks })
+    assertNull(LimitRule.left(0, 0, 5)); assertNull(LimitRule.left(30, LimitRule.FREE, 99 * m))
+    assertEquals(5 * m, LimitRule.left(30, 0, 25 * m)); assertEquals(0L, LimitRule.left(30, 0, 31 * m)); assertEquals(14 * m, LimitRule.left(30, 15, 31 * m))
+    assertEquals(listOf("45 minutes", "1 hour", "1 h 30 min", "2 hours"), listOf(45, 60, 90, 120).map(AppLimits::long))
+  }
+
+  // ---- Knocks and how it stands ----
+
+  /** A hundred readings a second; [hits]: when, and how hard. */
+  private fun knocks(rule: KnockRule, hits: List<Pair<Long, Float>>, till: Long = 3000, noise: (Long) -> Float = { 0f }): Int {
+    var n = 0
+    for (t in 0..till step 10) {
+      var z = 9.6f + noise(t)
+      for ((at, force) in hits) when (t - at) { 0L -> z += force; 10L -> z -= force * 0.8f; 20L -> z += force * 0.4f; 30L -> z -= force * 0.2f }
+      if (rule.read(t, 0.1f, 0.2f, z)) n++
+    }
+    return n
+  }
+
+  @Test fun back() {
+    assertEquals(1, knocks(KnockRule(2.1f), listOf(1000L to 5f, 1250L to 5f)))
+    assertEquals("one is none", 0, knocks(KnockRule(2.1f), listOf(1000L to 5f)))
+    assertEquals("too far apart", 0, knocks(KnockRule(2.1f), listOf(1000L to 5f, 1700L to 5f)))
+    assertEquals("on the screen", 0, knocks(KnockRule(2.1f), listOf(1000L to -5f, 1250L to -5f)))
+    assertEquals("too soft", 0, knocks(KnockRule(2.1f), listOf(1000L to 1.5f, 1250L to 1.5f)))
+    assertEquals("light is felt", 1, knocks(KnockRule(1.3f), listOf(1000L to 1.8f, 1250L to 1.8f)))
+    assertEquals("a row of them", 0, knocks(KnockRule(2.1f), (0..8).map { 1000L + it * 200 to 5f }))
+    assertEquals("walking", 0, knocks(KnockRule(2.1f), emptyList(), 20000) { t -> (kotlin.math.sin(t / 90.0) * 4).toFloat() })
+    assertEquals(2, knocks(KnockRule(2.1f), listOf(1000L to 5f, 1200L to 5f, 3000L to 5f, 3300L to 5f), 5000))
+  }
+
+  @Test fun side() {
+    val r = SideRule()
+    fun hold(from: Long, x: Float, y: Float) { for (t in from..from + 2000 step 100) r.read(t, x, y) }
+    hold(0, 0f, 9.8f); assertEquals(0, r.side)
+    hold(3000, 9.5f, 0.5f); assertEquals(1, r.side)
+    hold(6000, 0.3f, 0.3f); assertEquals("flat on the table", 0, r.side)
+    hold(9000, -8f, 1f); assertEquals(-1, r.side)
+    r.read(12000, 0f, 9f); r.read(12100, -8f, 0f); assertEquals("a push is nothing", -1, r.side)
+  }
+
+  // ---- Pictures ----
+
+  private fun shoot(v: View, name: String, w: Int = 720, h: Int = 1582) {
+    v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)); v.layout(0, 0, w, h)
+    val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); v.draw(Canvas(b))
+    File(System.getProperty("out")!!, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+  }
+
+  @Test fun faces() {
+    val now = at(31, 22, 9) + 24_000
+    val hours = org.json.JSONArray((0..23).map { JSONObject().put("hour", it).put("temp", 24).put("code", 1).put("day", false) })
+    prefs.edit().putString("setting:weatherCache:c", JSONObject().put("at", now - 60_000).put("temp", 24).put("code", 1).put("day", false).put("hours", hours).toString()).commit()
+    for ((i, f) in StandBy.FACES.withIndex()) for (dark in listOf(false, true)) {
+      val v = ClockFace(app, prefs) {}
+      v.face = f; v.night = dark; v.clock = { now }; v.battery = { 82 }; v.side = if (i == 1) -1 else 1
+      if (i != 1) v.event = mapOf("title" to "Dentist, Dr. Example, second floor of the long building", "begin" to (now + 3600_000.0 * 11), "end" to (now + 3600_000.0 * 12), "allDay" to false)
+      shoot(v, "clock-$f-${if (dark) "night" else "day"}")
+    }
+    val plain = ClockFace(app, prefs) {}
+    prefs.edit().remove("setting:weatherCache:c").commit()
+    plain.face = "day"; plain.clock = { at(31, 12, 58) }; plain.battery = { 100 }; shoot(plain, "clock-lying", 1582, 720)
+  }
+
+  @Test fun timeUp() {
+    val said = ArrayList<Int>()
+    val v = AppLimits.view(app, "Instagram", app.packageManager.defaultActivityIcon, 60) { said += it }
+    shoot(v, "limit")
+    val l = ArrayList<View>(); v.findViewsWithText(l, "15 more minutes", View.FIND_VIEWS_WITH_TEXT); l.first().performClick()
+    assertEquals(listOf(AppLimits.MORE), said)
+  }
+}

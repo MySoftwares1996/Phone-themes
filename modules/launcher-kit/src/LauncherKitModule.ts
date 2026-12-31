@@ -135,6 +135,14 @@ declare class LauncherKitModule extends NativeModule<{
   supportsVolumeKeys?(): boolean;
   /** The Night routine was changed in Settings. Missing in older builds. */
   nightChanged?(): void;
+  /** Another Focus is on, or what is chosen for one was changed. Missing in older builds. */
+  focusChanged?(): void;
+  /** The charging clock, the taps on the back or a limit was changed. Missing in builds without them. */
+  extrasChanged?(): void;
+  /** Each app's time on the last days, today last; none without "Usage access". Missing in older builds. */
+  getScreenTimeAsync?(days: number): Promise<{ start: number; unlocks: number; apps: { packageName: string; ms: number }[] }[]>;
+  /** Opens a page of this app's Settings from a centre. Missing in older builds. */
+  openOwnPage?(page: string): boolean;
   /** "Extra dim" in the Control Center. */
   supportsExtraDim?(): boolean;
   /** "Low battery" in the pill. */

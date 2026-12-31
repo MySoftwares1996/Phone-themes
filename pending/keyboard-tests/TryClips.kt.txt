@@ -1,0 +1,110 @@
+package com.phonethemes.keys
+
+import android.content.*
+import android.os.PersistableBundle
+import android.text.InputType
+import android.view.View
+import android.view.ViewGroup
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** What was copied, and short words, typed and tapped in the whole keyboard. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w360dp-h791dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class TryClips {
+  private val board get() = RuntimeEnvironment.getApplication().getSystemService(ClipboardManager::class.java)
+  private fun copy(text: String, secret: Boolean = false) = board.setPrimaryClip(ClipData.newPlainText("", text).apply { if (secret) description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) } })
+  private fun KbTest.Rig.find(name: String): View { val l = ArrayList<View>(); root.findViewsWithText(l, name, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION); return l.first() }
+  private val KbTest.Rig.tray get() = (root as ViewGroup).getChildAt(3) as ShotsView
+
+  @Test fun rule() {
+    val now = 1_000_000_000_000L
+    var l = ClipRule.add(emptyList(), "a", now)
+    l = ClipRule.add(l, "b", now + 1); l = ClipRule.add(l, "a", now + 2)
+    assertEquals(listOf("a", "b"), l.map { it.text })
+    l = ClipRule.keep(l, "b", true)
+    assertEquals(listOf("b", "a"), ClipRule.shown(l).map { it.text })
+    assertEquals(listOf("b"), ClipRule.alive(l, now + ClipRule.DAY + 5).map { it.text })
+    assertTrue(ClipRule.add(l, "b", now + 9).first().kept)
+    for (i in 0..40) l = ClipRule.add(l, "x$i", now + 100 + i)
+    assertEquals(ClipRule.MOST + 1, l.size); assertEquals("x40", l.first().text)
+    assertEquals(l.size, ClipRule.add(l, "  ", now + 200).size); assertEquals(l.size, ClipRule.add(l, "z".repeat(5001), now + 200).size)
+  }
+
+  @Test fun pasted() {
+    val r = KbTest.Rig(); r.idle(200)
+    assertNull(r.keys.clip)
+    copy("Meet me at Platform 4, Vijayawada station, at 6:30"); r.idle(300)
+    assertEquals("Meet me at Platform 4, Vijayawada station, at 6:30", r.keys.clip)
+    r.shot("50-clip")
+    r.tapAt(200f, 50f)
+    assertEquals("Meet me at Platform 4, Vijayawada station, at 6:30", r.text)
+    assertNull(r.keys.clip)
+    r.field.setText(""); r.told(0); r.idle(300)
+    assertNull("once is enough", r.keys.clip)
+    copy("second"); r.idle(300); assertEquals("second", r.keys.clip)
+    r.type("h"); r.idle(300); assertNull(r.keys.clip); assertTrue(r.offers().isNotEmpty())
+  }
+
+  @Test fun secrets() {
+    val r = KbTest.Rig(); copy("hunter2", secret = true); r.idle(300)
+    assertNull(r.keys.clip)
+    copy("plain"); r.idle(300)
+    val p = KbTest.Rig(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD); p.idle(300)
+    assertNull(p.keys.clip); assertFalse(p.keys.pictures)
+    val off = KbTest.Rig { it.saved.edit().putBoolean("clips", false).commit() }
+    copy("other"); off.idle(300); assertNull(off.keys.clip)
+  }
+
+  @Test fun list() {
+    val r = KbTest.Rig(); copy("one"); r.idle(300); copy("two\nlines of a longer text that was copied somewhere and goes on and on for more than two rows of it"); r.idle(300); copy("https://example.com/a"); r.idle(300)
+    r.shot("rig"); r.tapAt(588f, 50f); r.idle(300)
+    assertEquals(View.VISIBLE, r.tray.visibility); assertTrue(r.tray.copied)
+    r.find("Pin").performClick(); r.idle(300)
+    r.shot("51-copied")
+    r.find("Paste one").performClick(); r.idle(300)
+    assertEquals("one", r.text); assertEquals(View.GONE, r.tray.visibility)
+    r.shot("rig"); r.tapAt(588f, 50f); r.idle(300)
+    r.find("Paste two"); r.find("Remove").performClick(); r.idle(300)
+    r.find("Back to the keys").performClick()
+    assertEquals(View.VISIBLE, r.keys.visibility)
+  }
+
+  @Test @Config(sdk = [35], qualifiers = "w360dp-h791dp-night-xhdpi") fun dark() {
+    val r = KbTest.Rig(); copy("A copied line"); r.idle(300); r.shot("53-clip-dark"); r.shot("rig"); r.tapAt(588f, 50f); r.idle(300); r.shot("54-copied-dark")
+  }
+
+  private val address = "Flat 402, Lake View Towers, Station Road, Near the old water tank, Vijayawada, Andhra Pradesh, 520001, India. Ring the upper bell and wait at the gate"
+  private fun shorts(o: Options) { o.saved.edit().putString("shorts", org.json.JSONObject().put("adr", address).put("em", "me@example.com").toString()).commit() }
+
+  @Test fun short() {
+    val r = KbTest.Rig(set = ::shorts)
+    r.type("adr"); r.idle(300)
+    assertEquals(address, r.keys.short); r.shot("52-short")
+    r.tap(" "); r.idle(200)
+    assertEquals("$address ", r.text)
+    r.tap("del"); r.idle(200)
+    assertEquals("Adr", r.text)
+    r.tap(" "); r.idle(200)
+    assertEquals("taken back once, it stays", "Adr ", r.text)
+    r.type("em"); r.shot("rig"); r.tapAt(200f, 50f); r.idle(200)
+    assertEquals("Adr me@example.com ", r.text)
+    r.tap(","); r.idle(200); assertEquals("Adr me@example.com, ", r.text)
+    r.type("ado"); r.idle(300); assertNull(r.keys.short)
+  }
+
+  @Test fun shortInMail() {
+    val r = KbTest.Rig(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, set = ::shorts)
+    r.type("em"); r.shot("rig"); r.tapAt(200f, 50f); r.idle(200)
+    assertEquals("me@example.com", r.text)
+    val p = KbTest.Rig(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, set = ::shorts)
+    p.type("em"); p.tap(" "); assertEquals("em ", p.text)
+  }
+}

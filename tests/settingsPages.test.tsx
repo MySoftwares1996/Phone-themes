@@ -11,6 +11,7 @@ jest.mock('../src/design/slide', () => ({
 }));
 const mockCalls: string[] = [];
 let mockService = true;
+let mockUsage = true;
 jest.mock('../modules/launcher-kit', () => {
   const { shared } = require('./helpers');
   const base: Record<string, unknown> = {
@@ -20,6 +21,14 @@ jest.mock('../modules/launcher-kit', () => {
     getDefaultAppsAsync: async () => ({ phone: null, messages: null, browser: null, camera: null }),
     getAppIconAsync: async () => '',
     getAppIcon: () => null,
+    focusChanged: () => void mockCalls.push('focus'),
+    extrasChanged: () => void mockCalls.push('extras'),
+    hasUsageAccess: () => mockUsage,
+    getScreenTimeAsync: async () => [
+      ...[0, 1, 2, 3, 4].map((i) => ({ start: 1000 + i * 864e5, unlocks: 0, apps: [] })),
+      { start: 1000 + 5 * 864e5, unlocks: 1, apps: [{ packageName: 'q', ms: 45 * 60_000 }] },
+      { start: 1000 + 6 * 864e5, unlocks: 12, apps: [{ packageName: 'p', ms: 65 * 60_000 }, { packageName: 'gone.app', ms: 10_000 }] },
+    ],
     supportsLockScreen: () => true,
     supportsChargingAnimation: () => true,
     supportsChargeReminder: () => true,
@@ -90,6 +99,7 @@ beforeEach(async () => {
   saved.clear();
   mockCalls.length = 0;
   mockService = true;
+  mockUsage = true;
   s = await openSettings();
 });
 afterEach(() => s.unmount());
@@ -124,6 +134,10 @@ const PAGES: [string[], string][] = [
   [['Notification Center', 'Reminders', 'New reminder'], 'New reminder'],
   [['Control Center'], 'Control Center'],
   [['Control Center', 'Buttons'], 'Buttons'],
+  [['Focus'], 'Focus'],
+  [['Focus', 'Driving'], 'Driving'],
+  [['Screen time'], 'Screen time'],
+  [['Screen time', 'Limit another app'], 'Limit an app'],
   [['Phone calls'], 'Phone calls'],
   [['Charging'], 'Charging'],
   [['Phone check'], 'Phone check'],
@@ -392,4 +406,57 @@ test('a page asked for from outside opens over whatever is open, and Recent apps
   // Asked for once: Back leads to the first page, and it does not come again by itself.
   await s.tap('Back');
   expect(s.title()).toBeUndefined();
+});
+
+const kept = (key: string) => mockFake.store.get(key);
+
+test('a Focus: who gets through, its wallpaper and hours are kept; its switch turns it on and off', async () => {
+  await s.go('Focus', 'Work', 'Calls', 'Favourites', 'Messages', 'Nobody', 'Two calls in a row', 'Wallpaper', 'Ocean', 'At a set time', 'From', '10:00 AM', 'Days', 'Every day');
+  expect(JSON.parse(kept('focus')!).work).toEqual({ calls: 'favourites', texts: 'nobody', twice: false, wallpaper: 'petals-ocean', auto: true, from: 600, to: 1080, days: 'all' });
+  expect(mockCalls.filter((c) => c === 'focus').length).toBeGreaterThan(5);
+  await s.tap('Work');
+  expect(JSON.parse(kept('focusNow')!)).toMatchObject({ mode: 'work', until: 0, auto: false });
+  expect(s.isOn('Work')).toBe(true);
+  await s.tap('Work');
+  expect(JSON.parse(kept('focusNow')!).mode).toBe('');
+  expect(JSON.parse(kept('focusNow')!).ended).toBeGreaterThan(0);
+});
+
+test('screen time: today, another day by its bar, and a daily limit by a tap on an app', async () => {
+  await s.go('Screen time');
+  expect(s.shows('1 h 5 min')).toBe(true);
+  expect(s.shows('12 unlocks · usually 45 min')).toBe(true);
+  // A few seconds are not listed.
+  expect(s.shows('app')).toBe(true);
+  expect(s.named('app')).toBeUndefined();
+  await s.go('Chat', '30 min');
+  expect(JSON.parse(kept('appLimits')!)).toEqual({ p: 30 });
+  expect(mockCalls).toContain('extras');
+  expect(s.shows('30 min a day')).toBe(true);
+  await s.go('Limit another app', 'Notes', '1 h', 'Back');
+  expect(JSON.parse(kept('appLimits')!)).toEqual({ p: 30, q: 60 });
+  const bar = s.root.findAll((n) => typeof n.type === 'string' && /, 45 min$/.test(n.props.accessibilityLabel ?? ''))[0];
+  await act(async () => s.root.findAll((n) => n.props.accessibilityLabel === bar.props.accessibilityLabel && n.props.onPress)[0].props.onPress());
+  expect(s.shows('1 unlock ')).toBe(true);
+  await s.go('Notes', 'No limit');
+  expect(JSON.parse(kept('appLimits')!)).toEqual({ p: 30 });
+});
+
+test('screen time asks for the access first', async () => {
+  mockUsage = false;
+  await s.go('Screen time');
+  expect(s.shows('Tap, then allow usage access for Phone Themes')).toBe(true);
+});
+
+test('the charging clock and the taps on the back', async () => {
+  await s.go('Charging');
+  expect(s.isOn('Charging clock')).toBe(true);
+  await s.go('Look', 'With hands', 'Charging clock');
+  expect([kept('standByFace'), kept('standBy')]).toEqual(['hands', 'off']);
+  expect(s.named('Look')).toBeUndefined();
+  await s.go('Back', 'Movement and touch');
+  expect(s.named('How firm')).toBeUndefined();
+  await s.go('Tap the back twice', 'Screenshot', 'How firm', 'Light');
+  expect([kept('backTap'), kept('backTapForce')]).toEqual(['screenshot', 'soft']);
+  expect(mockCalls.filter((c) => c === 'extras').length).toBeGreaterThanOrEqual(3);
 });

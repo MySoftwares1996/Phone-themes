@@ -2,6 +2,7 @@ import type Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
 
 import { LauncherKit } from '../../modules/launcher-kit';
+import { hasFocus } from '../focus';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -21,6 +22,7 @@ export const CONTROLS: Control[] = [
   c('bankMode', 'Bank mode', 'business', 'action', '#1E8E3E', 'accessibility', 'Bank'),
   c('torch', 'Torch', 'flashlight', 'switch', '#D98300'),
   c('dnd', 'Do not disturb', 'moon', 'switch', '#5E5CE6', 'doNotDisturb', 'DND'),
+  c('focus', 'Focus', 'moon', 'action', '#5E5CE6'),
   c('mobileData', 'Mobile data', 'cellular', 'page', '#1E8E3E', 'mobileData', 'Data'),
   c('rotation', 'Auto rotate', 'sync', 'switch', '#D13438', 'display', 'Rotate'),
   c('ringer', 'Ring mode', 'notifications', 'switch', '#D98300', 'sound'),
@@ -93,8 +95,8 @@ export const DEFAULT_TILES = [
 export const isTile = (t: unknown): t is string =>
   typeof t === 'string' && (t.startsWith('app:') || CONTROLS.some((x) => x.id === t));
 
-/** What the installed app can do: Extra dim came later than the others. */
-export const offered = (id: string) => id !== 'extraDim' || !!LauncherKit?.supportsExtraDim?.();
+/** What the installed app can do: these came later than the others. */
+export const offered = (id: string) => (id === 'extraDim' ? !!LauncherKit?.supportsExtraDim?.() : id !== 'focus' || hasFocus());
 
 export function searchControls(query: string): Control[] {
   const q = query.trim().toLowerCase();

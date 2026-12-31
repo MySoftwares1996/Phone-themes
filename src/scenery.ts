@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { LauncherKit, type CalendarEvent } from '../modules/launcher-kit';
+import { focusPicture, useFocus } from './focus';
 import type { HomeOptions } from './settings/homeOptions';
 import { THEMES, type ThemeId } from './settings/themes';
 import { noted } from './support/errorLog';
@@ -118,6 +119,9 @@ export function useScenery(settings: Pick<HomeOptions, 'wallpaper' | 'photo' | '
   const turn = useTurnTime(pace, turnsWait(settings.phoneWallpaper), settings.several);
   useUnlocks();
   const { picture, photo } = backdropOf(settings, pace ? turn : now);
+  // A Focus with a wallpaper of its own goes before everything.
+  const focus = focusPicture(useFocus());
+  if (focus) return { picture: focus, photo: '', greeting: festival?.greeting };
   // Wallpapers chosen to take turns go on with that on a festival too, as on the lock screen; the greeting comes all the same.
   return { picture: (!several && festival && wallpaperById(festival.picture)) || picture, photo, greeting: festival?.greeting };
 }

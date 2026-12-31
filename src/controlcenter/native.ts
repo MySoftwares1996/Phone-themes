@@ -120,7 +120,7 @@ function json(text: string | null | undefined, fallback: unknown): unknown {
   }
 }
 
-type SavedKey = 'settings' | 'rules' | 'overrides' | 'note' | 'moreShortcuts' | 'glass' | 'namesAsked' | 'extraDimAdded';
+type SavedKey = 'settings' | 'rules' | 'overrides' | 'note' | 'moreShortcuts' | 'glass' | 'namesAsked' | 'extraDimAdded' | 'focusAdded';
 export const readSaved = (key: SavedKey): unknown => json(controlCenter?.read(key), null);
 export const writeSaved = (key: SavedKey, value: CcSettings | Rule[] | Overrides | string | number | boolean) => controlCenter?.write(key, JSON.stringify(value));
 export const getReminders = async (): Promise<Reminder[]> => json(await controlCenter?.getRemindersAsync(), []) as Reminder[];
