@@ -57,6 +57,10 @@ declare class LauncherKitModule extends NativeModule<{
   getSetting(key: string): string | null;
   /** Whether the App Library or Search lies over the home screen. */
   setHomeCovered?(covered: boolean): void;
+  /** Back on the call screen: it goes into the pill at the top. False: Android is to do it its own way. */
+  callLeaves?(): boolean;
+  /** A finger goes up on the call screen, and takes it along from now on. */
+  callPulled?(): void;
   setSetting(key: string, value: string): void;
 
   // The phone

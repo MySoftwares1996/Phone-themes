@@ -108,6 +108,8 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     }
 
   /** How far down the middle of it all is while the phone stands upright, in pixels. */
+  /** The whole screen, for what grows out of the pill. */
+  var tall = resources.displayMetrics.heightPixels
   var middle = 0f
     set(value) {
       if (field == value) return
@@ -391,7 +393,7 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     var moving = upright && island.step(time, calm)
     if (come.step(dt, calm)) moving = true else gone = emptyList()
     if (floor.step(dt, calm)) moving = true
-    black.go(if (dark && floor.goal == 0f && Color.alpha(shade) < 110) 1f else 0f)
+    black.go(if (dark && floor.goal == 0f && Color.alpha(shade) < 110 && !(upright && island.far > 0.35f)) 1f else 0f)
     // Not seen until now: there is nothing to turn from.
     if (fresh) black.put(black.goal)
     if (fresh) cell.put(look.battery) else cell.go(look.battery)
@@ -414,9 +416,12 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     if (cell.step(dt, calm)) moving = true
     canvas.save()
     canvas.scale(u, u)
+    // The time and the battery stand over the call screen too, as that goes into the pill or comes out of it.
+    val over = upright && island.whole
+    if (over) island.draw(canvas, u, cx, mid, wide, tall / u)
     if (words(canvas, wide, mid, cx, u, ink)) moving = true
     if (upright) {
-      island.draw(canvas, u, cx, mid, wide)
+      if (!over) island.draw(canvas, u, cx, mid, wide, tall / u)
       dot(canvas, cx, mid)
     }
     canvas.restore()

@@ -1,5 +1,7 @@
-import React, {memo, useEffect, useState} from 'react';
+import React, {memo, useEffect, useRef, useState} from 'react';
 import {Animated, View} from 'react-native';
+import {LauncherKit} from '../../../modules/launcher-kit';
+import {dragging} from '../../design/dragging';
 import {Text} from '../../design/systemFont';
 import {CallUi, Native} from '../native';
 import {getPref} from '../prefs';
@@ -71,7 +73,7 @@ export function Caller({ui, line, digits, ringing}: {ui: CallUi; line: React.Rea
         <View style={{flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: -6}}>{line}</View>
         <Text style={{color: INK, fontSize: 50, fontWeight: '800', letterSpacing: -1.6, marginTop: 14}} numberOfLines={2} adjustsFontSizeToFit>{title}</Text>
         {ui.name && !priv && !ui.isConference ? <Text style={{color: DIM, fontSize: 16, marginTop: 4}}>{formatNumber(ui.number)}</Text> : null}
-        <View style={{alignSelf: 'center', width: pic, height: pic, alignItems: 'center', justifyContent: 'center', marginTop: 64}}>
+        <View nativeID={FACE} collapsable={false} style={{alignSelf: 'center', width: pic, height: pic, alignItems: 'center', justifyContent: 'center', marginTop: 64}}>
           <Pulse size={pic} />
           <Glass radius={pic / 2} style={{width: pic, height: pic, alignItems: 'center', justifyContent: 'center'}}>
             {ui.isConference || !ui.name ? (
@@ -123,6 +125,27 @@ export const capText = {color: INK, fontSize: 14, fontWeight: '600' as const};
 
 export function useSize() {
   return getPref('big_buttons') ? 82 : 70;
+}
+
+/** The caller's picture by this name: the phone's side takes it along into the pill (CallFlight.kt). */
+export const FACE = 'call-face';
+
+/** So far up (dp) a finger goes before the page is its. */
+const PULL = 12;
+/**
+ * A finger that goes up on the call screen takes all of it to the pill at the top. Only its beginning is seen here; the phone's
+ * side follows it from then on. What is on the page and wants the finger itself (the knob, a list, the keypad) has it first.
+ * `covered`: a sheet lies over the page, and its fingers are its own.
+ */
+export function useTowardsPill(covered: boolean) {
+  const off = useRef(covered);
+  off.current = covered;
+  return useRef(
+    dragging({
+      onMoveShouldSetPanResponder: (_e, g) => !off.current && g.dy < -PULL && -g.dy > 1.6 * Math.abs(g.dx) && g.numberActiveTouches === 1,
+      onPanResponderGrant: () => LauncherKit?.callPulled?.(),
+    }),
+  ).current.panHandlers;
 }
 
 // ——— Ringing ———

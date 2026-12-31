@@ -1023,6 +1023,12 @@ class LauncherKitModule : Module() {
       Handler(Looper.getMainLooper()).post { runCatching { RecentApps.covered(covered) } }
     }
 
+    /** Back on the call screen: it goes into the pill at the top. False where that can't be, and Android does it its own way. */
+    Function("callLeaves") { runCatching { CallFlight.leave() }.getOrDefault(false) }
+
+    /** A finger goes up on the call screen: the page follows it from now on (CallFlight). */
+    Function("callPulled") { Handler(Looper.getMainLooper()).post { runCatching { CallFlight.pulled() } } }
+
     Function("setSetting") { key: String, value: String ->
       prefs().edit().putString(SETTINGS_PREFIX + key, value).apply()
     }

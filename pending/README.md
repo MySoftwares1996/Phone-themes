@@ -591,6 +591,18 @@ given back BEFORE installing this APK, with an APK that still has `releaseDevice
 
 What earlier APKs contained is in this file's git history (last long version: 2475ab7).
 
+## The call screen goes into the pill (31 Dec, night; "Build it and APK")
+
+Asked for: "I need like pill animation", the yes to the clickable preview, and one APK. New native code, so the APK of `6e07bd17` gets no more air updates from here; the new fingerprint is `cf710d0a`. Computer checks and drawings of the movement
+only (frame by frame, on the computer); **not tried on a phone**.
+
+- `CallFlight.kt` is new; the moving is done by the pill itself (`Island.Pose.PAGE`), in the bar's own window, which is as tall as the screen for that long.
+- Into the pill: Back, a finger that goes up on the page (JavaScript only sees its beginning, `useTowardsPill`), and a finger from the foot while the own recent apps are on (`HomeEdge`). Home by the phone itself: the page is taken up from a smaller size.
+- Out of it: a tap on the top of the bar, Answer on it, or the small pill where a tap opens the app. The real call screen starts under it and is shown once it is drawn, after 1.8 s at the latest.
+- Back now sends the call screen away without ending it (it comes back quicker). The ear sensor is off as long as it is away: a finger at the pill would have blanked the screen.
+- The page's picture is only in memory and goes with the call. Nothing of this happens on the lock screen, sideways, without the bar, or with animations off; `callFlight: false` in the tuning switches it off.
+- Goes with it: the softer opening of the Messages app (`c8ac9a3`).
+
 ## Rolling back a bad over-the-air update
 GitHub → Actions → "Roll back the last over-the-air update" → Run workflow. Blank group = the latest update on the
 channel; phones then get the update before it (or the version inside the APK). Not exercised yet: the first real use

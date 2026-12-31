@@ -929,7 +929,7 @@ internal object RecentApps : RecentsView.Owner {
     // What was still on its way out of the phone's launcher as that finger was taken from it.
     if (state == State.LEAVES && now - HomeEdge.heardAt < 700) return
     val screen = OwnScreens.front
-    if (screen is LockScreenActivity) return
+    if (screen is LockScreenActivity || CallFlight.over(screen) || CallFlight.busy) return
     if (state == State.LEAVES) remove()
     val follows = HomeEdge.deaf(own)
     Log.w(TAG, "recents: the phone's launcher follows a finger, heard here $follows")
@@ -1428,6 +1428,11 @@ internal object RecentApps : RecentsView.Owner {
       val picture = opened(kept) ?: return@execute
       main.post { if (at == turn && homeWas == null) homeWas = picture }
     }
+  }
+  /** The home screen as it looked last, for what else goes home over it. Nothing where that is not known, or the screen lies on its side. */
+  fun homePicture(then: (Bitmap?) -> Unit) {
+    val kept = homeKept?.takeIf { LockScreenService.instance?.let(::lies) == false } ?: return then(null)
+    painter.execute { opened(kept).let { main.post { then(it) } } }
   }
   private fun opened(kept: ByteArray): Bitmap? =
     runCatching { BitmapFactory.decodeByteArray(kept, 0, kept.size)?.let { it.copy(Bitmap.Config.HARDWARE, false) ?: it } }.getOrNull()

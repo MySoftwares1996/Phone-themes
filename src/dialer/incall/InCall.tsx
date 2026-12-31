@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {View, useWindowDimensions} from 'react-native';
 import {Text, TextInput} from '../../design/systemFont';
+import {LauncherKit} from '../../../modules/launcher-kit';
 import {closeCallScreen, recordingSince, useCallState} from '../calls';
 import {CALL_STATE, CallUi, Native, ROUTE, quiet, onBack} from '../native';
 import {P, ask} from '../permissions';
@@ -17,7 +18,7 @@ import {BarWords} from '../../design/BarWords';
 import {CRYSTAL} from '../../design/crystal';
 import {Appear} from '../../design/Appear';
 import {ContactUIProvider} from '../contacts/ContactUI';
-import {ON, INK, DIM, Elapsed, Caller, Capsule, Pulse, capText, useSize, endCall, simName} from './shared';
+import {ON, INK, DIM, Elapsed, Caller, Capsule, Pulse, capText, useSize, endCall, simName, FACE, useTowardsPill} from './shared';
 import {Ringing} from './Ringing';
 import {Ended} from './Ended';
 import {Sky} from './Sky';
@@ -55,6 +56,13 @@ function CallScreen() {
   useEffect(() => {
     if (phase === 'ringing') recorded.current = false;
   }, [phase]);
+
+  // Back takes the call screen into the pill, as long as there is a call to come back to. The keypad's own Back is asked first.
+  useEffect(() => {
+    if (!ui) return;
+    const sub = onBack('incall', () => LauncherKit?.callLeaves?.() === true);
+    return () => sub.remove();
+  }, [!ui]); // eslint-disable-line react-hooks/exhaustive-deps -- only whether there is one
 
   // Nothing left to show: let the activity go. Only once the phone has said that there is no call; until then it is merely slow
   // to answer (the owner's film of 30 Dec: a live call lost its screen that way). After Call Back the new call gets time to come.
@@ -198,6 +206,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
     </View>
   );
   const [noteOpen, setNoteOpen] = useState(false);
+  const up = useTowardsPill(routes || consent || people || noteOpen);
   const [noteText, setNoteText] = useState('');
   const noteKey = useRef(`note:${isBlankNumber(ui.number) ? 'private' : ui.number}:${Date.now()}`).current;
   const noteRef = useRef('');
@@ -276,7 +285,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
         {ringing ? <Pulse size={pic + 24} /> : null}
         <View style={{position: 'absolute', width: pic + 40, height: pic + 40, borderRadius: (pic + 40) / 2, backgroundColor: 'rgba(255,255,255,0.06)'}} />
         <View style={{position: 'absolute', width: pic + 20, height: pic + 20, borderRadius: (pic + 20) / 2, backgroundColor: 'rgba(255,255,255,0.12)'}} />
-        <View style={{width: pic, height: pic, borderRadius: pic / 2, backgroundColor: '#F4F1FF', alignItems: 'center', justifyContent: 'center'}}>
+        <View nativeID={FACE} collapsable={false} style={{width: pic, height: pic, borderRadius: pic / 2, backgroundColor: '#F4F1FF', alignItems: 'center', justifyContent: 'center'}}>
           {ui.isConference || !ui.name ? (
             <Icon name={ui.isConference ? 'people' : 'person'} size={pic * 0.46} color="#3A2F63" />
           ) : (
@@ -303,7 +312,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
     </View>
   );
   return (
-    <View style={{flex: 1, flexDirection: landscape ? 'row' : 'column'}}>
+    <View {...up} style={{flex: 1, flexDirection: landscape ? 'row' : 'column'}}>
       <View style={{flex: 1, justifyContent: 'center'}}>
         {pad ? <Caller ui={ui} line={line} digits={digits} /> : who}
       </View>

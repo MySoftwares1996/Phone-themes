@@ -553,7 +553,7 @@ internal object HomeEdge {
     if (tall <= 0) return off()
     if (strip == null || laid?.height != tall) {
       off()
-      lay(own, tall, RecentApps::foot)
+      lay(own, tall, ::foot)
       Log.i(TAG, "recents: the strip lies over ${OwnScreens.strip?.inFront ?: "an app"}")
     }
     // The buttons beside the line that put the keyboard away stay free.
@@ -576,7 +576,7 @@ internal object HomeEdge {
     if (lies(own) && !RecentList.tune(own).optBoolean("lying", true)) return 0
     if (own.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true || own.getSystemService(PowerManager::class.java)?.isInteractive != true) return 0
     val front = OwnScreens.front
-    if (front != null && OwnApps.of(front) == null) return 0
+    if (front != null && OwnApps.of(front) == null && !CallFlight.over(front)) return 0
     if (OwnScreens.strip?.let { it.working && it.covered } != false) return 0
     val seen = runCatching { wm(own).currentWindowMetrics.windowInsets }.getOrNull() ?: return 0
     val d = own.resources.displayMetrics.density
@@ -608,6 +608,13 @@ internal object HomeEdge {
   }
 
   // ---- Buttons at the foot in place of swipes ----
+
+  /** Whose the finger is that came down last: the call screen goes into its pill, any other app to recent apps. */
+  private var goes: (MotionEvent) -> Unit = RecentApps::foot
+  private fun foot(e: MotionEvent) {
+    if (e.actionMasked == MotionEvent.ACTION_DOWN) goes = if (CallFlight.over(OwnScreens.front)) CallFlight::foot else RecentApps::foot
+    goes(e)
+  }
 
   private val eyes by lazy { Executors.newSingleThreadExecutor() }
   private var key: View? = null

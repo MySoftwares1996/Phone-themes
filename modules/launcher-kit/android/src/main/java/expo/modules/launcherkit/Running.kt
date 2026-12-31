@@ -338,6 +338,7 @@ internal class Running(private val context: Context, private val told: Told) {
     a.icon = when {
       arrow != null -> Pic(AppIcons.sign(arrow, bigSize, n.color))
       recording -> pic(AppIcons.recording(bigSize, RED))
+      own && talk -> CallFlight.face(a.title, rings) ?: pic(AppIcons.of(context, app, n, bigSize))
       else -> pic(AppIcons.of(context, app, n, bigSize))
     }
     a.colour = if (recording) AppIcons.onBlack(RED) else if (rings) GREEN else colourOf(app, n)

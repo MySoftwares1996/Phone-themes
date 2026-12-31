@@ -95,6 +95,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
 
   override fun onActivityStarted(activity: Activity) {
     if (!ours(activity)) return
+    if (isCall(activity)) CallFlight.comes(behind?.javaClass?.simpleName == "MainActivity")
     seen(activity, true)
     if (isCall(activity)) callAsleep = false
     follow(activity)
@@ -199,6 +200,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
         if (event.actionMasked == MotionEvent.ACTION_DOWN && screen != null && !RecentApps.atEdge(screen, event)) RecentApps.noteTouch()
         if (home && (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL)) RecentApps.rests()
         strip?.finger(event)
+        if (screen != null && isCall(screen)) CallFlight.finger(screen, event) { stop(event) }
         if (home && screen != null) RecentApps.finger(screen, event) { stop(event) }
         // A centre was pulled down with a second finger while this one rested on the page: lifted, it would still press what
         // it began on, and an app would open under the centre.
@@ -239,6 +241,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
     front?.let {
       if (it === activity) return@let
       Log.w(TAG, "Bar: ${activity.javaClass.simpleName} came before ${it.javaClass.simpleName} had gone")
+      if (isCall(it)) CallFlight.left(it)
       left(it)
       handOver(it)
     }
@@ -247,11 +250,13 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
     bars(activity)
     strip?.ownCame(activity)
     RecentApps.ownCame()
+    if (activity.javaClass.simpleName == "MainActivity") CallFlight.homeCame()
     HomeEdge.soon()
   }
 
   override fun onActivityPaused(activity: Activity) {
     if (front !== activity) return
+    if (isCall(activity)) CallFlight.left(activity)
     OwnApps.of(activity)?.let { pictureOwn(activity, it) }
     left(activity)
     if (activity.javaClass.simpleName == "MainActivity") runCatching { RecentApps.homeLeft(activity) }

@@ -1,12 +1,15 @@
 package expo.modules.launcherkit
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Handler
@@ -154,9 +157,14 @@ internal class Island(private val context: Context, private val home: Home) {
     fun posed()
     /** A touch that did something is felt. */
     fun felt()
+    /** What a tap on [a] opens grows out of the pill: it is shown then, and [then] opens it. False: not this one. [same]: it opens as it was. */
+    fun grows(a: Act, same: Boolean, then: () -> Unit): Boolean
   }
 
-  enum class Pose { IDLE, SMALL, CARD }
+  /** A whole page that goes into the pill, or comes out of it: the call screen. [face]: the caller on it, and [at] where, in parts of the page's width. */
+  class Page(val picture: Bitmap?, val face: Pic?, val at: RectF?)
+
+  enum class Pose { IDLE, SMALL, CARD, PAGE }
 
   var pose = Pose.IDLE
     private set
@@ -190,7 +198,35 @@ internal class Island(private val context: Context, private val home: Home) {
   private val small = Spring(PILL, 15f)
   /** Whether the pill is there at all. */
   private val there = Spring(1f, 24f)
-  private val springs = listOf(w, h, r, ix, iy, size, corner, big, body, on, swap, bar, puff, round, roundSwap, row, small, there)
+
+  // ---- The call screen in it ----
+  private var page: Page? = null
+  /** From the pill's place at the camera (0) to the whole screen's (1), and how far down the page has been pulled. */
+  private val spread = Spring(0f, PAGE_TALL)
+  private val drop = Spring(0f, 30f)
+  /** What is laid under it, until what is really there has been drawn; and how much of the page itself is gone. */
+  private val ground = Spring(0f, 24f)
+  private val clear = Spring(0f, 24f)
+  private var behind: Bitmap? = null
+  /** What happens once it fills the screen, and once it has gone. */
+  private var filled: (() -> Unit)? = null
+  /** It has come out of the open card, or out of the small pill: that one's own words go and come with it. */
+  private var fromCard = false
+  private var landed = 0L
+  /** When it was last told anything: it never lies there for good. */
+  private var told = 0L
+  private var wasWhole = false
+
+  private val springs = listOf(w, h, r, ix, iy, size, corner, big, body, on, swap, bar, puff, round, roundSwap, row, small, there, spread, drop, ground, clear)
+
+  /** The whole screen is needed: a page is on its way. */
+  val whole get() = pose == Pose.PAGE || page != null || ground.x > 0.004f
+  /** It comes out of the pill: what is under it is not to be touched. */
+  val growing get() = pose == Pose.PAGE && fromCard
+  /** So much of the screen is the page's. */
+  val far get() = if (whole) part((h.x - 134) / (deep - 134)) else 0f
+  /** Something lies under it, so that nobody sees how the real page goes. */
+  val backed get() = ground.goal == 1f
 
   /** For the bar beside it: how wide the pill is, how far the round one is out, and how much of the bar shows. */
   val wide get() = small.x
@@ -222,7 +258,7 @@ internal class Island(private val context: Context, private val home: Home) {
     set(value) {
       if (field == value) return
       field = value
-      if (!opened) go(pose)
+      if (!opened && pose != Pose.PAGE) go(pose)
       home.wake()
     }
 
@@ -241,6 +277,7 @@ internal class Island(private val context: Context, private val home: Home) {
   private var cx = 180f
   private var top = 5.55f
   private var screen = 359f
+  private var deep = 790f
   private val full get() = min(CARD, screen - 16)
 
   // ---- What runs ----
@@ -271,7 +308,8 @@ internal class Island(private val context: Context, private val home: Home) {
 
   private fun end(a: Act) {
     list.remove(a)
-    if (card === a) {
+    // The page that comes out of its card is what has ended it.
+    if (card === a && pose != Pose.PAGE) {
       card = null
       was = null
       go(if (list.isEmpty()) Pose.IDLE else Pose.SMALL)
@@ -296,7 +334,7 @@ internal class Island(private val context: Context, private val home: Home) {
       second = b
     }
     round.go(if (b == null) 0f else 1f, if (b == null) 19f else 13.5f)
-    if (!opened) go(if (a == null) Pose.IDLE else Pose.SMALL)
+    if (!opened && pose != Pose.PAGE) go(if (a == null) Pose.IDLE else Pose.SMALL)
   }
 
   /** The one before goes as the other comes. */
@@ -307,26 +345,39 @@ internal class Island(private val context: Context, private val home: Home) {
   }
 
   private fun go(next: Pose) {
+    // A whole page takes a little longer than a card.
+    val slow = page != null || next == Pose.PAGE
     pose = next
     val a = if (next == Pose.CARD) card else first
     val m = a?.music == true
     fun to(w: Float, h: Float, r: Float, x: Float, y: Float, s: Float, c: Float, b: Float) {
-      this.w.go(w)
-      this.h.go(h)
-      this.r.go(r)
-      ix.go(x)
-      iy.go(y)
-      size.go(s)
-      corner.go(c)
-      big.go(b)
+      this.w.go(w, if (slow) PAGE_WIDE else 16f)
+      this.h.go(h, if (slow) PAGE_TALL else 14.5f)
+      this.r.go(r, if (slow) 12f else 16f)
+      val near = if (slow) 11.5f else 15.5f
+      ix.go(x, near)
+      iy.go(y, near)
+      size.go(s, near)
+      corner.go(c, near)
+      big.go(b, near)
     }
+    spread.go(if (next == Pose.PAGE) 1f else 0f, PAGE_TALL)
+    drop.go(0f, PAGE_TALL)
     when (next) {
+      Pose.PAGE -> {
+        val at = page?.at
+        val x = if (at != null) at.left * screen else ix.goal
+        val y = if (at != null) at.top * screen else iy.goal
+        val s = if (at != null) at.width() * screen else size.goal
+        to(screen, deep, 40f, x, y, s, s / 2, if (fromCard && card != null) 1f else 0f)
+      }
       Pose.CARD -> to(full, tall(a), 40f, if (m) 18f else 16f, if (m) 20f else 22f, if (m) 62f else 42f, if (m) 14f else 11.4f, 1f)
       else -> to(if (next == Pose.SMALL) smallWidth(first) else idle, TALL, 14.5f, 7.5f, 4.8f, 19.4f, 5.6f, 0f)
     }
     // It comes at once, and goes when it has drawn itself together round the camera.
     small.go(if (list.isEmpty()) idle else smallWidth(first))
-    there.go(if (stays) 1f else 0f, if (stays) 34f else 11f)
+    val seen = stays || slow
+    there.go(if (seen) 1f else 0f, if (seen) 34f else 11f)
     body.go(if (opened) 1f else 0f, if (opened) 12f else 34f)
     bar.go(if (opened) 0f else 1f, if (opened) 26f else 13f)
     val others = opened && list.size > 1
@@ -336,7 +387,7 @@ internal class Island(private val context: Context, private val home: Home) {
   }
 
   fun open(a: Act? = first) {
-    if (a == null || shy || a !in list) return
+    if (a == null || shy || pose == Pose.PAGE || a !in list) return
     if (opened && card != null && a !== card) {
       was = card
       swap.put(0f)
@@ -367,8 +418,154 @@ internal class Island(private val context: Context, private val home: Home) {
     drag = -1f
     card = null
     was = null
+    val waits = filled
+    filled = null
+    page = null
     go(if (list.isEmpty()) Pose.IDLE else Pose.SMALL)
+    ground.go(0f)
+    clear.go(0f)
     springs.forEach { it.put(it.goal) }
+    behind = null
+    // What was to be opened is opened all the same.
+    waits?.let { main.post(it) }
+  }
+
+  // ---- The call screen goes into it, and comes out of it ----
+
+  /**
+   * [now] lies over the screen just as the page itself does, [part] as large. [under]: what is to be seen behind it as it goes,
+   * until that is really there; [dark]: something is laid there in any case.
+   */
+  fun holds(now: Page, under: Bitmap?, dark: Boolean, part: Float) {
+    main.removeCallbacks(hold)
+    finger = null
+    card = null
+    was = null
+    page = now
+    told = SystemClock.uptimeMillis()
+    filled = null
+    behind = under
+    fromCard = false
+    landed = 0L
+    go(Pose.PAGE)
+    springs.forEach { if (it !== on && it !== round && it !== swap && it !== roundSwap) it.put(it.goal) }
+    if (part < 1f) {
+      shrunk(part)
+      listOf(w, h, ix, iy, size, corner, drop).forEach { it.put(it.goal) }
+    }
+    ground.put(if (dark) 1f else 0f)
+    // One that Android has taken away already comes softly over that.
+    clear.put(if (part < 1f) 1f else 0f)
+    clear.go(0f, 40f)
+    home.posed()
+    home.wake()
+  }
+
+  /** It goes with the finger, which is [up] dp up. */
+  fun pulls(up: Float) {
+    if (pose != Pose.PAGE || fromCard) return
+    told = SystemClock.uptimeMillis()
+    shrunk(1 - 0.62f * part(up / 520))
+    home.wake()
+  }
+
+  private fun shrunk(k: Float) {
+    val at = page?.at
+    w.go(screen * k, 30f)
+    h.go(deep * k, 30f)
+    drop.go(14 * (1 - k) / 0.62f, 30f)
+    if (at == null) return
+    ix.go(at.left * screen * k, 30f)
+    iy.go(at.top * screen * k, 30f)
+    size.go(at.width() * screen * k, 30f)
+    corner.go(at.width() * screen * k / 2, 30f)
+  }
+
+  /** The finger has let go of it: it fills the screen again, and the page itself is there. */
+  fun stays() {
+    if (pose != Pose.PAGE) return
+    filled = ::ends
+    go(Pose.PAGE)
+  }
+
+  /** It draws itself together round the camera. */
+  fun lands() {
+    if (pose != Pose.PAGE) return
+    filled = null
+    landed = SystemClock.uptimeMillis()
+    go(if (list.isEmpty()) Pose.IDLE else Pose.SMALL)
+  }
+
+  /** What is really behind it is there. */
+  fun bares() {
+    ground.go(0f, 24f)
+    home.wake()
+  }
+
+  /** [now] comes out of [a], on its open card or in the small pill. [then]: once nothing else is to be seen. */
+  fun grows(a: Act, now: Page, then: () -> Unit) {
+    main.removeCallbacks(hold)
+    finger = null
+    press = -1
+    puff.go(0f)
+    fromCard = true
+    card = a
+    was = null
+    page = now
+    told = SystemClock.uptimeMillis()
+    behind = null
+    clear.put(0f)
+    ground.put(0f)
+    var done = false
+    val once = {
+      if (!done) {
+        done = true
+        then()
+      }
+    }
+    filled = once
+    go(Pose.PAGE)
+    // However slow the phone is with its pictures.
+    main.postDelayed(once, 480)
+  }
+
+  /** The page itself is there now, under it. */
+  fun clears() {
+    if (pose != Pose.PAGE) return
+    clear.go(1f, 26f)
+    home.wake()
+  }
+
+  /** It has gone from over the page, and the pill is there as if nothing had been. */
+  private fun ends() {
+    if (pose != Pose.PAGE) return
+    filled = null
+    page = null
+    card = null
+    fromCard = false
+    go(if (list.isEmpty()) Pose.IDLE else Pose.SMALL)
+    ground.go(0f)
+    clear.go(0f)
+    springs.forEach { it.put(it.goal) }
+    behind = null
+  }
+
+  /** After each step: whether it has come to where it was to go. */
+  private fun arrives(now: Long) {
+    if (!whole) return
+    if (pose == Pose.PAGE) {
+      if (clear.goal == 1f && clear.x > 0.99f || now - told > FORGOTTEN_MS) return ends()
+      if (filled != null && w.x > screen * 0.985f && h.x > deep * 0.975f) {
+        val then = filled
+        filled = null
+        main.post { then?.invoke() }
+      }
+    } else if (page != null && h.x < TALL + 1.5f && (first?.call == true && on.x > 0.95f || now - landed > 900)) {
+      // The caller's picture stands in the pill by itself now.
+      page = null
+    }
+    if (pose != Pose.PAGE && ground.goal == 1f && now - landed > 2500) ground.go(0f)
+    if (ground.goal == 0f && ground.x <= 0.004f && behind != null) behind = null
   }
 
   // ---- Sizes ----
@@ -419,6 +616,12 @@ internal class Island(private val context: Context, private val home: Home) {
     small.go(if (list.isEmpty()) idle else smallWidth(first))
     var moving = false
     for (s in springs) if (s.step(dt, calm)) moving = true
+    arrives(SystemClock.uptimeMillis())
+    if (whole) moving = true
+    if (whole != wasWhole) {
+      wasWhole = whole
+      main.post(home::posed)
+    }
     if (large != wasLarge) {
       wasLarge = large
       main.post(home::posed)
@@ -711,8 +914,77 @@ internal class Island(private val context: Context, private val home: Home) {
     c.drawPath(shape, line)
   }
 
-  /** [middle] and [mid]: where the camera is; [wide]: the screen. */
-  fun draw(c: Canvas, scale: Float, middle: Float, mid: Float, wide: Float) {
+  /** The night sky of the call screen (Sky.tsx), for when there is no picture of it, and on the way to black. */
+  private val glows by lazy {
+    fun glow(x: Float, y: Float, r: Float, colour: Int) = RadialGradient(x, y, r, colour, colour and 0xFFFFFF, Shader.TileMode.CLAMP)
+    listOf(glow(70f, 200f, 210f, 0xCC1E7BFF.toInt()), glow(340f, 410f, 200f, 0xB319B6D8.toInt()), glow(100f, 760f, 210f, 0x992747C9.toInt()))
+  }
+  private val sky = Paint(Paint.ANTI_ALIAS_FLAG)
+  private val all = Rect()
+
+  private fun soft(v: Float) = part(v).let { it * it * (3 - 2 * it) }
+
+  /** The page in the pill, [w] wide and [h] tall now. */
+  private fun page(c: Canvas, p: Page, w: Float, h: Float) {
+    val night = soft((h - 134) / 260)
+    if (night > 0.004f) {
+      fill.color = Color.argb((255 * night).toInt(), 6, 26, 51)
+      c.drawRect(0f, 0f, w, h, fill)
+      c.save()
+      c.scale(w / 360, w / 360)
+      for (one in glows) {
+        sky.shader = one
+        sky.alpha = (255 * night).toInt()
+        c.drawRect(0f, 0f, 361f, h * 360 / max(1f, w) + 1, sky)
+      }
+      c.restore()
+    }
+    val picture = p.picture ?: return
+    val shown = soft((h - 190) / 400)
+    if (shown <= 0.004f) return
+    photo.alpha = (255 * shown).toInt()
+    all.set(0, 0, picture.width, picture.height)
+    box.set(0f, 0f, w, w * picture.height / picture.width)
+    c.drawBitmap(picture, all, box, photo)
+    photo.alpha = 255
+  }
+
+  /** What is laid under the page while the real one goes: the home screen as it was, or the dark; and all of it a little darker. */
+  private fun under(c: Canvas) {
+    val g = part(ground.x)
+    if (g > 0.004f) {
+      val picture = behind
+      if (picture != null) {
+        photo.alpha = (255 * g).toInt()
+        all.set(0, 0, picture.width, picture.height)
+        box.set(0f, 0f, screen, deep)
+        c.drawBitmap(picture, all, box, photo)
+        photo.alpha = 255
+      } else {
+        fill.color = Color.argb((255 * g).toInt(), 8, 8, 12)
+        c.drawRect(0f, 0f, screen, deep, fill)
+      }
+    }
+    val dim = 0.45f * far * (1 - part(clear.x))
+    if (dim <= 0.004f) return
+    fill.color = Color.argb((255 * dim).toInt(), 0, 0, 0)
+    c.drawRect(0f, 0f, screen + 1, deep + 1, fill)
+  }
+
+  /** The caller's picture: in its ring as long as that can be seen, then on its own way to the pill. */
+  private fun face(c: Canvas, p: Page, w: Float, h: Float, strength: Float) {
+    val face = p.face ?: return
+    val at = p.at ?: return
+    val m = soft(soft((h - 190) / 400) * 2.5f)
+    val x = between(ix.x, at.left * w, m)
+    val y = between(iy.x, at.top * w, m)
+    val s = between(size.x, at.width() * w, m)
+    face.draw(c, photo, x, y, s, s / 2, u, strength)
+  }
+
+  /** [middle] and [mid]: where the camera is; [wide] and [tall]: the screen. */
+  fun draw(c: Canvas, scale: Float, middle: Float, mid: Float, wide: Float, tall: Float) {
+    deep = tall
     u = scale
     cx = middle
     top = mid - PILL_HALF
@@ -720,33 +992,43 @@ internal class Island(private val context: Context, private val home: Home) {
     val p = puff.x
     val w = w.x + p * 7
     val h = h.x + p * 2.4f
-    val r = min(r.x, h / 2)
-    val y = top - p * 1.2f
-    val there = shown
-    if (there <= 0.004f) return
+    // As large as the screen it has the screen's own corners.
+    val r = min(if (whole) r.x * soft((tall - h) / 60) else r.x, h / 2)
+    val out = part(spread.x)
+    val y = between(top, drop.x, out) - p * 1.2f
+    // The camera may be a little beside the middle; the page is not.
+    val cx = between(cx, screen / 2, out)
+    val carried = page
+    if (whole) under(c)
+    val there = shown * (1 - part(clear.x))
+    if (there <= 0.004f && !whole) return
     beside(c)
     if (there < 1f) c.saveLayerAlpha(cx - w / 2 - 4, y - 4, cx + w / 2 + 4, y + h + 4, (255 * there).toInt()) else c.save()
     c.translate(cx - w / 2, y)
-    edge(c, 0f, 0f, w, h, r, 1f)
+    edge(c, 0f, 0f, w, h, r, if (whole) 1 - part(far * 6) else 1f)
     fill.color = Color.BLACK
     c.drawRoundRect(0f, 0f, w, h, r, r, fill)
     clip.reset()
     clip.addRoundRect(0f, 0f, w, h, r, r, Path.Direction.CW)
     c.clipPath(clip)
-    val a = if (opened) card else first
-    val on = part(on.x)
+    if (carried != null) page(c, carried, w, h)
+    val a = if (opened || pose == Pose.PAGE) card ?: first else first
+    // The pill's own words, or the card's, are not to be seen on the page.
+    val near = if (carried == null) 1f else if (fromCard) 1 - soft((h - 150) / 160) else 1 - soft((h - 32) / 40)
+    val on = part(on.x) * near
+    val flown = carried?.face?.takeIf { carried.at != null }
     if (a != null && on > 0.004f) {
       val q = part(swap.x)
       val old = if (opened) was ?: old else old
       if (q < 1f && old != null && old !== a) {
         val left = on * part(1 - q * 2)
-        icon(c, old, ix.x, iy.x, size.x, corner.x, left)
+        if (old.icon !== flown) icon(c, old, ix.x, iy.x, size.x, corner.x, left)
         sign(c, old, w, left)
       }
       val come = on * if (q < 1f) part(q * 1.6f - 0.6f) else 1f
-      icon(c, a, ix.x, iy.x, size.x, corner.x, come)
+      if (flown == null || a.icon !== flown) icon(c, a, ix.x, iy.x, size.x, corner.x, if (flown == null) come else 0f)
       sign(c, a, w, come)
-      val k = late(body.x)
+      val k = late(body.x) * near
       if (k > 0.01f && (opened || body.x > 0.02f)) {
         c.save()
         c.translate(w / 2, (1 - k) * -10)
@@ -756,8 +1038,20 @@ internal class Island(private val context: Context, private val home: Home) {
         c.restore()
       }
     }
+    if (carried != null) face(c, carried, w, h, 1f)
     c.restore()
+    if (whole) rest(c)
     others(c)
+  }
+
+  /** The pill stands over the page, as it does over the real one. */
+  private fun rest(c: Canvas) {
+    val k = part(far * 3)
+    if (k <= 0.004f || !stays) return
+    val half = small.x / 2
+    edge(c, cx - half, top, cx + half, top + TALL, TALL / 2, k * part(clear.x))
+    fill.color = ink(Color.BLACK, k)
+    c.drawRoundRect(cx - half, top, cx + half, top + TALL, TALL / 2, TALL / 2, fill)
   }
 
   private fun light(high: Int, low: Int) = LinearGradient(0f, 0f, 0f, 1f, Color.argb(high, 255, 255, 255), Color.argb(low, 255, 255, 255), Shader.TileMode.CLAMP)
@@ -840,7 +1134,7 @@ internal class Island(private val context: Context, private val home: Home) {
 
   /** Whether that point of the screen, in pixels, is the pill or the round one beside it. */
   fun covers(x: Float, y: Float): Boolean {
-    if (list.isEmpty() || shy) return false
+    if (list.isEmpty() || shy || pose == Pose.PAGE) return false
     val dx = x / u - cx
     if (y / u > top + h.x + 6) return false
     return abs(dx) <= w.x / 2 + 4 || (list.size > 1 && !opened && dx > 0 && dx < small.x / 2 + 38)
@@ -849,7 +1143,7 @@ internal class Island(private val context: Context, private val home: Home) {
   /** The pill gives a little under the finger. [x]: where that is, in pixels. */
   fun held(down: Boolean, x: Float = cx * u) {
     main.removeCallbacks(hold)
-    if (opened || list.isEmpty()) return
+    if (opened || pose == Pose.PAGE || list.isEmpty()) return
     puff.go(if (down) -0.35f else 0f)
     // Where a tap opens the app itself, touch and hold opens the card.
     if (down && look.tap == "app" && !shy) {
@@ -873,7 +1167,7 @@ internal class Island(private val context: Context, private val home: Home) {
   /** A tap on the small pill, or on the round one beside it. */
   fun tap(x: Float) {
     held(false)
-    if (opened || list.isEmpty()) return
+    if (opened || pose == Pose.PAGE || list.isEmpty()) return
     if (shy) {
       // On the lock screen there is no card, but the way back to a call.
       if (calls) list[0].open?.invoke()
@@ -882,12 +1176,14 @@ internal class Island(private val context: Context, private val home: Home) {
     home.felt()
     val a = under(x)
     val way = a?.open
-    if (look.tap == "app" && way != null) way() else open(a)
+    if (look.tap == "app" && way != null) {
+      if (!home.grows(a, true, way)) way()
+    } else open(a)
   }
 
   /** The part of the screen it is to be touched in now, in pixels; null: all of it. */
   fun area(): RectF? {
-    if (opened) return null
+    if (opened || pose == Pose.PAGE) return null
     val right = if (list.size > 1) small.goal / 2 + 38 else w.goal / 2
     return RectF((cx - w.goal / 2) * u, 0f, (cx + right) * u, (top + h.goal + 4) * u)
   }
@@ -983,12 +1279,16 @@ internal class Island(private val context: Context, private val home: Home) {
       }
       key >= 0 -> {
         home.felt()
-        a.keys.getOrNull(key)?.press?.invoke()
+        // Answered here, the call screen comes out of the card too.
+        a.keys.getOrNull(key)?.let { if (!it.green || !a.rings || !home.grows(a, false, it.press)) it.press() }
       }
       // The top of the card is the way into the app.
       still && y < (if (a.music) 86 else 70) -> {
-        close()
-        a.open?.invoke()
+        val way = a.open
+        if (way == null || !home.grows(a, true, way)) {
+          close()
+          way?.invoke()
+        }
       }
       else -> go(Pose.CARD)
     }
@@ -1003,6 +1303,10 @@ internal class Island(private val context: Context, private val home: Home) {
     /** How long another song's cover takes to come. */
     const val TURN_MS = 260L
     const val HOLD_MS = 380L
+    /** How quick a whole page is. */
+    const val PAGE_WIDE = 12.5f
+    const val PAGE_TALL = 11f
+    const val FORGOTTEN_MS = 5000L
     val FAINT = Color.argb(56, 255, 255, 255)
     val RING = Color.argb(66, 255, 255, 255)
     val KEY = Color.argb(38, 255, 255, 255)

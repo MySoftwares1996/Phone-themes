@@ -28,6 +28,8 @@ class InCallActivity : ReactActivity() {
         com.mysoftwares.dialer.diag.StallWatch.start()
         CallNotifier.screenShowing = true
         CallNotifier.left = false
+        behind = false
+        updateProximity()
         com.mysoftwares.dialer.DialerFront.show("incall")
         CallNotifier.update(this) // the banner goes away: the call screen is already showing
     }
@@ -44,6 +46,18 @@ class InCallActivity : ReactActivity() {
             super.onPause()
         } catch (e: AssertionError) {
             android.util.Log.w("PhoneThemes", "Paused out of order: ${e.message}")
+        }
+    }
+
+    /** The call is in the pill, and something else is on the screen: a finger at the pill must not blank it. */
+    private var behind = false
+
+    override fun onStop() {
+        super.onStop()
+        // Also as the power button puts the phone to sleep: that changes nothing.
+        if (getSystemService(PowerManager::class.java).isInteractive) {
+            behind = true
+            updateProximity()
         }
     }
 
@@ -87,7 +101,7 @@ class InCallActivity : ReactActivity() {
         // Only blank the screen once the route is KNOWN to be the earpiece: assuming it while the audio state
         // is still unknown turned the display off (and froze the call screen) on speaker/Bluetooth calls.
         val route = CallManager.audio.value?.route
-        val want = ui != null && route == CallAudioState.ROUTE_EARPIECE &&
+        val want = ui != null && !behind && route == CallAudioState.ROUTE_EARPIECE &&
             (ui.state == Call.STATE_ACTIVE || ui.state == Call.STATE_DIALING || ui.state == Call.STATE_CONNECTING)
         val pm = getSystemService(PowerManager::class.java)
         if (want && proximity == null && pm.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {

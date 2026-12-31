@@ -245,12 +245,14 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
   /** As far down as the pill reaches, and no further. */
   private fun reach(large: Boolean = island.large): Int {
     val foot = ceil((view?.middle ?: middle(camera())) + (PILL_HALF + PILL_EDGE + 2) * barUnit(size.bar, density)).toInt()
+    if (island.whole) return size.tall
     return maxOf(size.bar, foot, if (large) size.bar / 2 + (LARGE_DP * density).toInt() else 0)
   }
 
   private fun add(): StatusStripView? {
     val made = StatusStripView(service, island)
     made.bar = size.bar
+    made.tall = size.tall
     made.now = readings.now
     made.useful = room.list
     made.look = look
@@ -308,6 +310,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
 
   override fun running(acts: List<Act>, quiet: Boolean) {
     all = acts
+    if (acts.none { it.call }) CallFlight.none()
     show(quiet)
   }
 
@@ -340,6 +343,53 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
 
   override fun felt() {
     view?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+  }
+
+  // ---- The call screen in the pill (CallFlight) ----
+
+  /** The pill is there to be seen, and may move. */
+  val flies: Boolean
+    get() = view != null && mode != Mode.AWAY && !curtain && !StandBy.on && upright() && lit() && !locked() &&
+      SystemClock.uptimeMillis() >= frozenUntil && Build.VERSION.SDK_INT >= 26 && ValueAnimator.areAnimatorsEnabled()
+  val backed: Boolean get() = island.backed
+
+  /** Laid over the screen; [drawn] once it is seen there. */
+  fun holds(page: Island.Page, behind: Bitmap?, dark: Boolean, part: Float, drawn: () -> Unit): Boolean {
+    val v = view
+    if (v == null || !flies || island.shy) return false
+    island.holds(page, behind, dark, part)
+    var done = false
+    val once = {
+      if (!done) {
+        done = true
+        drawn()
+      }
+    }
+    // The window has to be as tall as the screen first: before that, part of the page would be seen to go.
+    fun look() {
+      if (Build.VERSION.SDK_INT < 29 || done || !v.isAttachedToWindow) return
+      v.viewTreeObserver.registerFrameCommitCallback { main.post { if (v.height >= size.tall) once() else look() } }
+      v.invalidate()
+    }
+    look()
+    main.postDelayed(once, 150)
+    v.invalidate()
+    return true
+  }
+
+  fun pulls(up: Float) = island.pulls(up)
+  fun stays() = island.stays()
+  fun lands() = island.lands()
+  fun bares() = island.bares()
+  fun clears() = island.clears()
+
+  override fun grows(a: Act, same: Boolean, then: () -> Unit): Boolean {
+    if (!flies || island.shy || !CallFlight.opens(a)) return false
+    island.grows(a, CallFlight.pageOf(a, same)) {
+      then()
+      CallFlight.awaited(same && a.rings)
+    }
+    return true
   }
 
   /** What runs is read again, as something about it has changed that no notification tells. */
@@ -375,7 +425,7 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
     val strips = prefs.getString("setting:${TopSwipe.SETTING}", "on") != "off"
     val v = view
     // On the lock screen only a call can be touched: that leads back to it.
-    val here = if (island.shy) v?.upright == true && island.calls else island.opened || !strips
+    val here = if (island.shy) v?.upright == true && island.calls else island.opened || island.growing || (!strips && !island.whole)
     val on = v != null && mode != Mode.AWAY && !island.empty && here
     if (!on || anew) {
       pad?.let { runCatching { windows.removeViewImmediate(it) } }

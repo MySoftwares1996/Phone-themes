@@ -13,7 +13,7 @@ import {useSpamFlags} from '../spamFlags';
 import {Icon, IconName} from '../components/Icon';
 import {Tap} from '../components/Tap';
 import {ActionSheet, Glass, Grad, RoundBtn, Sheet, useLoop} from '../components/ui';
-import {ON, INK, DIM, Caller, Capsule, capText, useSize, endCall, simName} from './shared';
+import {ON, INK, DIM, Caller, Capsule, capText, useSize, endCall, simName, useTowardsPill} from './shared';
 
 const QUICK_REPLIES = ["Can't talk now. I'll call you back.", "I'm on my way.", "I'm in a meeting.", 'Call me later?'];
 
@@ -24,6 +24,7 @@ export function Ringing({ui}: {ui: CallUi}) {
   const [reply, setReply] = useState(false);
   const [remind, setRemind] = useState(false);
   const [custom, setCustom] = useState('');
+  const up = useTowardsPill(reply || remind);
   const has = !isBlankNumber(ui.number);
   const region = has && !ui.name ? describeNumber(ui.number) : null;
   const isSpam = useSpamFlags(has && !ui.name ? [ui.number] : []);
@@ -54,7 +55,7 @@ export function Ringing({ui}: {ui: CallUi}) {
   );
 
   return (
-    <View style={{flex: 1, justifyContent: 'space-between'}}>
+    <View {...up} style={{flex: 1, justifyContent: 'space-between'}}>
       <Caller
         ui={ui}
         ringing
