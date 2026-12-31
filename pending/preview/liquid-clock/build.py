@@ -46,9 +46,9 @@ walls = []
 for key, name in WALLS:
     back = Image.open(repo / f'assets/wallpapers/{key}-back.webp').convert('RGBA')
     front = Image.open(repo / f'assets/wallpapers/{key}-front.webp').convert('RGBA').resize(back.size)
-    whole = Image.alpha_composite(back, front).convert('RGB').resize((360, 936))
+    whole = Image.alpha_composite(back, front).convert('RGB').resize((600, 1560), Image.LANCZOS)
     out = io.BytesIO()
-    whole.save(out, 'JPEG', quality=72)
+    whole.save(out, 'JPEG', quality=80)
     found = hues(whole)
     soft = io.BytesIO()
     whole.resize((90, 234)).filter(ImageFilter.GaussianBlur(9)).point(lambda v: v * 0.62).save(soft, 'JPEG', quality=80)
@@ -69,7 +69,7 @@ glyphs = {}
 for ch in '0123456789:':
     glyphs[ch] = face[ch]
 
-page = (pathlib.Path(__file__).parent / 'page.html').read_text()
+page = (pathlib.Path(__file__).parent / (sys.argv[2] if len(sys.argv) > 2 else 'page.html')).read_text()
 page = page.replace('/*WALLS*/[]', json.dumps(walls)).replace('/*GLYPHS*/{}', json.dumps(glyphs))
 pathlib.Path(sys.argv[1]).write_text(page)
 for w in walls:

@@ -17,8 +17,11 @@ Parked now: `pill-flights-stopwatch-film.patch`, for the next APK; it is not bui
   a wrong colour of the bar, the Phone app's card standing still at half size, the recorder's cut text in the Notification Center.
 - Not changed: the battery's per cent leaves when a second circle stands beside the pill (no room); Back out of Messages has black edges (the phone's own movement).
 
-Preview waiting for the owner's choice: `preview/liquid-clock` (the owner, 31 Dec, 11:28 pm: "I need liquid glass front I need"), four looks of a Liquid Glass clock. Looks 1 to 3
-can go by air (the shine as pictures per figure, laid over the coloured outline); look 4 bends the wallpaper behind the figures and needs an APK.
+Preview waiting for the owner's choice: `preview/liquid-clock` (the owner, 31 Dec, 11:28 pm: "I need liquid glass front I need"). The first four looks (`page.html`) were too
+little for the owner ("Liquid glass is not full, improve more"), so now `full.html`, looks 5 to 8: Full glass, Water drop, Soft frost, Prism. A shader draws the figures from a field of distances:
+it bends the wallpaper, parts its colours at the edge, mirrors what stands round it, has a light that moves and lets one minute flow into the next; "Fullness" makes the figures thicker.
+On the phone this is the same shader as AGSL (`RuntimeShader`) in a view of our own, with the wallpaper's picture and the figures' field handed in: native, so it needs an APK. The light would follow the
+phone's tilt while the screen is on. The Notification Center lies over whatever app is open: there it can bend the blurred picture it already has, else the home picture. To build: `python3 build.py OUT.html full.html`.
 
 **The APK the owner has**: run 53008907835, artifact 18348486460, fingerprint cf710d0a (valid to 30 Jan 2027): the call screen goes into the pill and comes out of its bar. Air updates
 from here reach only this one.
