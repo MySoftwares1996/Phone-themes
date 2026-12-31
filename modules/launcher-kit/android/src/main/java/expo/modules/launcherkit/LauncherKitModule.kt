@@ -158,7 +158,11 @@ class LauncherKitModule : Module() {
     notesWait = false
     runCatching { sendEvent("onNotificationsChanged") }
   }
-  private val sendStatus = Runnable { runCatching { sendEvent("onStatusChanged") } }
+  private val sendStatus = Runnable {
+    runCatching { sendEvent("onStatusChanged") }
+    // A new battery level stands on the home screen: the kept picture of it is taken anew, or the old level shows for a moment.
+    runCatching { RecentApps.rests(900) }
+  }
   /** Light or dark while the launcher is in front (by the clock, or the switch in its own Control Center): nothing else tells its pages. */
   private val looks = object : android.content.ComponentCallbacks {
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
@@ -994,6 +998,11 @@ class LauncherKitModule : Module() {
     /** Small persistent key-value store for launcher settings. */
     Function("getSetting") { key: String ->
       prefs().getString(SETTINGS_PREFIX + key, null)
+    }
+
+    /** The App Library or Search lies over the home screen, or has gone (see `RecentApps.covered`). */
+    Function("setHomeCovered") { covered: Boolean ->
+      Handler(Looper.getMainLooper()).post { runCatching { RecentApps.covered(covered) } }
     }
 
     Function("setSetting") { key: String, value: String ->

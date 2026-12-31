@@ -58,8 +58,11 @@ object HomeWallpaper {
   private fun due(context: Context): String? =
     prefs(context).getString("key", null)?.takeIf { it.isNotEmpty() && it != prefs(context).getString("set", null) && refusals < MOST_REFUSALS }
 
+  private fun wanted(context: Context) = !prefs(context).getString("key", null).isNullOrEmpty()
+
   private fun watch(context: Context) {
-    if (watching || due(context) == null) return
+    // Watched though nothing is due: with "Every unlock" the next picture is told just after the screen has gone off.
+    if (watching || !wanted(context)) return
     watching = runCatching {
       ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
         override fun onReceive(from: Context?, intent: Intent?) = dark(context)
@@ -71,7 +74,8 @@ object HomeWallpaper {
   private val HANGS = Any()
 
   private fun dark(context: Context) {
-    if (due(context) == null) return
+    // What is to hang is asked after the wait, not now: the next turn's picture is told during it.
+    if (!wanted(context)) return
     // The phone would fall asleep before that, and go on with it as it is woken.
     val awake = runCatching {
       context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "phonethemes:wallpaper").apply { setReferenceCounted(false); acquire(MOST_MS) }

@@ -554,6 +554,8 @@ internal object RecentApps : RecentsView.Owner {
     waiting = false
     main.removeCallbacks(rested)
     val at = turn
+    // A finger quicker than the picture could be opened: a moment for it now is better than half a second without it.
+    if (homeWas == null) homeKept?.let { kept -> if (service?.let(::lies) == false) homeWas = opened(kept) }
     val picture = homeWas?.takeIf { service?.let { own -> tune(own).optBoolean("homePicture", true) } == true }
     // The app may have gone already: nothing is to be seen through this.
     if (picture != null) view?.let { it.animate().cancel(); it.alpha = 1f }
@@ -726,6 +728,14 @@ internal object RecentApps : RecentsView.Owner {
     main.postDelayed(makeReady, after)
   }
 
+  /** The App Library or Search lies over the home screen: no picture of that is "the home screen". */
+  private var covered = false
+  fun covered(yes: Boolean) {
+    if (covered == yes) return
+    covered = yes
+    if (!yes) rests()
+  }
+
   private val makeReady = Runnable {
     val own = LockScreenService.instance ?: return@Runnable
     if (state != State.AWAY || !RecentsOverride.isOn(own) || !works(own) || locked(own) || !tune(own).optBoolean("ready", true)) return@Runnable
@@ -733,6 +743,7 @@ internal object RecentApps : RecentsView.Owner {
     val screen = OwnScreens.front?.takeIf { atHome() && it.hasWindowFocus() }
     val page = screen?.window?.peekDecorView()
     if (screen == null || page == null) { ahead = null; return@Runnable }
+    if (covered) return@Runnable
     copy(screen, { small -> homeKept = small }) { if (atHome()) ahead = it }
   }
 
@@ -760,7 +771,7 @@ internal object RecentApps : RecentsView.Owner {
             // On the graphics chip before it is drawn: the first picture is then as quick as any other.
             val fast = runCatching { copy.copy(Bitmap.Config.HARDWARE, false) }.getOrNull() ?: copy
             main.post {
-              if (at == turn && fromHome && !growing) homeWas = fast
+              if (at == turn && fromHome && !growing && !covered) homeWas = fast
               if (at == turn && (state == State.READY || (growing || state == State.PEEK) && SystemClock.uptimeMillis() - began < tune(activity).optLong("late", LATE))) { view?.shows(fast); then() }
             }
           }
@@ -1378,7 +1389,8 @@ internal object RecentApps : RecentsView.Owner {
       view?.showsHome(homeWas!!)
     } else {
       still()
-      view?.sink()
+      // The phone's own list may lie under this one: then this stays as it is until the home screen is there (`clear`).
+      if (!beneath) view?.sink()
     }
     if (atHome() && !beneath && page == null) { expected = null; return clear() }
     // It takes a moment until the home screen has drawn itself under this one.
@@ -1399,6 +1411,7 @@ internal object RecentApps : RecentsView.Owner {
       return
     }
     lowers()
+    if (beneath) view?.sink()
     view?.clear { if (at == turn) remove() }
     main.postDelayed({ if (at == turn) remove() }, 1500)
   }
@@ -1412,10 +1425,12 @@ internal object RecentApps : RecentsView.Owner {
     val kept = homeKept ?: return
     if (lies(own)) return
     painter.execute {
-      val picture = runCatching { BitmapFactory.decodeByteArray(kept, 0, kept.size)?.let { it.copy(Bitmap.Config.HARDWARE, false) ?: it } }.getOrNull() ?: return@execute
+      val picture = opened(kept) ?: return@execute
       main.post { if (at == turn && homeWas == null) homeWas = picture }
     }
   }
+  private fun opened(kept: ByteArray): Bitmap? =
+    runCatching { BitmapFactory.decodeByteArray(kept, 0, kept.size)?.let { it.copy(Bitmap.Config.HARDWARE, false) ?: it } }.getOrNull()
   /** What was tapped on that picture, before the home screen itself was there. */
   private var tapped: Pair<Float, Float>? = null
   override fun tapped(x: Float, y: Float) { if (state == State.LEAVES && expected == HOME) tapped = x to y }
@@ -1442,7 +1457,8 @@ internal object RecentApps : RecentsView.Owner {
       expected = null
       val at = turn
       // Drawn is not yet seen: out of an app the home screen needs a few pictures more, and is black until then.
-      if (fromHome) whenDrawn(screen) { if (at == turn) clear() } else seen(screen, at)
+      // Drawn under the phone's own list is not seen either.
+      if (fromHome && !beneath) whenDrawn(screen) { if (at == turn) clear() } else seen(screen, at)
     } else if (state == State.LEAVES && expected != null && expected == OwnApps.of(screen)) {
       val at = turn
       whenDrawn(screen) { if (at == turn) filledIn(screen, at) }
