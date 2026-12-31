@@ -1,0 +1,96 @@
+import { useId } from 'react';
+import { View } from 'react-native';
+import Svg, { ClipPath, Defs, G, LinearGradient, Path, Stop } from 'react-native-svg';
+
+import FACES from './faces.json';
+
+export type FaceId = keyof typeof FACES;
+export type Finish = 'glass' | 'solid' | 'fade' | 'outline' | 'neon' | 'duo';
+type Glyph = [number, string, number[]][];
+
+/** The outline of `text` from x = 0, its figures 1000 tall. `w`: 0 light to 1 heavy, where the face has both. */
+export function outline(face: FaceId, text: string, w = 0.6, tight = 0): { d: string[]; wide: number } | null {
+  const glyphs = FACES[face] as unknown as Record<string, Glyph>;
+  const d: string[] = [];
+  let x = 0;
+  for (const ch of text) {
+    if (ch === ' ') { x += 330; d.push(''); continue; }
+    const g = glyphs[ch];
+    if (!g) return null;
+    const [adv, cmds, a] = g[Math.min(g.length - 1, Math.round(w * (g.length - 1)))];
+    const at = (i: number) => a[i];
+    let i = 0, s = '';
+    for (const c of cmds) {
+      const n = c === 'Z' ? 0 : c === 'C' ? 3 : c === 'Q' ? 2 : 1;
+      s += c;
+      for (let k = 0; k < n; k++, i += 2) s += `${k ? ' ' : ''}${at(i) + Math.round(x)} ${at(i + 1)}`;
+    }
+    d.push(s);
+    x += adv - tight;
+  }
+  return { d, wide: x + tight };
+}
+
+/** Words or figures drawn as outlines, at most `height` tall (the figures) and `maxWidth` wide. `stretch`: taller by so much. */
+export function Face({ face, text, height, maxWidth, weight = 0.6, finish = 'solid', colors = ['#FFFFFF'], clarity = 0.3, stretch = 1, tight = 0, low = 60 }: {
+  face: FaceId; text: string; height: number; maxWidth: number; weight?: number; finish?: Finish; colors?: string[]; clarity?: number; stretch?: number; tight?: number; low?: number;
+}) {
+  const id = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const made = outline(face, text, weight, tight);
+  if (!made) return null;
+  const pad = finish === 'neon' ? 130 : 90;
+  const scale = Math.min(height / 1000, maxWidth / made.wide);
+  const w = made.wide + 2 * pad, h = 1000 + low + 2 * pad;
+  const all = made.d.join('');
+  const cut = text.includes(':') ? text.indexOf(':') : text.length;
+  const first = made.d.slice(0, cut + (finish === 'duo' ? 0 : 1)).join(''), rest = made.d.slice(cut).join('');
+  const main = colors[0];
+  const stops = (list: string[], alpha: (t: number) => number) => (list.length === 1 ? [list[0], list[0], list[0]] : list).map((c, i, l) => <Stop key={i} offset={`${i / (l.length - 1)}`} stopColor={c} stopOpacity={`${alpha(i / (l.length - 1))}`} />);
+  const down = { gradientUnits: 'userSpaceOnUse' as const, x1: '0', y1: '0', x2: '0', y2: '1000' };
+  // The light falls from the upper left; the far edge catches it again.
+  const slant = { gradientUnits: 'userSpaceOnUse' as const, x1: '0', y1: '0', x2: `${Math.min(made.wide, 1500)}`, y2: '1000' };
+  return (
+    <View style={{ width: w * scale, height: h * scale * stretch, margin: -pad * scale, marginBottom: (-pad - low) * scale }}>
+      <Svg width={w * scale} height={h * scale * stretch} viewBox={`${-pad} ${-pad} ${w} ${h}`} preserveAspectRatio="none">
+        <Defs>
+          <LinearGradient id={`f${id}`} {...down}>
+            {finish === 'glass' ? stops(colors, (t) => 0.3 + clarity * 0.6 + 0.22 * (2 * t - 1) ** 2 * (1 - clarity)) : finish === 'fade' ? stops(colors, (t) => 1 - 0.86 * t ** 1.5) : stops(colors, () => 1)}
+          </LinearGradient>
+          {finish === 'glass' && (
+            <LinearGradient id={`r${id}`} {...slant} spreadMethod="reflect">
+              <Stop offset="0" stopColor="#FFFFFF" stopOpacity="1" />
+              <Stop offset="0.3" stopColor="#FFFFFF" stopOpacity="0.5" />
+              <Stop offset="0.62" stopColor="#FFFFFF" stopOpacity="0.34" />
+              <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0.95" />
+            </LinearGradient>
+          )}
+          {finish === 'glass' && <ClipPath id={`c${id}`}><Path d={all} /></ClipPath>}
+        </Defs>
+        {finish === 'glass' ? (
+          <>
+            <Path d={all} fill={`url(#f${id})`} />
+            <G clipPath={`url(#c${id})`}>
+              <Path d={all} fill="none" stroke="#000000" strokeOpacity={0.03} strokeWidth={90} />
+              <Path d={all} fill="none" stroke="#FFFFFF" strokeOpacity={0.2} strokeWidth={60} />
+              <Path d={all} fill="none" stroke={`url(#r${id})`} strokeWidth={26} />
+            </G>
+          </>
+        ) : finish === 'outline' ? (
+          <Path d={all} fill="none" stroke={`url(#f${id})`} strokeWidth={26} strokeLinejoin="round" />
+        ) : finish === 'neon' ? (
+          <>
+            {[[230, 0.05], [170, 0.07], [115, 0.1], [70, 0.16], [34, 0.4]].map(([s, o]) => <Path key={s} d={all} fill="none" stroke={main} strokeOpacity={o} strokeWidth={s} strokeLinejoin="round" />)}
+            <Path d={all} fill="#FFFFFF" />
+          </>
+        ) : finish === 'duo' ? (
+          <>
+            <Path d={first} fill="#FFFFFF" />
+            <Path d={rest} fill={`url(#f${id})`} />
+          </>
+        ) : (
+          <Path d={all} fill={`url(#f${id})`} />
+        )}
+      </Svg>
+    </View>
+  );
+}

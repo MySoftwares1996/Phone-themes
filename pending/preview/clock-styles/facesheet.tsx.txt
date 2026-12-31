@@ -1,0 +1,44 @@
+import { createRoot } from 'react-dom/client';
+import { Face, type FaceId, type Finish } from '@app/src/lockscreen/Face';
+const P: Record<string, string[]> = { white: ['#FFFFFF'], sky: ['#9CC9FF'], lilac: ['#CFCAF7'], gold: ['#FFE27A'], sunset: ['#FFB36B', '#FF6F91', '#C86BFF'], mint: ['#B6F0C2'], rose: ['#FFB3C7'], peach: ['#FFD9A8'], cyan: ['#22CCFF'], ice: ['#FFFFFF', '#9CC9FF'] };
+const FACES: [FaceId, string, Finish, string][] = [['classic', 'white', 'glass', 'Classic'], ['soft', 'lilac', 'glass', 'Soft'], ['tall', 'white', 'glass', 'Tall'], ['wide', 'ice', 'glass', 'Wide'], ['serif', 'white', 'solid', 'Serif'], ['slab', 'white', 'glass', 'Slab'], ['stencil', 'gold', 'solid', 'Stencil'], ['bubble', 'rose', 'glass', 'Bubble'],
+  ['deco', 'white', 'fade', 'Deco'], ['lines', 'sunset', 'solid', 'Lines'], ['tube', 'cyan', 'neon', 'Tube'], ['dots', 'white', 'solid', 'Dots'], ['swing', 'sunset', 'solid', 'Swing'], ['brush', 'mint', 'solid', 'Brush'], ['hindi', 'white', 'glass', 'Hindi'], ['telugu', 'gold', 'solid', 'Telugu']];
+const W = ['burgundy', 'dusk', 'berry', 'copper', 'coral', 'dawn', 'black'];
+const bg = (n: string, k = 'small', at = 'center 40%') => ({ backgroundImage: `url(wp/${n}-${k}.webp)`, backgroundSize: 'cover', backgroundPosition: at });
+const box = { borderRadius: 22, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' } as const;
+const T = ({ c, s = 12, w = 600, o = 1 }: any) => <span style={{ color: '#fff', font: `${w} ${s}px R`, opacity: o, textShadow: '0 1px 4px rgba(0,0,0,.4)' }}>{c}</span>;
+const Name = ({ c }: any) => <div style={{ textAlign: 'center', font: '500 15px R', color: '#45424f', marginTop: 7 }}>{c}</div>;
+const glass = { background: 'linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.12))', boxShadow: 'inset 0 1px 1px rgba(255,255,255,.55), inset 0 0 0 .6px rgba(255,255,255,.25)' };
+const Word = ({ face, t, h, max = 220, k = 'solid', c = ['#FFFFFF'], w = 0.6 }: any) => <Face face={face} text={t} height={h} maxWidth={max} finish={k} colors={c} weight={w} low={300} />;
+const Phone = ({ wp, children, name, front }: any) => <div><div style={{ ...box, width: 248, height: 520, borderRadius: 34, ...bg(wp, 'back', 'center'), flexDirection: 'column', justifyContent: 'flex-start' }}>
+  <div style={{ position: 'absolute', top: 10, left: 87, width: 74, height: 20, borderRadius: 10, background: '#000' }} />{children}{front && <img src={`wp/${wp}-front.webp`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+  <div style={{ position: 'absolute', bottom: 18, left: 26, right: 26, display: 'flex', justifyContent: 'space-between' }}>{[0, 1].map((i) => <div key={i} style={{ width: 38, height: 38, borderRadius: 19, ...glass }} />)}</div></div><Name c={name} /></div>;
+const Leaf = ({ face }: any) => <div style={{ width: 46, height: 50, borderRadius: 13, overflow: 'hidden', background: 'rgba(255,255,255,.9)', textAlign: 'center' }}><div style={{ background: '#FF453A', height: 15, font: '700 10px/15px R', color: '#fff', letterSpacing: 1 }}>THU</div><div style={{ display: 'flex', justifyContent: 'center', marginTop: 8 }}><Face face={face} text="31" height={20} maxWidth={40} colors={['#1b1a20']} weight={0.8} /></div></div>;
+const H = ({ c, p }: any) => <><h2 style={{ font: '700 25px R', margin: '34px 0 4px', color: '#1b1a20' }}>{c}</h2><p style={{ font: '400 17px R', margin: '0 0 14px', color: '#5b5864' }}>{p}</p></>;
+const col = { display: 'flex', flexDirection: 'column', alignItems: 'center' } as const;
+createRoot(document.getElementById('root')!).render(<div style={{ width: 784, padding: '8px 8px 26px' }}>
+  <h1 style={{ font: '700 34px R', margin: '18px 0 0', color: '#1b1a20' }}>New clock and date styles</h1>
+  <H c="1. On the lock screen" p="Big, in two lines, or small beside the date as in iOS 27." />
+  <div style={{ display: 'flex', gap: 20 }}>
+    <Phone wp="coral" name="Big, behind the picture" front><div style={{ ...col, marginTop: 46, gap: 12 }}><Word face="tall" t="Thursday 31" h={15} w={0.7} /><Face face="tall" text="10:28" height={112} maxWidth={216} stretch={1.35} finish="glass" clarity={0.55} weight={1} /></div></Phone>
+    <Phone wp="dusk" name="Two lines"><div style={{ ...col, marginTop: 50, gap: 14 }}><Word face="bubble" t="Thu, 31 Dec" h={14} /><div style={{ ...col, gap: 14 }}><Face face="bubble" text="10" height={112} maxWidth={200} colors={P.sunset} finish="solid" /><Face face="bubble" text="28" height={112} maxWidth={200} finish="glass" clarity={0.3} /></div></div></Phone>
+    <Phone wp="berry" name="Small, beside the date"><div style={{ display: 'flex', gap: 12, marginTop: 48, alignItems: 'flex-start' }}><Word face="classic" t="Thu, 31 Dec" h={14} w={0.45} /><Face face="classic" text="10:28" height={14} maxWidth={90} weight={0.85} /></div></Phone>
+  </div>
+  <H c="2. Sixteen clock faces" p="Each one with its own letters, for the date too. Thickness and height by slider." />
+  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 186px)', gap: '14px 13px' }}>
+    {FACES.map(([f, c, k, n], i) => <div key={f}><div style={{ ...box, height: 118, ...bg(W[i % W.length]) }}><Face face={f} text="10:28" height={f === 'tall' ? 62 : 70} maxWidth={150} finish={k} colors={P[c]} weight={k === 'glass' ? 0.8 : 0.6} clarity={0.42} stretch={f === 'tall' ? 1.4 : 1} /></div><Name c={n} /></div>)}
+  </div>
+  <H c="3. Six looks for every face" p="Glass has the slider from clear to solid." />
+  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 253px)', gap: '14px 13px' }}>
+    {([['glass', 'white', 'Glass'], ['solid', 'sunset', 'Colour'], ['fade', 'white', 'Fade'], ['outline', 'white', 'Outline'], ['neon', 'cyan', 'Neon'], ['duo', 'gold', 'Two colours']] as [Finish, string, string][]).map(([k, c, n], i) => <div key={k}><div style={{ ...box, height: 128, ...bg(W[(i * 2 + 3) % W.length]) }}><Face face="soft" text="10:28" height={84} maxWidth={210} finish={k} colors={P[c]} weight={k === 'neon' ? 0.1 : 0.75} clarity={0.35} /></div><Name c={n} /></div>)}
+  </div>
+  <H c="4. Six date styles" p="The date takes the letters of the clock." />
+  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 386px)', gap: '14px 12px' }}>
+    {([['Line', 'berry', <div style={{ ...col, gap: 12 }}><Word face="serif" t="Thu, 31 Dec" h={17} max={260} w={0.45} /><Face face="serif" text="10:28" height={74} maxWidth={260} finish="solid" weight={0.45} /></div>],
+      ['Big day', 'copper', <div style={{ ...col, gap: 13 }}><Word face="swing" t="Thursday" h={40} max={300} c={P.sunset} /><div style={{ display: 'flex', gap: 14, alignItems: 'center' }}><Word face="swing" t="31 December" h={13} max={200} /><Face face="swing" text="10:28" height={30} maxWidth={200} /></div></div>],
+      ['Calendar leaf', 'black', <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}><Leaf face="soft" /><Face face="soft" text="10:28" height={70} maxWidth={230} finish="glass" clarity={0.4} weight={0.75} /></div>],
+      ['Glass chip', 'dusk', <div style={{ ...col, gap: 13 }}><div style={{ ...glass, borderRadius: 18, padding: '9px 16px 10px', display: 'flex', gap: 10, alignItems: 'center' }}><Word face="wide" t="Thu 31 Dec" h={11} w={0.6} /><T c="27°" s={14} /></div><Face face="wide" text="10:28" height={62} maxWidth={270} finish="glass" clarity={0.35} weight={0.7} /></div>],
+      ['Beside the clock', 'dawn', <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}><Face face="stencil" text="10:28" height={78} maxWidth={200} finish="solid" colors={P.gold} /><div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}><Word face="stencil" t="Thu" h={22} c={P.gold} /><Word face="stencil" t="31 Dec" h={16} /></div></div>],
+      ['Small, as in iOS 27', 'burgundy', <div style={{ display: 'flex', gap: 14 }}><Word face="tube" t="Thu, 31 Dec" h={18} /><Face face="tube" text="10:28" height={18} maxWidth={100} colors={P.cyan} finish="neon" /></div>]] as [string, string, any][]).map(([n, w, e]) => <div key={n}><div style={{ ...box, height: 158, ...bg(w) }}>{e}</div><Name c={n} /></div>)}
+  </div>
+</div>);

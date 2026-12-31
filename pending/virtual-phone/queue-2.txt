@@ -1,4 +1,4 @@
-fit mend14 1
+copy-1 t_copy.py copy cards2 close1 both clean
 two-call3 callt.py alarm incoming locked missed goes
 open-cc1 cc2.py puts opens
 two-sw1 cc2.py switches record

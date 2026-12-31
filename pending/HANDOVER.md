@@ -10,7 +10,8 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
   (first section of `pending/README.md`), and its link goes to the owner. Everything native since then needs it; an air update from here would not reach the phones that have the APK of 30 Dec, 9:30 pm.
   - What still has to run: `queue-1.txt` and `queue-2.txt` of `pending/virtual-phone/` (as of the last save of the tools), then the repeats of all that failed only by slowness.
   - `t_grab.py` is the test for recent apps: `grab/Grab.java` stands in for ColorOS and keeps the finger at the foot to itself; "kind=all|deaf|mute|old" says what the launcher hears of it; every picture of a gesture is compared with one of the phone's own list.
-  - Asked of the owner and open: the look of the Bluetooth battery (1, 2 or 3).
+  - Done since: two copies of one app stand apart, Bluetooth battery beside the signal (look 1, the owner's choice); both only with the new APK.
+  - Shown to the owner and waiting for a yes: `preview/notifications/` (Snooze only for some apps, no Open and Clear, arrow only with buttons, every app's own buttons, swipe right in the small list, "more" at the right, internet speed on the battery side) and `preview/clock-styles/` (new clock and date styles). Neither is in the app.
 - **Newest APK** (30 Dec, 9:30 pm; "Start apk as of now complete with completed as of now items"): run 52784976126 (`05a9fc1`), artifact 18255674006, fingerprint `4c9bf0d67bb48d9fa0cc3c580c802926732fb2ac`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52784976126/artifacts/18255674006 . New in it: Photos widget, move and zoom, Hidden folder, double tap to lock, the pill that stays small, and all mends of the complete test up to then (top of `pending/README.md`).
   The complete test was about half done. Air updates from this branch now reach only a phone that has this APK, as long as the native code stays the same.

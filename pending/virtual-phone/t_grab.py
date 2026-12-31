@@ -13,7 +13,13 @@ def grab(low=24,after=0,rest=4800):
     global GR
     ungrab(); subprocess.run(ADB+['push',S+'/grab/grab.dex','/data/local/tmp/grab.dex'],capture_output=True)
     GR=subprocess.Popen(ADB+['shell',f"su 0 sh -c 'CLASSPATH=/data/local/tmp/grab.dex exec app_process / Grab {low} {after} {rest}'"],stdout=open(OUT,'w'),stderr=subprocess.STDOUT)
-    ok=until(lambda: 'ready' in open(OUT).read(),90); print(open(OUT).read().strip()[-200:]); return ok
+    ok=until(lambda: 'ready' in open(OUT).read(),90); print(open(OUT).read().strip()[-200:])
+    # The phone may end it as it starts: once more, for without it nothing is tested.
+    if not ok:
+        time.sleep(5); GR=subprocess.Popen(ADB+['shell',f"su 0 sh -c 'CLASSPATH=/data/local/tmp/grab.dex exec app_process / Grab {low} {after} {rest}'"],stdout=open(OUT,'w'),stderr=subprocess.STDOUT)
+        ok=until(lambda: 'ready' in open(OUT).read(),120); print('once more',ok,open(OUT).read().strip()[-200:])
+        if not ok: print('Error: no stand-in finger program'); sys.exit(1)
+    return ok
 def grabs(n=4): return ' / '.join(open(OUT).read().strip().splitlines()[-n:])
 def ready(kind=None):
     """The list in the place of the phone's own, hearing as this kind of phone lets it."""
@@ -84,7 +90,12 @@ def flick_(b,name,want,to=420,ms=130):
 def leave(): sh('input keyevent KEYCODE_HOME'); until(lambda: not ours() and 'MainActivity' in top(),60); time.sleep(3)
 def openapp(a='com.example.pillbox/.Front'):
     # A large app goes on loading for a while: on a real phone that is over before a finger is back at the foot.
-    leave(); sh(f'cmd activity start-activity -n {a} >/dev/null'); front(a.split('/')[0],60); time.sleep(20 if 'settings' in a else 6)
+    leave()
+    for k in range(4):
+        sh(f'cmd activity start-activity -n {a} >/dev/null'); front(a.split('/')[0],60); time.sleep(20 if 'settings' in a else 6)
+        # A key for Home that this slow phone kept back while nothing had the focus takes it away again.
+        if a.split('/')[0] in top(): return
+        print('not in front any more',a,top()[-40:],flush=True)
 def home_():
     b=Sheet(f'grab-{KIND}-home',9); leave(); hold_(b,'home, up and rest'); leave(); hold_(b,'home again, at once'); flick_(b,'a flick in the list','home'); leave(); flick_(b,'home, a flick','home'); b.save()
 def app_():
