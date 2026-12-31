@@ -16,8 +16,8 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
   - The Control Center's page signs at the top, with swipes: the owner's yes on 31 Dec ("Add Control Center buttons, and preview all five ideas"), in the code, sent by air to the APK of 31 Dec.
   - The five ideas (`preview/five-ideas/README.md`) have the owner's yes. By air (sent 31 Dec, 11:07 am, run 52909455014, `f34a2ba`): Copy code, Undo, the clock's colour, the easier swipe up. Written and parked for an APK, and the owner is asked first: Extra dim, low battery in the pill, the sturdier swipe up (`extra-dim-low-battery-lock-swipe.patch`).
   - Of the copies: `t_copy.py` failed on the slow virtual phone (front card, back to the copy, closing it); not known whether by slowness. Repeat it first.
-- **Newest APK of all** (1 Jan 2027, "Add the glass clock and build APK"): run @RUN@, artifact @ART@, fingerprint `ee9c973b1031d96d118558aff797a0e21e89baa8`:
-  https://github.com/MySoftwares1996/Phone-themes/actions/runs/@RUN@/artifacts/@ART@ . New in it: the Liquid Glass clock and what was parked before (top of `README.md`). Nothing is parked.
+- **Newest APK of all** (1 Jan 2027, "Add the glass clock and build APK"): run 53024623961, artifact 18355047503, fingerprint `ee9c973b1031d96d118558aff797a0e21e89baa8`:
+  https://github.com/MySoftwares1996/Phone-themes/actions/runs/53024623961/artifacts/18355047503 . New in it: the Liquid Glass clock and what was parked before (top of `README.md`). Nothing is parked.
 - **The APK before it** (31 Dec, evening; installed by the owner): run 53008907835 (`c0f57f0`), artifact 18348486460, fingerprint `cf710d0ab326d19380064e76323978da37bd8b61`.
 - **An older APK** (31 Dec, about 11:10 am; "Yes, build the APK and give me the download link"): run 52910368578 (`fda209f`), artifact 18307676613, fingerprint `edb1f7721b3ba047851480a93e445a252dbd551b`:
   https://github.com/MySoftwares1996/Phone-themes/actions/runs/52910368578/artifacts/18307676613 . Computer checks only. New in it: Extra dim, low battery in the pill, the sturdier swipe up (what was parked before).

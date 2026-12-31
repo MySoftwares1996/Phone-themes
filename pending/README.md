@@ -7,7 +7,7 @@ The owner, 31 Dec: "If any apk is required include next build itself." The APK i
 
 Parked now: nothing.
 
-**The newest APK** (the owner, 1 Jan 2027, ~00:40 am: "Add the glass clock and build APK"): run @RUN@, artifact @ART@, fingerprint ee9c973b1031d96d118558aff797a0e21e89baa8. Air updates from here reach only this one.
+**The newest APK** (the owner, 1 Jan 2027, ~00:40 am: "Add the glass clock and build APK"): run 53024623961, artifact 18355047503, fingerprint ee9c973b1031d96d118558aff797a0e21e89baa8. Air updates from here reach only this one.
 Tried on the computer only (Kotlin compiles, Robolectric, `scripts/check.sh`), nothing of it on a phone.
 
 - **Liquid Glass clock** (`LiquidGlass.kt`: the view, its shader and the light; `GlassField.kt`: the shape as distances; `src/lockscreen/LiquidGlass.tsx`, `figures.ts`). The approved look of `preview/liquid-clock/ios.html`, written over as AGSL.
