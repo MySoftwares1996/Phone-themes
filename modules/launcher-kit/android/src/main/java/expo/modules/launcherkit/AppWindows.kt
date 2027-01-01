@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.res.Resources
 import android.graphics.Rect
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -14,6 +15,8 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import java.util.concurrent.Executors
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 /**
@@ -150,6 +153,17 @@ internal object AppWindows {
 
   fun tell(service: AccessibilityService, words: String) = main.post { runCatching { Toast.makeText(service, words, Toast.LENGTH_LONG).show() } }
 
+  /**
+   * Beside another app Android opens one only for a page, never for a service: from Android 12L on it passes over that wish, and
+   * the app comes as a whole. The home screen asks for it, which lies behind everything.
+   */
+  private fun asked(service: AccessibilityService, intent: Intent, how: Bundle) {
+    val page = OwnScreens.homePage ?: return service.startActivity(intent, how)
+    val asks = FutureTask { page.startActivity(intent, how) }
+    main.post(asks)
+    asks.get((4000 * patience).toLong(), TimeUnit.MILLISECONDS)
+  }
+
   private fun start(service: AccessibilityService, app: Recent, mode: Int, place: Rect?, more: Int = 0): Boolean = runCatching {
     val options = ActivityOptions.makeCustomAnimation(service, 0, 0)
     if (place != null && Build.VERSION.SDK_INT >= 24) options.launchBounds = place
@@ -157,9 +171,8 @@ internal object AppWindows {
     if (mode != 0) how.putInt("android.activity.windowingMode", mode)
     if (Copies.isOne(app.name)) return Copies.start(service, app.name, how)
     val intent = RecentList.opener(service, app.name) ?: return false
-    if (more != 0) intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or more
     Copies.opens(app.name)
-    service.startActivity(intent, how)
+    if (more == 0) service.startActivity(intent, how) else asked(service, intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or more), how)
   }.onFailure { Log.w(TAG, "recents: window mode $mode refused (${it.javaClass.simpleName})") }.isSuccess
 
   /** A slow phone takes longer for all of it: how many times (`recentsTune`). */
@@ -240,9 +253,9 @@ internal object AppWindows {
       },
     )
     val kept = service.getSharedPreferences("launcherkit_recents", android.content.Context.MODE_PRIVATE)
-    val best = RecentList.tune(service).optString("split").ifEmpty { kept.getString("split", null) ?: "beside" }
+    val best = RecentList.tune(service).optString("split").ifEmpty { kept.getString("splitWay", null) ?: "beside" }
     val way = ways.sortedBy { it.first != best }.firstOrNull { (_, go) -> runCatching(go).getOrDefault(false).also { open = false } }
-    if (way != null) kept.edit().putString("split", way.first).apply()
+    if (way != null) kept.edit().putString("splitWay", way.first).apply()
     Log.w(TAG, "recents: split screen ${way?.let { "by way of ${it.first}" } ?: "refused every way"}")
     main.post { done(way != null) }
   }

@@ -1548,6 +1548,8 @@ internal object RecentApps : RecentsView.Owner {
   /** This window lies over the phone's three buttons too: on the one for recent apps a tap is that button, pressed once more. */
   override fun beside(x: Float, y: Float) {
     val own = service
+    // The black pill with something in it, a call above all, lies over the list but hears no finger there: its card opens, as anywhere else.
+    OwnScreens.strip?.takeIf { it.press(x, y) }?.let { return it.tap(x) }
     if (own != null && HomeEdge.onKey(own, x, y)) pressed(own) else leave()
   }
 

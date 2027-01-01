@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useBackLayer } from '../../backStack';
@@ -58,6 +58,8 @@ const closeChoice = () => {
 
 /** The tick is seen moving to the new choice before the sheet goes. */
 const SEEN_MS = 170;
+/** One answer with the gap under it. */
+const STEP = 56;
 
 function Sheet({ question: q }: { question: Question }) {
   const insets = useSafeAreaInsets();
@@ -66,6 +68,16 @@ function Sheet({ question: q }: { question: Question }) {
   const [picked, setPicked] = useState(q.at);
   const leaving = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const list = useRef<ScrollViewInstance>(null);
+  const lies = useRef({ view: 0, content: 0, inUse: 0 });
+  const [tall, setTall] = useState<number>();
+  /** More answers than there is room for: the list ends in the middle of one, which says so, and the one in use is in view. */
+  const fit = (now: Partial<{ view: number; content: number; inUse: number }>) => {
+    const { view, content, inUse } = Object.assign(lies.current, now);
+    if (!view || content <= view + 1) return;
+    setTall((was) => was ?? space.md + (Math.floor((view - space.md) / STEP - 0.5) + 0.5) * STEP);
+    if (inUse > view - STEP) list.current?.scrollTo({ y: inUse - view / 2, animated: false });
+  };
   const close = useCallback(() => {
     if (leaving.current) return;
     leaving.current = true;
@@ -97,13 +109,22 @@ function Sheet({ question: q }: { question: Question }) {
       >
         <Text accessibilityRole="header" style={styles.title}>{q.title}</Text>
         {!!q.note && <Text style={styles.note}>{q.note}</Text>}
-        <ScrollView {...SOFT_SCROLL} showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
+        <ScrollView
+          ref={list}
+          {...SOFT_SCROLL}
+          showsVerticalScrollIndicator={false}
+          style={{ maxHeight: tall }}
+          contentContainerStyle={styles.list}
+          onLayout={(e) => fit({ view: e.nativeEvent.layout.height })}
+          onContentSizeChange={(_, content) => fit({ content })}
+        >
           {q.options.map((o, i) => (
             <Pressable
               key={i}
               accessibilityRole="radio"
               accessibilityLabel={o.name}
               accessibilityState={{ checked: i === picked, selected: i === picked }}
+              onLayout={i === q.at ? ({ nativeEvent: { layout } }) => fit({ inUse: layout.y + layout.height / 2 }) : undefined}
               onPress={() => pick(i)}
               style={({ pressed }) => [styles.option, (pressed || i === picked) && styles.on]}
             >

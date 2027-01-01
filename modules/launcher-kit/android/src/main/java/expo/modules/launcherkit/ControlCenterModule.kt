@@ -110,7 +110,8 @@ class ControlCenterModule : Module() {
     /** "ok", "needs_write", "needs_dnd", "dnd_elsewhere" or "failed": it says truthfully whether it happened. */
     Function("set") { name: String, value: Double -> set(name, value).also { asked = null } }
 
-    Function("openPage") { page: String -> open(pages(page)) }
+    // Android's own box with that switch may stand there already (stock Android, which opens one for Wi-Fi at a press).
+    Function("openPage") { page: String -> QuickTap.asking() || open(pages(page)) }
 
     Function("notificationAction") { key: String, index: Int, reply: String ->
       NotificationCenterService.act(appContext.currentActivity ?: context, key, index, reply)
@@ -290,7 +291,8 @@ class ControlCenterModule : Module() {
       // Only fills in the number: the person presses call.
       "emergency" -> start(Intent(Intent.ACTION_DIAL, Uri.parse("tel:112")))
       "bluetoothOn" ->
-        if (Build.VERSION.SDK_INT >= 31 && context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) "needs_bluetooth"
+        if (QuickTap.asking()) "ok"
+        else if (Build.VERSION.SDK_INT >= 31 && context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) "needs_bluetooth"
         else start(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
       "recordStart" ->
         if (Build.VERSION.SDK_INT < 29) "unsupported" else start(Intent(context, RecordConsentActivity::class.java))
