@@ -17,17 +17,36 @@ class LightSense(kept: String?) {
   private var last = Float.NaN
   private var even = Float.NaN
   private var evenAt = 0L
-  /** The light the screen is set for, and since when it has been brighter (1) or darker (-1) than that. */
+  /** The light the screen is set for. */
   private var set = Float.NaN
+  /** Since when it has been brighter (1) or darker (-1) than that, and since when by far (0: it is not). */
   private var side = 0
   private var since = 0L
+  private var farSince = 0L
+  /** Of what was read since half of that time: the reading nearest to [set]. */
+  private var mild = Float.NaN
+  /** When the screen came on. */
+  private var onAt = 0L
+  private var fresh = true
+  /** The change that was last taken was a great one: the screen follows at once, else so slowly that it is not seen. */
+  var great = true
+    private set
 
-  /** The screen has just come on: the first readings count at once, wherever the phone was before. */
+  /**
+   * The screen has just come on. What it was set for still holds: the phone comes out of a pocket or from under a hand, and the
+   * first readings are as dark as that.
+   */
   fun begin() {
     last = Float.NaN
     even = Float.NaN
-    set = Float.NaN
+    fresh = true
+    quiet()
+  }
+
+  private fun quiet() {
     side = 0
+    farSince = 0L
+    mild = Float.NaN
   }
 
   fun read(lux: Float, now: Long) {
@@ -38,6 +57,8 @@ class LightSense(kept: String?) {
       even = last
       evenAt = now
       since = now
+      if (fresh) onAt = now
+      fresh = false
     }
   }
 
@@ -48,31 +69,47 @@ class LightSense(kept: String?) {
     evenAt = now
   }
 
-  /** Whether the light has changed for good. `true`: the screen is to go to `bar()`. */
+  /**
+   * Whether the light has changed for good. `true`: the screen is to go to `bar()`. The same room gives very different readings: a
+   * hand, a shadow, the way the phone is held, and under some screens the screen's own page. So nothing moves until there is three to
+   * four times the light, or a quarter of it, and that stays.
+   */
   fun settle(now: Long): Boolean {
     if (even.isNaN()) return false
     step(now)
     if (set.isNaN()) {
       if (now - since < FIRST_MS) return false
-      return take()
+      return take(even, true)
     }
     val off = even - set
     val to = if (off > BRIGHTER) 1 else if (off < -DARKER) -1 else 0
+    if (to == 0) {
+      quiet()
+      return false
+    }
     if (to != side) {
+      quiet()
       side = to
       since = now
     }
-    if (to == 0) return false
-    // Out into the sun: at once. Into the dark: a little later, as a hand over the sensor is dark too.
-    val far = abs(off) > FAR
-    val wait = if (to > 0) (if (far) 200 else 700) else if (far) 1200 else 2200
-    if (now - since < wait) return false
-    return take()
+    if (abs(off) > FAR) { if (farSince == 0L) farSince = now } else farSince = 0L
+    val young = now - onAt < YOUNG_MS
+    val sun = to > 0 && even >= SUN_SOON
+    // Out into the sun or from the dark into a lit room: soon. Into the dark: later, as a hand over the sensor is dark too.
+    val soon = if (sun) 300L else if (to > 0) (if (young) 400L else 800L) else if (young) 2500L else 4000L
+    val slow = if (to > 0) (if (young) 2000L else 5000L) else if (young) 5000L else 10_000L
+    val far = farSince > 0L
+    val from = if (far) farSince else since
+    val wait = if (far) soon else slow
+    if (now - from >= wait / 2) mild = if (mild.isNaN()) even else if (to > 0) minOf(mild, even) else maxOf(mild, even)
+    if (now - from < wait) return false
+    return take(if (mild.isNaN()) even else mild, far)
   }
 
-  private fun take(): Boolean {
-    set = even
-    side = 0
+  private fun take(light: Float, far: Boolean): Boolean {
+    set = light
+    great = far
+    quiet()
     return true
   }
 
@@ -94,6 +131,9 @@ class LightSense(kept: String?) {
 
   /** The person moved the bar: right for this light from now on, and less so the more another light differs from it. */
   fun chosen(bar: Float): String {
+    // Their hand may shade the sensor just now: only a quite different light is a new one.
+    if (!set.isNaN() && !even.isNaN() && (even - set > BRIGHTER || set - even > DARKER)) set = even
+    quiet()
     if (light.isNaN()) return kept()
     val w = weights(light)
     var all = 0f
@@ -146,12 +186,15 @@ class LightSense(kept: String?) {
     /** Never darker than this by itself, whatever was taken away: for less there is Extra dim. */
     private const val LEAST = 0.12f
     private const val MOST = 0.6f
-    private const val EVEN_MS = 350f
-    private const val FIRST_MS = 250L
-    /** So much more, or less, light than the screen is set for is a change: about half as much again, and a third less. */
-    private const val BRIGHTER = 0.4f
-    private const val DARKER = 0.45f
-    /** Five times the light, or a fifth of it. */
-    private const val FAR = 1.6f
+    private const val EVEN_MS = 600f
+    private const val FIRST_MS = 600L
+    /** As long as the screen has only just come on, a change counts sooner. */
+    private const val YOUNG_MS = 4000L
+    /** So much more, or less, light than the screen is set for is a change: three and a half times as much, and less than a quarter. */
+    private const val BRIGHTER = 1.25f
+    private const val DARKER = 1.5f
+    /** Eight times the light, or an eighth of it. */
+    private const val FAR = 2.1f
+    private val SUN_SOON = scale(5000)
   }
 }

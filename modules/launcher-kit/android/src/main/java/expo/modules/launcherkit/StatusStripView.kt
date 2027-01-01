@@ -596,8 +596,10 @@ internal class StatusStripView(context: Context, private val island: Island) : V
 
   private fun wideOf(what: Useful, said: String): Float {
     words.textSize = MOBILE
-    return RoomSigns.of(what.sign).wide * SIGN / 512 + if (said.isEmpty()) 0f else SIGN_OFF + words.measureText(said)
+    return signWide(what) + if (said.isEmpty()) 0f else SIGN_OFF + words.measureText(said)
   }
+
+  private fun signWide(what: Useful) = if (what.icon != null) APP + APP_OVER else RoomSigns.of(what.sign).wide * SIGN / 512
 
   /**
    * The most important thing that has room, with as many of its words as have it. The others on the right, [others] wide with
@@ -644,16 +646,38 @@ internal class StatusStripView(context: Context, private val island: Island) : V
   /** The sign in its own colour, a little deeper on a light page, and its words like the bar's others. */
   private fun sign(canvas: Canvas, one: Told, x: Float, mid: Float, ink: Int, al: Float) {
     if (al <= 0.004f) return
-    val sign = RoomSigns.of(one.what.sign)
-    val k = SIGN / 512
-    val own = one.what.colour
-    fill.color = soft(if (own == 0) ink else deeper(own), al)
+    val app = one.what.icon
+    if (app != null) ringing(canvas, app, x, mid, al)
+    else {
+      val sign = RoomSigns.of(one.what.sign)
+      val k = SIGN / 512
+      val own = one.what.colour
+      fill.color = soft(if (own == 0) ink else deeper(own), al)
+      canvas.save()
+      canvas.translate(x - sign.from * k, mid - SIGN / 2)
+      canvas.scale(k, k)
+      canvas.drawPath(sign.path, fill)
+      canvas.restore()
+    }
+    if (one.words.isNotEmpty()) put(canvas, one.words, x + signWide(one.what) + SIGN_OFF, foot(mid, MOBILE), MOBILE, words, soft(ink, al))
+  }
+
+  /** The app whose alarm is next: its icon, and on the corner of it a small orange clock with a clear rim. */
+  private fun ringing(canvas: Canvas, app: Pic, x: Float, mid: Float, al: Float) {
+    val cx = x + APP + APP_OVER - DIAL
+    val cy = mid + APP / 2 + APP_OVER - DIAL
     canvas.save()
-    canvas.translate(x - sign.from * k, mid - SIGN / 2)
-    canvas.scale(k, k)
-    canvas.drawPath(sign.path, fill)
+    path.reset()
+    path.addCircle(cx, cy, DIAL + 1.25f, Path.Direction.CW)
+    if (Build.VERSION.SDK_INT >= 26) canvas.clipOutPath(path) else @Suppress("DEPRECATION") canvas.clipPath(path, Region.Op.DIFFERENCE)
+    app.draw(canvas, icon, x, mid - APP / 2, APP, APP * 0.24f, barUnit(bar, density), al)
     canvas.restore()
-    if (one.words.isNotEmpty()) put(canvas, one.words, x + sign.wide * k + SIGN_OFF, foot(mid, MOBILE), MOBILE, words, soft(ink, al))
+    fill.color = soft(CLOCK, al)
+    canvas.drawCircle(cx, cy, DIAL, fill)
+    // The hands, of two bars: three o'clock.
+    fill.color = soft(Color.WHITE, al)
+    canvas.drawRoundRect(cx - 0.5f, cy - 2.4f, cx + 0.5f, cy + 0.7f, 0.5f, 0.5f, fill)
+    canvas.drawRoundRect(cx - 0.5f, cy - 0.3f, cx + 2f, cy + 0.7f, 0.5f, 0.5f, fill)
   }
 
   private fun deeper(colour: Int): Int {
@@ -995,6 +1019,11 @@ internal class StatusStripView(context: Context, private val island: Island) : V
     /** The free room's sign, how far its words stand from it, and where it is looked for a place first. */
     const val SIGN = 15f
     const val SIGN_OFF = 2.8f
+    /** An app's icon in place of the sign, and how far the small clock on its corner stands out; that clock, from its middle. */
+    const val APP = 16f
+    const val APP_OVER = 2.1f
+    const val DIAL = 3.9f
+    val CLOCK = Color.rgb(240, 138, 0)
     val SIDES = booleanArrayOf(true, false)
     /** The number of notifications. */
     const val COUNT = 10.5f

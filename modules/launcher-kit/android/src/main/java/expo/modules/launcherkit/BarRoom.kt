@@ -219,8 +219,10 @@ internal class BarRoom(private val context: Context, private val changed: (List<
     }
     if (wants("charge") && phone.charging) look("charge", MINUTE - 5000) { charge().let { n -> { f -> f.copy(charge = if (phone.charging) n else 0) } } }
     if (wants("alarm")) look("alarm", MINUTE - 5000) {
-      val at = context.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.triggerTime ?: 0;
-      { f -> f.copy(alarm = at) }
+      val next = context.getSystemService(AlarmManager::class.java)?.nextAlarmClock
+      val at = next?.triggerTime ?: 0
+      val icon = iconOf(next?.showIntent?.creatorPackage);
+      { f -> f.copy(alarm = at, alarmIcon = icon) }
     }
     if (wants("storage")) look("storage", 15 * MINUTE) {
       val free = StatFs(Environment.getDataDirectory().path).availableBytes;
@@ -233,6 +235,17 @@ internal class BarRoom(private val context: Context, private val changed: (List<
       val online = phone.loads && (phone.wifi > 0 || phone.mobile.isNotEmpty())
       if (online && !fetching) fetch()
     }
+  }
+
+  // The icon of the app whose alarm is next: one and the same for as long as it is that app's. Only the worker asks.
+  private var iconApp: String? = null
+  private var iconNow: Pic? = null
+  private fun iconOf(app: String?): Pic? {
+    if (app != iconApp || iconNow == null) {
+      iconApp = app
+      iconNow = app?.let { AppIcons.of(context, it, 96) }?.let(::Pic)
+    }
+    return iconNow
   }
 
   // Heat: Android's own word for it, or a battery as hot as that.

@@ -49,6 +49,10 @@ class Options(context: Context) {
   var hand: Int
     get() = saved.getInt("hand", 0)
     set(value) = saved.edit().putInt("hand", value).apply()
+  /** The room under the keys for the phone's own line, in pixels, as it was last. */
+  var foot: Int
+    get() = saved.getInt("foot", 0)
+    set(value) = saved.edit().putInt("foot", value).apply()
   var emoji: List<String>
     get() = saved.getString("emoji", null)?.split(' ')?.filter(String::isNotEmpty) ?: "😂 🙏 ❤️ 👍 😊 🥰 😍 🎉 👏 😭 🔥 😎 💐 😅 🤔 🌹".split(' ')
     set(value) = saved.edit().putString("emoji", value.joinToString(" ")).apply()

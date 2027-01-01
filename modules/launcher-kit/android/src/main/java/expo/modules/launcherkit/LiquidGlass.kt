@@ -334,7 +334,12 @@ class LiquidGlassView(context: Context, appContext: AppContext) : ExpoView(conte
     if (dragged) {
       make(list, wide, high, 1, job)
       postDelayed({ if (job == asked) make(list, wide, high, FINE, job) }, 220)
-    } else make(list, wide, high, FINE, job)
+    } else {
+      // A coarse one is there in a quarter of the time, and the fine one takes its place: the clock stood flat until then, or
+      // on the minute before.
+      make(list, wide, high, 1, job)
+      make(list, wide, high, FINE, job)
+    }
   }
 
   private fun make(list: List<String>, wide: Float, high: Float, dots: Int, job: Int) {
@@ -348,6 +353,11 @@ class LiquidGlassView(context: Context, appContext: AppContext) : ExpoView(conte
 
   private fun take(field: GlassField) {
     if (field === now) return
+    if (words == said && flows?.isRunning == true) {
+      // The fine one, while the figures still flow into the coarse one.
+      now = field
+      return stale()
+    }
     val flow = now != null && words != said && !still && seen
     said = words
     flows?.cancel()
@@ -470,6 +480,8 @@ class LiquidGlassView(context: Context, appContext: AppContext) : ExpoView(conte
     val found = runCatching { ReactFindViewUtil.findView(rootView, behind) }.getOrNull() ?: return null
     under = WeakReference(found)
     recorded = false
+    placed = false
+    invalidate()
     return found
   }
 
@@ -488,7 +500,8 @@ class LiquidGlassView(context: Context, appContext: AppContext) : ExpoView(conte
     way.getValues(wayNow)
     var children = 0
     if (target is ViewGroup) for (i in 0 until target.childCount) children = children * 31 + System.identityHashCode(target.getChildAt(i))
-    if (recorded && children == childrenWas && wayNow.indices.all { abs(wayNow[it] - wayWas[it]) < if (it == 2 || it == 5) 0.2f else 0.0005f }) return true
+    // (Not by `recorded`: while the figures are still flat nothing is, and each picture asked for the next one without end.)
+    if (placed && children == childrenWas && wayNow.indices.all { abs(wayNow[it] - wayWas[it]) < if (it == 2 || it == 5) 0.2f else 0.0005f }) return true
     wayNow.copyInto(wayWas)
     childrenWas = children
     placed = true

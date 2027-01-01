@@ -124,6 +124,7 @@ object CallManager {
         val handle = runCatching { call.details?.accountHandle }.getOrNull()
         val number = numberOf(call)
         val missed = runCatching { call.details?.disconnectCause?.code == DisconnectCause.MISSED }.getOrDefault(false)
+        val outgoing = runCatching { call.details?.callDirection == Call.Details.DIRECTION_OUTGOING }.getOrDefault(false)
         calls -= call
         names -= call
         simLabels -= call
@@ -135,6 +136,11 @@ object CallManager {
             _ended.value = EndedCall(number, label, EndedLogic.durationSec(connected, now), handle)
         }
         if (missed && wasTop) service?.let { MissedCallNotifier.show(it, number, label) }
+        else if (connected > 0L || outgoing) service?.applicationContext?.let { ctx ->
+            MissedCallNotifier.done(ctx, number)
+            // The phone writes the call down a moment later.
+            scope.launch(kotlinx.coroutines.Dispatchers.IO) { kotlinx.coroutines.delay(3000); DigestWorker.again(ctx) }
+        }
         refresh()
     }
 

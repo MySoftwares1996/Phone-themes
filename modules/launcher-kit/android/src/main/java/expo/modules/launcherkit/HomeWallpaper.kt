@@ -23,6 +23,10 @@ import java.util.concurrent.Executors
  * Android takes the colours of its buttons and of many apps from the wallpaper, and starts their pages anew with them (not the
  * launcher's own: `assetsPaths` in the manifests). So it is changed a moment after the screen has gone off, once for each picture, and never while a call goes on (the screen is
  * dark at the ear then). The lock screen's own wallpaper is left as it is.
+ *
+ * Woken again within that moment, or slept through by the phone, the change would wait for the next lock, and the picture of
+ * before would be seen on each way home until then (the owner's film, 1 Jan). So what is still due is made up for while the
+ * home screen stands still in front, where no other app's page is to be seen.
  */
 object HomeWallpaper {
   private const val TAG = "PhoneThemes"
@@ -52,8 +56,31 @@ object HomeWallpaper {
       // Switched off: whatever hangs there next is the person's. Switched on again, the picture is hung anew.
       if (key.isEmpty()) remove("set")
     }.apply()
-    main.post { watch(app) }
+    main.post { watch(app); if (front) still(app) }
   }
+
+  private val STILL = Any()
+  private const val STILL_MS = 2200L
+  private var front = false
+
+  /** The launcher has come to the front, or has left it. On the main thread. */
+  fun atHome(context: Context, now: Boolean) {
+    front = now
+    main.removeCallbacksAndMessages(STILL)
+    if (now) still(context.applicationContext)
+  }
+
+  private fun still(context: Context) {
+    main.removeCallbacksAndMessages(STILL)
+    main.postAtTime({
+      if (front && due(context) != null && mayHangLit(context)) worker.execute { hang(context) }
+    }, STILL, SystemClock.uptimeMillis() + STILL_MS)
+  }
+
+  /** Lit, unlocked, no call, and this launcher is the home screen. */
+  private fun mayHangLit(context: Context) =
+    context.getSystemService(PowerManager::class.java)?.isInteractive == true &&
+      context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked != true && !LockScreenActivity.inCall(context) && isHome(context)
 
   private fun due(context: Context): String? =
     prefs(context).getString("key", null)?.takeIf { it.isNotEmpty() && it != prefs(context).getString("set", null) && refusals < MOST_REFUSALS }

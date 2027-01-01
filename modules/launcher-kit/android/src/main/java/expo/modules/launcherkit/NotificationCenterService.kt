@@ -187,14 +187,14 @@ class NotificationCenterService : NotificationListenerService() {
           // "“Screen recording” is running in the background": what it is, in place of a sentence that is cut in its middle.
           val runs = if (sbn.isOngoing) Running.RUNS.find(title.orEmpty().trim())?.groupValues?.get(1)?.trim() else null
           val more = if (runs == null) text else if (PhoneRecorder.isIt(context, sbn.packageName)) (if (PhoneRecorder.stopping) "Saving…" else "Recording the screen") else "Running now"
-          // Messages is part of this package, and an app of its own.
+          // Messages and the Phone app are part of this package, and apps of their own.
           val own = if (sbn.packageName == service.packageName && android.os.Build.VERSION.SDK_INT >= 26) OwnApps.ofChannel(sbn.notification.channelId) else null
           mapOf<String, Any?>(
             "key" to sbn.key,
             // A second copy of an app is an app of its own, with its own icon.
             "packageName" to (own ?: Copies.idOf(context, sbn.packageName, sbn.user)),
             // For apps with no home screen icon (Android's own), which the launcher's app list does not name.
-            "appName" to if (own != null) "Messages" else appLabel(context, sbn.packageName).takeIf { it != sbn.packageName },
+            "appName" to if (own != null) OwnApps.label(own) else appLabel(context, sbn.packageName).takeIf { it != sbn.packageName },
             "icon" to signOf(context, sbn),
             "title" to (if (blank) appLabel(context, sbn.packageName) else (runs ?: title ?: "")),
             "text" to (if (blank) "Tap to open" else (more ?: "")),
@@ -285,7 +285,7 @@ class NotificationCenterService : NotificationListenerService() {
       val service = instance ?: return null
       val sbn = runCatching { service.activeNotifications.firstOrNull { it.key == key } }.getOrNull() ?: return null
       val tap = sbn.notification.contentIntent
-      // Messages is part of this package, and an app of its own.
+      // Messages and the Phone app are part of this package, and apps of their own.
       val own = if (sbn.packageName == service.packageName && android.os.Build.VERSION.SDK_INT >= 26) OwnApps.ofChannel(sbn.notification.channelId) else null
       val id = own ?: Copies.idOf(context, sbn.packageName, sbn.user)
       if (tap == null && !RecentList.door(context, id).first) return null

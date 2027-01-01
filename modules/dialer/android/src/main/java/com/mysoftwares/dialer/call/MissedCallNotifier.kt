@@ -20,7 +20,19 @@ object MissedCallNotifier {
     const val EXTRA_NAME = "name"
     const val REMIND_MINUTES = 15L
 
-    fun idFor(number: String) = 1000 + (number.hashCode() and 0x7fff)
+    /** One for each caller, however the number is written. */
+    fun idFor(number: String) = 1000 + ((FocusMode.keyOf(number) ?: number).hashCode() and 0x7fff)
+
+    /** Talked to since, or called back: nothing is missed of that one any more. */
+    fun done(ctx: Context, number: String) {
+        if (number.isNotBlank()) runCatching { ctx.getSystemService(NotificationManager::class.java).cancel(idFor(number)) }
+    }
+
+    /** The missed calls were looked at in the Phone app. */
+    fun seen(ctx: Context) = runCatching {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        nm.activeNotifications.filter { it.notification.channelId == CHANNEL }.forEach { nm.cancel(it.tag, it.id) }
+    }
 
     fun show(ctx: Context, number: String, name: String?) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -31,7 +43,7 @@ object MissedCallNotifier {
         val id = idFor(number)
         val open = PendingIntent.getActivity(
             ctx, id,
-            Intent(ctx, DialerActivity::class.java).putExtra(DialerActivity.EXTRA_TAB, DialerActivity.TAB_RECENTS)
+            Intent(ctx, DialerActivity::class.java).putExtra(DialerActivity.EXTRA_TAB, DialerActivity.TAB_MISSED)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )

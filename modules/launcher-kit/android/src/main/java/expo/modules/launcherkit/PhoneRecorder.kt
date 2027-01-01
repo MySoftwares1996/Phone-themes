@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.app.Notification
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -92,6 +93,8 @@ internal object PhoneRecorder {
   private val GOES_ON = Regex("resum|continu|\\bplay\\b", RegexOption.IGNORE_CASE)
   private val STOPS = Regex("\\bstop|finish|\\bend\\b|\\bdone\\b|complete", RegexOption.IGNORE_CASE)
   private val STARTS = Regex("\\bstart|\\bbegin|^\\s*record\\b", RegexOption.IGNORE_CASE)
+  /** A button without a word, by what its makers call it. */
+  private val RECORDS = Regex("start|begin|(btn|button|iv|image|img)_?rec|rec(ord)?_?(btn|button|iv|icon)", RegexOption.IGNORE_CASE)
   private val TIME = Regex("\\d:\\d\\d")
   private val ITS_OWN = Regex("screen.?rec", RegexOption.IGNORE_CASE)
 
@@ -373,6 +376,39 @@ internal object PhoneRecorder {
   fun runs(sbn: StatusBarNotification) =
     runCatching { NotificationCenterService.instance?.activeNotifications?.any { it.key == sbn.key && it.isOngoing } }.getOrNull() == true
 
+  /**
+   * ColorOS's recorder begins as soon as its page is opened as from the home screen (known from version 17, where its quick switch
+   * only calls up a small bar, and may not be among the switches at all). True: it records.
+   */
+  private fun byDoor(service: AccessibilityService, begin: () -> Unit, met: () -> Boolean): Boolean {
+    val pm = service.packageManager
+    for (app in DOORS) {
+      val page = runCatching { pm.getActivityInfo(ComponentName(app, "$app.MainActivity"), 0) }.getOrNull() ?: continue
+      val lock = page.permission
+      if (!page.exported || lock != null && service.checkSelfPermission(lock) != PackageManager.PERMISSION_GRANTED) {
+        Log.w(TAG, "recorder: its door is shut (${lock?.substringAfterLast('.') ?: "not for others"})")
+        continue
+      }
+      val opened = runCatching {
+        service.startActivity(Intent().setClassName(app, page.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+      }.onFailure { Log.w(TAG, "recorder: its door did not open (${it.javaClass.simpleName})") }.isSuccess
+      if (!opened) continue
+      // It may ask for something first, and counts down.
+      if (until(DOOR_MS) { begin(); met() }) return true
+      Log.w(TAG, "recorder: its door opened, and nothing was recorded")
+      // A question of its own (the first time: its terms, the microphone) is the person's to answer.
+      if (until(ASKS_MS) { !inFront(service, app) || met() } && met()) return true
+      if (inFront(service, app)) service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+      return met()
+    }
+    return false
+  }
+  private val DOORS = listOf("com.oplus.screenrecorder", "com.coloros.screenrecorder")
+  private const val DOOR_MS = 7000L
+  private const val ASKS_MS = 12_000L
+  private fun inFront(service: AccessibilityService, app: String) =
+    service.windows.any { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive && it.root?.packageName == app }
+
   private fun start(service: AccessibilityService, screen: Window?) {
     if (busy) return
     busy = true
@@ -382,15 +418,22 @@ internal object PhoneRecorder {
       var asked = false
       fun begin() {
         if (asked) return
-        val button = service.windows.filter { it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY }
-          .mapNotNull { it.root }.filter { it.packageName?.let(ITS_OWN::containsMatchIn) == true }
-          .firstNotNullOfOrNull { root -> listOf("start", "begin", "record").firstNotNullOfOrNull { word -> root.findAccessibilityNodeInfosByText(word)?.firstOrNull { it.isVisibleToUser && STARTS.containsMatchIn(words(it)) } } } ?: return
+        val button = nodes(service, "").filter { it.isVisibleToUser && it.packageName?.let(ITS_OWN::containsMatchIn) == true && !place(it).isEmpty }
+          .let { all -> all.firstOrNull { STARTS.containsMatchIn(words(it)) } ?: all.firstOrNull { it.isClickable && RECORDS.containsMatchIn(it.viewIdResourceName?.substringAfterLast('/').orEmpty()) } } ?: return
+        Log.w(TAG, "recorder: asks for a press, ${words(button).trim().take(40)}")
         asked = press(service, button)
       }
-      val runs = runCatching { byTile(service, screen, ::begin, met = ::runs) }.getOrDefault(false)
-      Log.w(TAG, "recorder: ${if (runs) "started by its switch" else "did not start"}")
+      var way = "its own door"
+      var runs = runCatching { byDoor(service, ::begin, ::runs) }.getOrDefault(false)
+      if (!runs) {
+        way = "its switch"
+        asked = false
+        runs = runCatching { byTile(service, screen, ::begin, met = ::runs) }.getOrDefault(false)
+      }
+      Log.w(TAG, "recorder: ${if (runs) "started by $way" else "did not start"}")
       if (!runs) {
         report(service, "")
+        DOORS.firstOrNull { runCatching { service.packageManager.getPackageInfo(it, 0) }.isSuccess }?.let { parts(service, it) }
         AppWindows.tell(service, "Your phone’s recorder didn’t start. Please add “Screen recording” to the phone’s quick settings")
       }
       busy = false

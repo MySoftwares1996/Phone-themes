@@ -178,10 +178,12 @@ class AutoLight(private val context: Context) : SensorEventListener {
     if (lent && sense.sunny) return
     if (lent) bar = barOf(context, system(Settings.System.SCREEN_BRIGHTNESS, 0))
     if (!runCatching { manual() }.getOrDefault(false)) return
+    // So little is not seen by anybody, only the bar would move.
+    if (abs(to - bar) < LITTLE) return
     from = bar
     goal = to
     began = SystemClock.uptimeMillis()
-    lasts = if (to > from) UP_MS else DOWN_MS
+    lasts = if (sense.great) (if (to > from) UP_MS else DOWN_MS) else if (to > from) SOFT_UP_MS else SOFT_DOWN_MS
     main.removeCallbacks(moving)
     main.post(moving)
     if (sense.sunny && !refused) main.postDelayed(checking, UP_MS + 1500)
@@ -280,8 +282,12 @@ class AutoLight(private val context: Context) : SensorEventListener {
     private const val OWN_BEFORE = "setting:autoLightOwn"
     private const val ASK_MS = 100L
     private const val STEP_MS = 40L
-    private const val UP_MS = 450L
-    private const val DOWN_MS = 1100L
+    /** Into the light and into the dark, and the same where the change is a smaller one. */
+    private const val UP_MS = 600L
+    private const val DOWN_MS = 1800L
+    private const val SOFT_UP_MS = 3000L
+    private const val SOFT_DOWN_MS = 5000L
+    private const val LITTLE = 0.035f
     /** So long after the bar was last moved it counts as chosen. */
     private const val LEARN_MS = 900L
     /** So long after a change of its own, what it hears of is taken for that. */

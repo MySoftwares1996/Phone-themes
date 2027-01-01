@@ -57,6 +57,8 @@ class DialerModule : Module() {
             )
         }
 
+        /** The missed calls are on the screen: nothing tells of them any more. */
+        Function("missedSeen") { com.mysoftwares.dialer.call.MissedCallNotifier.seen(context); Unit }
         AsyncFunction("getRecents") { promise: ExpoPromise -> bridge.getRecents(promise.bridged()) }
         AsyncFunction("getContacts") { promise: ExpoPromise -> bridge.getContacts(promise.bridged()) }
         AsyncFunction("getContactFull") { contactId: Double, promise: ExpoPromise -> bridge.getContactFull(contactId, promise.bridged()) }

@@ -71,5 +71,7 @@ class DialerActivity : ReactActivity() {
         const val TAB_KEYPAD = 3
         const val TAB_SETTINGS = 4
         const val TAB_BLOCKED = 5
+        /** Recents, with the missed calls alone. */
+        const val TAB_MISSED = 6
     }
 }

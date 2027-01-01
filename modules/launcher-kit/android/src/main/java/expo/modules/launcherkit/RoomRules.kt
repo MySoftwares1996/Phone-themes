@@ -7,8 +7,18 @@ import java.util.Date
 import java.util.Locale
 import java.text.SimpleDateFormat
 
-/** One useful thing for the free room of the status bar. [words]: the longest first; an empty one is the sign alone. */
-internal data class Useful(val kind: String, val sign: String, /** 0: like the bar's own words. */ val colour: Int, val words: List<String>)
+/**
+ * One useful thing for the free room of the status bar. [words]: the longest first; an empty one is the sign alone. [icon]:
+ * of the app it comes from, where the bar shows that in place of the sign.
+ */
+internal data class Useful(
+  val kind: String,
+  val sign: String,
+  /** 0: like the bar's own words. */
+  val colour: Int,
+  val words: List<String>,
+  val icon: Pic? = null,
+)
 
 /** What is known just now. Everything the rules need, so that they can be tried without a phone. */
 internal data class Facts(
@@ -24,6 +34,8 @@ internal data class Facts(
   val charge: Int = 0,
   /** When the next alarm rings; 0: none is set. */
   val alarm: Long = 0,
+  /** The icon of the app that set it; null: Android does not say which. */
+  val alarmIcon: Pic? = null,
   /** Free bytes; -1: not known. */
   val free: Long = -1,
   /** Bytes of mobile data used today, while the phone is on it; else -1. */
@@ -76,7 +88,7 @@ internal object RoomRules {
     if (f.event > now && f.event - now <= EVENT_MS) all += Useful("event", "event", RED, listOf(clock(f.event, whole), ""))
     if (f.device in 0 until LOW) all += Useful("buds", "buds", ORANGE, listOf("${f.device}%", ""))
     if (f.charge > 0) all += Useful("charge", "charge", GREEN, minutes(f.charge))
-    if (f.alarm > now && f.alarm - now <= ALARM_MS) all += Useful("alarm", "alarm", ORANGE, listOf(clock(f.alarm, whole), ""))
+    if (f.alarm > now && f.alarm - now <= ALARM_MS) all += Useful("alarm", "alarm", ORANGE, listOf(clock(f.alarm, whole), ""), f.alarmIcon)
     if (sky != null && sky.wetHour >= 0) all += Useful("rain", if (snows(sky.wetCode)) "snow" else "rain", if (snows(sky.wetCode)) SNOW else BLUE, listOf(hour(sky.wetHour, whole), ""))
     if (f.free in 0 until FEW) all += Useful("storage", "storage", ORANGE, bytes(f.free) + "")
     if (f.used >= MUCH) all += Useful("data", "data", BLUE, bytes(f.used))

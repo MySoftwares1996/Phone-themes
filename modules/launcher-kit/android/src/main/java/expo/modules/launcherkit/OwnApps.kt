@@ -17,6 +17,11 @@ object OwnApps {
   /** Whose screen this is; null for the home screen and the others of the launcher itself. */
   fun of(screen: Activity?): String? = screen?.let { NAMES[it.javaClass.simpleName] }
   fun ofClass(name: String?): String? = PAGES.entries.firstOrNull { it.value == name }?.key
-  /** Whose notification it is, by its channel. */
-  fun ofChannel(channel: String?): String? = if (channel == "messages" || channel == "messages_quiet") MESSAGES else null
+  /** Whose notification it is, by its channel: each wears the icon of its own app, wherever it stands. */
+  fun ofChannel(channel: String?): String? = when (channel) {
+    "messages", "messages_quiet" -> MESSAGES
+    "incoming_call", "ongoing_call", "recording", "missed_calls", "missed_digest", "reminders" -> RecentsOverride.DIALER
+    else -> null
+  }
+  fun label(name: String): String = if (name == MESSAGES) "Messages" else "Phone"
 }

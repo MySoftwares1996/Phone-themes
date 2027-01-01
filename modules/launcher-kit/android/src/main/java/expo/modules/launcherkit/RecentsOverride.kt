@@ -315,7 +315,7 @@ object RecentsOverride {
     // Phones name this window differently: the problem report shows what was seen, if it is not caught.
     // Under the launcher's own tag, which the report keeps apart from the phone's noise.
     if (from.contains("launcher") || from.contains("recents")) Log.w("PhoneThemes", "recents: window $from $window")
-    if (!window.contains("recents", ignoreCase = true)) return RecentApps.window(from, context)
+    if (!window.contains("recents", ignoreCase = true)) return RecentApps.window(from, window, context)
     PhoneList.name = from
     if (!isOn(context)) return
     if (context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return

@@ -207,7 +207,7 @@ internal class Running(private val context: Context, private val told: Told) {
     val n = sbn.notification
     val channel = channelOf(n)
     OwnApps.ofChannel(channel)?.let { return it }
-    val calls = n.category == Notification.CATEGORY_CALL || n.category == "missed_call" || channel in DIALER_CHANNELS || channel.contains("call")
+    val calls = n.category == Notification.CATEGORY_CALL || n.category == "missed_call" || channel.contains("call")
     return if (calls) RecentsOverride.DIALER else sbn.packageName
   }
 
@@ -875,7 +875,6 @@ internal class Running(private val context: Context, private val told: Told) {
     private val RED = Color.rgb(255, 69, 58)
     private val GREEN = Color.rgb(48, 209, 88)
     private val RECORDINGS = setOf("screen-recording", "recording")
-    private val DIALER_CHANNELS = setOf("incoming_call", "ongoing_call", "recording", "missed_calls", "reminders", "digest")
     private val PLAYS = setOf(PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING, PlaybackState.STATE_FAST_FORWARDING,
       PlaybackState.STATE_REWINDING, PlaybackState.STATE_SKIPPING_TO_NEXT, PlaybackState.STATE_SKIPPING_TO_PREVIOUS, PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM)
     /** Something with one of these goes on, whatever its app says of it. */

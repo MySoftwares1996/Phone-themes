@@ -526,6 +526,7 @@ class LauncherKitModule : Module() {
 
     OnActivityEntersForeground {
       appContext.reactContext?.let { WidgetHost.startListening(it) }
+      appContext.reactContext?.let { at -> android.os.Handler(android.os.Looper.getMainLooper()).post { HomeWallpaper.atHome(at, true) } }
       // Tell the phone this window may reach under the camera cut-out. Without it some phones (ColorOS) keep their
       // own status bar on top of the app, and leave a band of wallpaper colour above the home.
       // On Android's main thread: a window may only be changed there.
@@ -548,6 +549,7 @@ class LauncherKitModule : Module() {
 
     OnActivityEntersBackground {
       appContext.reactContext?.let { WidgetHost.stopListening(it) }
+      appContext.reactContext?.let { at -> android.os.Handler(android.os.Looper.getMainLooper()).post { HomeWallpaper.atHome(at, false) } }
     }
 
     /**

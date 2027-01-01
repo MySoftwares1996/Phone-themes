@@ -161,7 +161,9 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
       root.layoutDirection = View.LAYOUT_DIRECTION_LTR
       for (v in listOf(keys, emoji, wave, tray)) root.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
       keys.onWide = { main.post { draw() } }
-      // Down to the edge of the screen: where Android leaves the foot to the keyboard, its line needs room there.
+      // Down to the edge of the screen: where Android leaves the foot to the keyboard, its line needs room there. How much is only
+      // known once it stands: it comes up with what it was last, or it would first lie too low and then jump.
+      root.setPadding(0, 0, 0, options.foot)
       root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> foot() }
       root.setOnApplyWindowInsetsListener { _, insets -> root.post { foot() }; insets }
     }
@@ -174,7 +176,7 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
       root.getLocationInWindow(place)
       val free = root.rootView.height - (place[1] + root.height)
       val need = (line - free).coerceAtLeast(0)
-      if (root.height > 0 && root.paddingBottom != need) root.post { root.setPadding(0, 0, 0, need) }
+      if (root.height > 0 && root.paddingBottom != need) root.post { root.setPadding(0, 0, 0, need); options.foot = need }
     }
 
     fun menu() {
