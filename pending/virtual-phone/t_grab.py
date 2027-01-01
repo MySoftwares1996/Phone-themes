@@ -3,7 +3,6 @@ t_grab.py part…; "kind=…" before the parts says what the launcher hears of t
 word of the phone's), old (as on Android 11 to 13). Every picture of a gesture is compared with one of the phone's own list."""
 from t_rec import *
 import t_rec
-from eyes import names
 GR=None; KIND='all'; OUT=f'{S}/snap/grab-{SER[-4:]}.txt'; OWN=f'{S}/snap/own-{SER[-4:]}.png'
 KINDS={'all':{},'ears':dict(listen=True),'deaf':dict(strip=False,apps=False),'mute':dict(strip=False,apps=False,sign=False),'old':dict(take=False,listen=False,appsFrom=30)}
 # patience: a window that takes 0.1 to 0.4 s on a real phone took 13 to 32 s here (seen in the log): as many times longer all of the launcher's own waits have to be.
@@ -125,27 +124,43 @@ def app_():
     b=Sheet(f'grab-{KIND}-app',9); openapp(); b.add(look(),'the app'); hold_(b,'app, up and rest'); a=look(); tap(X,MID); r=film(b,'its card'); b.add(judge('a card opens its app',r,'pillbox'),'its app')
     hold_(b,'out of the app again, at once'); leave(); openapp(); flick_(b,'app, a flick','home'); openapp('com.android.settings/.Settings'); hold_(b,'another app, up and rest'); leave(); b.save()
 def quick_():
-    """A card tapped as soon as it is there, and Close all just after opening."""
-    b=Sheet(f'grab-{KIND}-quick',9); openapp()
+    """A card tapped as soon as it is there, and Close all just after opening. Without the list on the screen a tap says nothing: then once more."""
+    b=Sheet(f'grab-{KIND}-quick',12); openapp()
+    def there(name):
+        for k in range(3):
+            note(name); rests(X,H-3,X,560,220); until(ours,60,.3); lift(); ok=carded(40,.2)
+            if ok: return True
+            print('   no list, try',k+1,top()[-40:],ours()); said('recents',14); leave(); openapp()
+        return False
     for k in range(2):
-        note(f'tapped at once {k+1}'); rests(X,H-3,X,560,220); time.sleep(1.5); lift(); until(lambda: ours() and ' cards ' in sh("logcat -d -s PhoneThemes | grep 'recents:' | tail -5"),40,.2); tap(X,MID); r=film(b,f'at once {k+1}',n=4); judge(f'a card tapped as soon as it is there {k+1}',r,'pillbox')
-    note('Close all at once'); rests(X,H-3,X,560,220); time.sleep(1.5); lift(); until(lambda: ours() and ' cards ' in sh("logcat -d -s PhoneThemes | grep 'recents:' | tail -5"),40,.2); tap(X,PILL); r=film(b,'Close all',n=6); judge('Close all at once',r,'home'); used(); leave(); b.save()
+        t=there(f'tapped at once {k+1}'); tap(X,MID); r=film(b,f'at once {k+1}',n=4); says(t,f'{KIND}: the list was there {k+1}'); judge(f'a card tapped as soon as it is there {k+1}',r,'pillbox')
+    t=there('Close all at once'); tap(X,PILL); r=film(b,'Close all',n=6); says(t,f'{KIND}: the list was there, Close all'); ok=judge('Close all at once',r,'home'); said('recents',14); used(); leave(); b.save()
+def carded(most=40,every=.5):
+    """The cards are on the screen and Android gives them the finger. This phone is twenty times slower than a real one: what takes one
+    picture there takes half a second here, and a tap in between says nothing of the app."""
+    def ready():
+        if not (ours() and ' cards ' in sh("logcat -d -s PhoneThemes | grep 'recents:'")): return False
+        w=[l for l in sh("dumpsys -t 20 input | grep -a PhoneThemesRecents").split('\n') if 'inputConfig' in l]
+        return bool(w) and not any('NOT_TOUCHABLE' in l for l in w)
+    return until(ready,most,every)
 def middle(most=40):
-    """The name of the card in the middle, by what the list tells of itself."""
-    until(lambda: ours(),most,1); cut=lambda n: max(0,min(n.r/3,X+CW/2)-max(n.l/3,X-CW/2))*(n.t/3<MID<n.b/3)
-    def one():
-        h=[n for n in names() if n.name and cut(n)>CW*.6 and n.r/3-n.l/3<W*.95]; return h[-1].name if h else None
-    return until(one,30,1)
+    """The card in the middle, by what opens when it is tapped. (The eye cannot look while Grab is there: Android lets one such helper in at a time.)"""
+    if not until(lambda: ours(),most,1): return None
+    c=carded(); time.sleep(1.5); t0=time.time(); print('   tapped at',sh('date +%T').strip(),'cards',c); tap(X,MID); gone=until(lambda: not ours(),40,.5); print('   gone after %.1f s'%(time.time()-t0),bool(gone))
+    if not gone:
+        look().save(S+'/snap/grab-stays.png'); print('   in front of Android:',sh("dumpsys activity activities | grep -m3 -E 'ResumedActivity|topResumed'")); said('recents',30); until(lambda: not ours(),60,1); print('   gone in the end after %.1f s'%(time.time()-t0),top()[-50:])
+    until(lambda: any(p in top() for p in ('android.settings','pillbox','documentsui','MainActivity')),60,1); time.sleep(3); t=top(); print('   in front %.1f s after the tap:'%(time.time()-t0),t[-50:])
+    return next((n for p,n in (('android.settings','Settings'),('pillbox','Pill Box'),('documentsui','Files')) if p in t),t[-50:])
 def first_():
     """The card in the middle is the app that was left just now: after another one, a moment after it came, and never one that was closed."""
     A,B_,C='com.android.settings/.Settings','com.example.pillbox/.Front','com.google.android.documentsui/com.android.documentsui.LauncherActivity'; say={A:'Settings',B_:'Pill Box',C:'Files'}
     b=Sheet(f'grab-{KIND}-first',9); leave(); press()
     def go(a,gap,l):
-        sh(f'cmd activity start-activity -n {a} >/dev/null'); front(a.split('/')[0],60); time.sleep(gap); note(l); rests(X,H-3,X,560,260); until(ours,60,1); time.sleep(1); lift(); m=middle(); im=look(); b.add(im,f'{l}: {m}'); ok=bool(m) and say[a] in m; says(ok,f'{KIND}: first card, {l}',f'want {say[a]}, there {m}'); ok or said('recents',8); return m
-    go(A,20,'Settings'); leave(); go(B_,6,'Pill Box after Settings'); tap(X,MID); front('pillbox'); time.sleep(3)
+        sh(f'cmd activity start-activity -n {a} >/dev/null'); front(a.split('/')[0],60); time.sleep(gap); note(l); rests(X,H-3,X,560,260); until(ours,60,1); time.sleep(1); lift(); b.add(look(),l); m=middle(); ok=say[a]==m; says(ok,f'{KIND}: first card, {l}',f'want {say[a]}, opened {m}'); ok or said('recents',8); return m
+    go(A,20,'Settings'); leave(); go(B_,6,'Pill Box after Settings'); time.sleep(3)
     go(A,0,'Settings, a moment after it came'); leave(); go(B_,0,'Pill Box, a moment after it came'); go(C,3,'Files, out of the list')
     # Closed: never the first again.
-    drag(X,MID,X,40,260); time.sleep(4); leave(); press(); until(ours,60,1); time.sleep(4); m=middle(); b.add(look(),f'closed: {m}'); says(bool(m) and 'Files' not in m,f'{KIND}: a closed app is not the first card again',f'there {m}'); leave(); b.save(); KEYS[0].stdin.close(); KEYS[0]=None
+    press(); until(ours,60,1); time.sleep(4); drag(X,MID,X,40,260); time.sleep(4); leave(); press(); until(ours,60,1); time.sleep(3); b.add(look(),'closed'); m=middle(); says(bool(m) and m!='Files',f'{KIND}: a closed app is not the first card again',f'opened {m}'); leave(); b.save(); KEYS[0].stdin.close(); KEYS[0]=None
 def centre_():
     b=Sheet(f'grab-{KIND}-centre',9); leave()
     for side,x in (('notes',66),('controls',294)): move(x,200,500,x,3); up(); until(lambda: 'PanelActivity' in top(),40); time.sleep(5); b.add(look(),side); hold_(b,f'out of the centre ({side})'); leave()
@@ -167,7 +182,7 @@ def film_():
     says(ours(),f'{KIND}: out of a film: the theme’s list'); leave(); sh('am force-stop com.example.films'); b.save()
 def three_():
     """With the three buttons: the square one, at home and over an app, once and twice."""
-    b=Sheet(f'grab-{KIND}-three',9); sh('cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton'); time.sleep(12); leave()
+    b=Sheet(f'grab-{KIND}-three',9); sh('cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton'); time.sleep(45); leave(); until(lambda: 'threebutton' in sh('cmd overlay list | grep "\\[x\\].*navbar"'),30,2); time.sleep(5)
     sq=(W*.79,H-24)
     for name,go in (('home',leave),('app',openapp)):
         go(); b.add(look(),name); note('three buttons, '+name); tap(*sq); r=film(b,name); im=judge(f'three buttons, {name}: the square one',r,'ours'); b.add(im,'there'); note('again'); tap(*sq); r=film(b,'again',n=4); judge(f'three buttons, {name}: once more shuts it',r,'home' if name=='home' else 'pillbox'); leave()

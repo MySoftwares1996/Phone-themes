@@ -69,12 +69,18 @@ export function DataProvider({children}: {children: React.ReactNode}) {
 
   const load = useCallback(async () => {
     const read = ++reads.current;
-    // Each list on its own: a failure in one (e.g. a missing permission) must not blank the other.
-    const [r, c] = await Promise.allSettled([Native.recents(), Native.contacts()]);
-    if (read !== reads.current) return; // a newer read is on its way
     const now = shown.current;
-    if (r.status === 'fulfilled' && !sameRows(now.recents, r.value)) setRecents((now.recents = r.value));
-    if (c.status === 'fulfilled' && !sameRows(now.contacts, c.value)) setContacts((now.contacts = c.value));
+    // Each list on its own: a failure in one (e.g. a missing permission) must not blank the other, and the calls are shown as soon as
+    // they are read, not only after hundreds of people too.
+    await Promise.allSettled([
+      Native.recents().then(r => {
+        if (read === reads.current && !sameRows(now.recents, r)) setRecents((now.recents = r));
+      }),
+      Native.contacts().then(c => {
+        if (read === reads.current && !sameRows(now.contacts, c)) setContacts((now.contacts = c));
+      }),
+    ]);
+    if (read !== reads.current) return; // a newer read is on its way
     setReady(true);
     last = {...now};
   }, []);

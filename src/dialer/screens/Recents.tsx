@@ -318,7 +318,8 @@ function CallRowBase({
           titleColor={missed ? t.missed : undefined}
           subtitle={
             <View style={{flexDirection: 'row', alignItems: 'center', marginTop: 2}}>
-              <CallTypeIcon type={c.type} size={14} />
+              {/* Read aloud with the row: missed, incoming, outgoing. */}
+              <View accessibilityLabel={typeLabel(c.type)}><CallTypeIcon type={c.type} size={14} /></View>
               <Text style={{color: missed ? t.missed : !who.name && spam ? t.orange : t.sub, fontSize: 13.5, marginLeft: 4, flexShrink: 1}} numberOfLines={1}>
                 {who.name && has ? formatNumber(c.number) : !who.name && spam ? 'Suspected spam' : place ?? typeLabel(c.type)}
               </Text>

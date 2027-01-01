@@ -5,7 +5,11 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 The owner, 31 Dec: "If any apk is required include next build itself." The APK is still started only when the owner says so.
 
-Parked now: nothing.
+Parked now: `recents-taps.patch` (the owner, 1 Jan: "Fix all on on priority."). To go on with it: `git apply pending/recents-taps.patch`, then the APK after the owner's yes.
+
+- **Three-button bar** (`RecentsView.Owner.beside`, `HomeEdge.onKey`): the theme's list lies over the phone's square button too, so its second tap counted as one beside the cards and led home. Now it is that button: once more leads back to the app.
+- **No strip of the phone's own list at the top** (`RecentApps.closesGap`): the bar's place is left see-through for a moment, and when the phone's own list stood below already, a strip of it was seen there.
+- **The picture of an app that was tapped goes as soon as the app is there** (`RecentApps.sees`): Android doesn't always tell that an app is in front again which was only covered by the phone's own list; the picture then lay over it for 1.3 s or more and took no touch.
 
 **The APK of 1 Jan, 9:47 am (IST)**: run 53086153059, artifact 18380812467 (kept until 31 Jan), fingerprint c9d89d6c4065205c5a615e8c3e728ac2bce0f65d, from commit a43103c; the owner, 9:25 am: "In the same apk you include all current pending items." (the owner said yes to it at 8:42, and at 9:20: "Once auto-brightness is completed, update should received on animmedialy to phone."). Kotlin compiles, `scripts/check.sh` is green; nothing of it was tried on a phone unless it says so.
 

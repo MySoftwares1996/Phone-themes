@@ -1,0 +1,124 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/HomeEdge.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/HomeEdge.kt
+index 1471a42..2b0412c 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/HomeEdge.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/HomeEdge.kt
+@@ -643,10 +643,16 @@ internal object HomeEdge {
+     }
+     view.setOnClickListener { RecentApps.pressed(own) }
+     val where = params(at.width(), at.height(), Gravity.TOP or Gravity.LEFT, "PhoneThemesKey").apply { this.x = at.left; this.y = at.top }
++    keyWas = at
+     runCatching { wm(own).addView(view, where); key = view; keyAt = at }.onFailure { Log.w(TAG, "recents: nothing over the phone's button (${it.javaClass.simpleName})") }
+     Log.i(TAG, "recents: over the phone's button at $at")
+   }
+ 
++  /** Whether that place on the screen, in pixels, is the phone's button for recent apps. */
++  fun onKey(own: Context, x: Float, y: Float) = !swipes(own) && (keyAt ?: keyWas)?.contains(x.toInt(), y.toInt()) == true
++  /** Where it last was: under the list Android may not tell of it. */
++  private var keyWas: Rect? = null
++
+   private fun keyOff() {
+     key?.let { runCatching { wm(it.context).removeViewImmediate(it) } }
+     key = null
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
+index 192df1f..cf646ed 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
+@@ -485,6 +485,14 @@ internal object RecentApps : RecentsView.Owner {
+   }
+   /** The bar is about to go above this. */
+   private var lifting: Runnable? = null
++  /** The phone's own list is there: nothing of it is to be seen in the bar's place, and the bar may come a moment later for once. */
++  private fun closesGap() {
++    val v = view ?: return
++    if (v.gap <= 0f) return
++    lifting?.let { lifting = null; OwnScreens.strip?.curtain(true) }
++    v.gap = 0f
++    v.invalidate()
++  }
+   /** It has its place under everything again, as it is without a list. */
+   private fun lowers() {
+     lifting = null
+@@ -1025,6 +1033,7 @@ internal object RecentApps : RecentsView.Owner {
+     val rest = if (state == State.PEEK && signed) began + settles(own) - now else 0
+     if (rest > 0) {
+       beneath = true
++      closesGap()
+       main.removeCallbacks(rested)
+       main.postDelayed(rested, rest)
+       return true
+@@ -1033,6 +1042,7 @@ internal object RecentApps : RecentsView.Owner {
+       Log.w(TAG, "recents: the phone's own is open too, ${now - began} ms after the finger")
+       beneath = true
+       guessed = false
++      closesGap()
+       main.removeCallbacks(nothing)
+       main.removeCallbacks(noList)
+       main.removeCallbacks(lull)
+@@ -1340,6 +1350,8 @@ internal object RecentApps : RecentsView.Owner {
+     beneath = !home
+     fromHome = home
+     val front = if (home) null else leading()
++    // Its button once more leads back there (pressed).
++    if (front != null) over = front
+     Log.w(TAG, "recents: ${if (home) "asked for on the home screen" else "over the phone's own list"}; ${HomeEdge.says(own)}")
+     if (home) OwnScreens.strip?.curtain(true) else {
+       recalls(own, at)
+@@ -1530,6 +1542,12 @@ internal object RecentApps : RecentsView.Owner {
+   /** The cards go, and the home screen is there again. */
+   override fun leave() = leaveTo(null)
+ 
++  /** This window lies over the phone's three buttons too: on the one for recent apps a tap is that button, pressed once more. */
++  override fun beside(x: Float, y: Float) {
++    val own = service
++    if (own != null && HomeEdge.onKey(own, x, y)) pressed(own) else leave()
++  }
++
+   private fun leaveTo(page: String?) {
+     if (state == State.PEEK) return giveUp()
+     if (state != State.OPEN) return
+@@ -1818,7 +1836,22 @@ internal object RecentApps : RecentsView.Owner {
+     afterList(own) {
+       askedAt = SystemClock.uptimeMillis()
+       val started = runCatching { RecentList.start(own, app.name, Launching.whole(v).toBundle()) }.onFailure { Log.w(TAG, "recents: not opened (${it.javaClass.simpleName})") }.getOrDefault(false)
+-      if (started) main.postDelayed(late, slowly(own, 1300)) else { arrived = true; if (filled) fade(180) }
++      if (started) { main.postDelayed(late, slowly(own, 1300)); main.postDelayed({ sees(own, at) }, slowly(own, 260)) } else { arrived = true; if (filled) fade(180) }
++    }
++  }
++
++  /**
++   * Android doesn't always say that an app is in front again that was only covered by the phone's own list: its picture lay there for
++   * more than a second, and took no touch. So it is looked for too.
++   */
++  private fun sees(own: LockScreenService, at: Int, looks: Int = 0) {
++    if (at != turn || state != State.LEAVES || told || looks > 10) return
++    eyes.execute {
++      val name = front(own).name
++      main.post {
++        if (at != turn || state != State.LEAVES || told) return@post
++        if (name != null && name == expected) came() else main.postDelayed({ sees(own, at, looks + 1) }, slowly(own, 100))
++      }
+     }
+   }
+ 
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentsView.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentsView.kt
+index 974b980..6478c96 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentsView.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentsView.kt
+@@ -44,6 +44,8 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
+   interface Owner {
+     /** Beside the cards, or Back: home. */
+     fun leave()
++    /** A tap beside the cards, in pixels: the list goes, or what lies under it there is meant. */
++    fun beside(x: Float, y: Float)
+     fun open(app: Recent)
+     fun closed(apps: List<Recent>)
+     fun locked(app: Recent, on: Boolean)
+@@ -850,7 +852,7 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
+   private fun tapped(x: Float, y: Float) {
+     val card = cardAt(x, y)
+     when {
+-      card == null -> if (picking != null) unpick() else owner.leave()
++      card == null -> if (picking != null) unpick() else owner.beside(x * d, y * d)
+       picking != null -> owner.paired(picking!!.app, card.app)
+       // Its name and the three dots.
+       y < top - 6 -> { feel("tap"); show(card) }
