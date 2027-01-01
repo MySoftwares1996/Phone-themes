@@ -1,0 +1,227 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/CallFlight.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/CallFlight.kt
+index d16892e..e51c5e0 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/CallFlight.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/CallFlight.kt
+@@ -50,6 +50,13 @@ internal object CallFlight {
+   const val NIGHT = 0xFF061A33.toInt()
+   /** So long after a page has come, or gone, the phone's own movement of it is over, whatever it was asked for. */
+   private const val SETTLED = 460L
++  /**
++   * Home sooner than this after the call screen: it is on its way still, and goes on into the pill. Later, the phone has closed it in its
++   * own way already, or something else was in between (recent apps), and it would go a second time (the owner's film of 1 January, 12:29 pm).
++   */
++  private const val AT_ONCE = 240L
++  /** The sky of the page goes on: so often the picture of it is made anew, while it is in front. */
++  private const val ANEW = 5000L
+   /** The caller's picture on the page, by the name it has in JavaScript. */
+   private const val FACE = "call-face"
+   /** What stands under the name there: how long the call has lasted. */
+@@ -165,7 +172,11 @@ internal object CallFlight {
+   private val early = Runnable {
+     val screen = OwnScreens.front ?: return@Runnable
+     val whole = screen.window?.peekDecorView() ?: return@Runnable
+-    if (!over(screen) || busy || Build.VERSION.SDK_INT < 26 || whole.width <= 0 || whole.height < whole.width || !drawn(screen)) return@Runnable
++    if (!over(screen)) return@Runnable
++    next()
++    if (busy || Build.VERSION.SDK_INT < 26 || whole.width <= 0 || whole.height < whole.width || !drawn(screen)) return@Runnable
++    // At the ear the screen is off, and nobody will swipe.
++    if (screen.getSystemService(PowerManager::class.java)?.isInteractive != true) return@Runnable
+     val line = lineOf(whole)
+     runCatching {
+       val copy = Bitmap.createBitmap(whole.width, whole.height, Bitmap.Config.ARGB_8888)
+@@ -177,6 +188,7 @@ internal object CallFlight {
+       }, main)
+     }
+   }
++  private fun next() { main.postDelayed(early, ANEW) }
+   /** The call screen has come, or shows something else from now on. */
+   fun changes() {
+     main.removeCallbacks(early)
+@@ -459,7 +471,7 @@ internal object CallFlight {
+   private fun flies() {
+     val now = SystemClock.uptimeMillis()
+     val picture = shot ?: return
+-    if (leftOne == null || now - leftAt > 700 || now - homeAt > 700 || busy || !may()) return
++    if (leftOne == null || homeAt - leftAt > AT_ONCE || now - leftAt > 700 || now - homeAt > 700 || busy || !may()) return
+     leftOne = null
+     shot = null
+     goes()
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/HomeWallpaper.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/HomeWallpaper.kt
+index c4022ee..bd28411 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/HomeWallpaper.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/HomeWallpaper.kt
+@@ -77,10 +77,14 @@ object HomeWallpaper {
+     }, STILL, SystemClock.uptimeMillis() + STILL_MS)
+   }
+ 
+-  /** Lit, unlocked, no call, and this launcher is the home screen. */
++  /** Lit, unlocked, no other app's call, and this launcher is the home screen. */
+   private fun mayHangLit(context: Context) =
+     context.getSystemService(PowerManager::class.java)?.isInteractive == true &&
+-      context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked != true && !LockScreenActivity.inCall(context) && isHome(context)
++      context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked != true && (!LockScreenActivity.inCall(context) || ownCall(context)) && isHome(context)
++
++  /** A call in the theme's own Phone app: another wallpaper leaves its page as it is, and without one the picture before was seen on each way home from it. */
++  private fun ownCall(context: Context) =
++    runCatching { context.getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage == context.packageName }.getOrDefault(false)
+ 
+   private fun due(context: Context): String? =
+     prefs(context).getString("key", null)?.takeIf { it.isNotEmpty() && it != prefs(context).getString("set", null) && refusals < MOST_REFUSALS }
+@@ -112,9 +116,9 @@ object HomeWallpaper {
+     main.postAtTime({ if (mayHang(context)) worker.execute { hang(context); done() } else done() }, HANGS, SystemClock.uptimeMillis() + SETTLED_MS)
+   }
+ 
+-  /** The screen is still off, nobody is on the phone, and this is the phone's home screen. */
++  /** The screen is still off, no other app has a call, and this is the phone's home screen. */
+   private fun mayHang(context: Context) =
+-    context.getSystemService(PowerManager::class.java)?.isInteractive == false && !LockScreenActivity.inCall(context) && isHome(context)
++    context.getSystemService(PowerManager::class.java)?.isInteractive == false && (!LockScreenActivity.inCall(context) || ownCall(context)) && isHome(context)
+ 
+   private fun isHome(context: Context) = runCatching {
+     context.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == context.packageName
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenService.kt
+index d9a1d6d..59d1453 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenService.kt
+@@ -59,6 +59,7 @@ class LockScreenService : AccessibilityService() {
+           runCatching { strip?.unlocked() }
+           HomeEdge.soon()
+         }
++        Intent.ACTION_TIME_TICK -> RecentApps.goesOn()
+         Intent.ACTION_POWER_CONNECTED -> { runCatching { beside?.power(true) }; charging.show(true) }
+         Intent.ACTION_POWER_DISCONNECTED -> { runCatching { beside?.power(false) }; charging.show(false) }
+       }
+@@ -143,6 +144,7 @@ class LockScreenService : AccessibilityService() {
+     }.isSuccess
+     if (!watching) watching = runCatching {
+       val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
++      filter.addAction(Intent.ACTION_TIME_TICK)
+       filter.addAction(Intent.ACTION_POWER_CONNECTED)
+       filter.addAction(Intent.ACTION_POWER_DISCONNECTED)
+       filter.addAction(Intent.ACTION_SCREEN_ON)
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LowBattery.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LowBattery.kt
+index b579053..947e253 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LowBattery.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LowBattery.kt
+@@ -20,6 +20,7 @@ class LowBattery(private val service: LockScreenService) : BroadcastReceiver() {
+   private val main = Handler(Looper.getMainLooper())
+   private val rule = LowRule()
+   private val over = Runnable { put(0) }
++  private var last = -1
+ 
+   override fun onReceive(c: Context?, intent: Intent?) {
+     intent ?: return
+@@ -27,6 +28,8 @@ class LowBattery(private val service: LockScreenService) : BroadcastReceiver() {
+     val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+     if (level < 0 || scale <= 0) return
+     val percent = level * 100 / scale
++    if (percent != last) RecentApps.goesOn()
++    last = percent
+     when (rule.see(percent, intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0)) {
+       LowRule.Say.NOW -> {
+         since = SystemClock.elapsedRealtime()
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
+index cf646ed..4c0af6e 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
+@@ -872,6 +872,9 @@ internal object RecentApps : RecentsView.Owner {
+     main.postDelayed(makeReady, after)
+   }
+ 
++  /** The battery or the minute is another one, and with it what a widget says: an old number was seen for a moment as the picture lay there. */
++  fun goesOn() { if (atHome()) rests(1500) }
++
+   /** The App Library or Search lies over the home screen: no picture of that is "the home screen". */
+   private var covered = false
+   fun covered(yes: Boolean) {
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Ringing.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Ringing.kt
+index c14e6e2..77e59be 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Ringing.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Ringing.kt
+@@ -1,6 +1,7 @@
+ package expo.modules.launcherkit
+ 
+ import android.app.Notification
++import android.app.NotificationManager
+ import android.content.Context
+ import android.content.Intent
+ import android.media.AudioAttributes
+@@ -10,6 +11,7 @@ import android.os.Build
+ import android.os.Handler
+ import android.os.Looper
+ import android.provider.AlarmClock
++import android.service.notification.NotificationListenerService
+ import android.service.notification.StatusBarNotification
+ import android.util.Log
+ import kotlin.math.abs
+@@ -30,6 +32,9 @@ internal object Ringing {
+   private const val TOGETHER_MS = 5000L
+   private const val STILL_MS = 2500L
+   private val CLOCK = Regex("clock|alarm|timer", RegexOption.IGNORE_CASE)
++  private val REMINDER = Regex("remind|todo|to_do|task|calendar|habit|routine|medic", RegexOption.IGNORE_CASE)
++  private val REMINDS = setOf(Notification.CATEGORY_REMINDER, Notification.CATEGORY_EVENT, Notification.CATEGORY_ALARM)
++  private val TALK = setOf(Notification.CATEGORY_CALL, Notification.CATEGORY_TRANSPORT, Notification.CATEGORY_MESSAGE, Notification.CATEGORY_EMAIL, Notification.CATEGORY_SOCIAL)
+   val ENDS = Regex("\\b(dismiss|stop|silence|turn off|i.?m up)\\b", RegexOption.IGNORE_CASE)
+ 
+   private val main = Handler(Looper.getMainLooper())
+@@ -108,6 +113,22 @@ internal object Ringing {
+       (!sbn.isClearable && (n.fullScreenIntent != null || CLOCK.containsMatchIn(sbn.packageName)))
+   }
+ 
++  /**
++   * A reminder that sounds as an alarm: the channel of its notification says so, or the kind of it does. Without this the pill only
++   * said "An alarm is ringing" with the clock's icon, though a to-do app was heard (the owner's film of 1 January, 12:29 pm).
++   */
++  private fun reminds(sbn: StatusBarNotification): Boolean {
++    if (!on || abs(sbn.postTime - began) >= TOGETHER_MS || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
++    val n = sbn.notification
++    val service = NotificationCenterService.instance ?: return false
++    if (sbn.packageName == service.packageName || n.category in TALK) return false
++    val rank = NotificationListenerService.Ranking()
++    val known = runCatching { service.currentRanking.getRanking(sbn.key, rank) }.getOrDefault(false)
++    // One that makes no sound by itself: its app may play one on its own, which only tells once nothing else has come.
++    if (known && rank.importance >= NotificationManager.IMPORTANCE_DEFAULT && rank.channel?.audioAttributes?.usage == AudioAttributes.USAGE_ALARM && rank.channel?.sound != null) return true
++    return alone && (n.category in REMINDS || REMINDER.containsMatchIn(sbn.packageName))
++  }
++
+   private fun ends(n: Notification) = n.actions.orEmpty().any { it.title != null && ENDS.containsMatchIn(it.title) }
+ 
+   /** The notification of what rings now. */
+@@ -120,6 +141,7 @@ internal object Ringing {
+     // It may only shake the phone: then it says so itself, with a screen of its own and a button that ends it.
+     if (alarm && screen && !sbn.isClearable && ends(n)) return true
+     if (!on) return false
++    if (reminds(sbn)) return true
+     // One that still counts down is another one.
+     if (n.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN) && n.`when` > System.currentTimeMillis() + 1000) return false
+     if (n.flags and Notification.FLAG_INSISTENT != 0 || (screen && isAlarm(sbn))) return true
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt
+index 1c707d5..f253678 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt
+@@ -348,7 +348,7 @@ internal class Running(private val context: Context, private val told: Told) {
+     a.colour = if (recording) AppIcons.onBlack(RED) else if (rings) GREEN else colourOf(app, n)
+     if (a.steps > 0 && a.who == null) a.who = n.smallIcon?.loadDrawable(context)?.takeIf { AppIcons.look(it).kind == AppIcons.Kind.SHAPE }?.let { Pic(AppIcons.silhouette(it, (17 * density).toInt())) }
+     a.keys = if (recording && channel == "screen-recording") listOf(Act.Key("Stop", true) { ScreenRecordService.stop(context) })
+-    else if (rings) ringKeys(n) else if (alarm) alarmKeys(n) else keysOf(n, call).ifEmpty { if (ongoing && recorder(sbn.packageName)) recorderKeys(sbn, a) else emptyList() }
++    else if (rings) ringKeys(n) else if (alarm) alarmKeys(sbn) else keysOf(n, call).ifEmpty { if (ongoing && recorder(sbn.packageName)) recorderKeys(sbn, a) else emptyList() }
+     // A tap on the launcher's own recording stops it: only its button may.
+     a.open = if (recording) null else ({ open(n, Copies.idOf(context, sbn.packageName, sbn.user)) })
+     a.leads = n.contentIntent == null || Build.VERSION.SDK_INT < 31 || n.contentIntent.isActivity
+@@ -519,10 +519,13 @@ internal class Running(private val context: Context, private val told: Told) {
+   }
+ 
+   /** Snooze, and at the end the one that stops it, red. */
+-  private fun alarmKeys(n: Notification): List<Act.Key> {
+-    val all = n.actions.orEmpty().filter { !it.title.isNullOrBlank() && it.actionIntent != null && it.remoteInputs.isNullOrEmpty() }
++  private fun alarmKeys(sbn: StatusBarNotification): List<Act.Key> {
++    val all = sbn.notification.actions.orEmpty().filter { !it.title.isNullOrBlank() && it.actionIntent != null && it.remoteInputs.isNullOrEmpty() }
+     val end = all.firstOrNull { Ringing.ENDS.containsMatchIn(it.title) }
+-    return all.filter { it !== end }.take(2).map { key(it.title.toString(), false, it.actionIntent) } + listOfNotNull(end?.let { key(it.title.toString(), true, it.actionIntent) })
++    val stop = end?.let { key(it.title.toString(), true, it.actionIntent) }
++      // A reminder sounds as long as its notification is there.
++      ?: if (sbn.isClearable) Act.Key("Stop", true) { NotificationCenterService.dismiss(sbn.key) } else null
++    return all.filter { it !== end }.take(2).map { key(it.title.toString(), false, it.actionIntent) } + listOfNotNull(stop)
+   }
+ 
+   /** An alarm sounds, and no notification says whose it is. */

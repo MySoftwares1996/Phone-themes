@@ -20,6 +20,9 @@ jest.mock('../modules/launcher-kit', () => ({
   },
 }));
 
+let mockCall = false;
+jest.mock('../src/dialer/calls', () => ({ ...jest.requireActual('../src/dialer/calls'), callIsOn: () => mockCall }));
+
 const PHOTO = 'file:///app/turn-1';
 const IDS = ['glass-copper', 'petals-ocean', PHOTO, 'petals-fern', 'glass-burgundy'];
 const at = (h: number, m = 0, day = 5) => new Date(2027, 0, day, h, m);
@@ -77,6 +80,12 @@ test('every unlock brings the next; the lock screen opened anew at once does not
   clock.mockReturnValue(1_010_000);
   countUnlock();
   expect(up()).toBe((was + 2) % 5);
+  // Not while somebody is on the phone: Android's own wallpaper stays as it is until the call ends, and another photo was seen on each way home from it.
+  clock.mockReturnValue(1_020_000);
+  mockCall = true;
+  countUnlock();
+  expect(up()).toBe((was + 2) % 5);
+  mockCall = false;
   // Kept over a restart.
   expect(mockSaved.wallpaperUnlocks).toBe('2');
   clock.mockRestore();

@@ -1,8 +1,13 @@
 import { act, create } from 'react-test-renderer';
 
-jest.mock('../../src/dialer/components/ui', () => ({ Aurora: 'Aurora' }));
-
 import { HOLD_MS, SKIES, Sky } from '../../src/dialer/incall/Sky';
+
+jest.mock('../../src/dialer/components/ui', () => ({ Aurora: 'Aurora' }));
+let mockFront: (screen: string | null) => void = () => {};
+jest.mock('../../src/dialer/native', () => ({
+  ...jest.requireActual('../../src/dialer/native'),
+  onFront: (told: typeof mockFront) => ((mockFront = told), () => {}),
+}));
 
 test('the sky behind a call passes through all six colours and comes round again', () => {
   jest.useFakeTimers();
@@ -35,6 +40,24 @@ test('the call screen that comes back out of the pill has the sky it had', () =>
   act(() => void jest.advanceTimersByTime(90_000));
   act(() => void (tree = create(<Sky />)));
   expect(skies()).toEqual([SKIES[0].base]);
+  act(() => tree.unmount());
+  jest.useRealTimers();
+});
+
+test('it stands still while the call is in the pill, and goes on from there', () => {
+  jest.useFakeTimers();
+  let tree!: ReturnType<typeof create>;
+  const top = () => tree.root.findAll((n) => (n.type as unknown) === 'Aurora').at(-1)!.props.base;
+  act(() => void jest.advanceTimersByTime(90_000));
+  act(() => void (tree = create(<Sky />)));
+  act(() => void jest.advanceTimersByTime(HOLD_MS));
+  expect(top()).toBe(SKIES[1].base);
+  act(() => mockFront(null));
+  act(() => void jest.advanceTimersByTime(HOLD_MS * 3));
+  expect(top()).toBe(SKIES[1].base);
+  act(() => mockFront('incall'));
+  act(() => void jest.advanceTimersByTime(HOLD_MS));
+  expect(top()).toBe(SKIES[2].base);
   act(() => tree.unmount());
   jest.useRealTimers();
 });

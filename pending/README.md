@@ -5,7 +5,17 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 The owner, 31 Dec: "If any apk is required include next build itself." The APK is still started only when the owner says so.
 
-Parked now: nothing. `recents-taps.patch` went into the APK of 1 Jan (second one of that day), with the three-button key in the Taskbar window, a group of messages that stays when its first one is cleared, and no time in the pill while the recorder counts down.
+Parked now: `film-1229.patch` (the owner's film of 1 Jan, 12:29 pm; the rest of that film's faults went out by air). Kotlin compiles; nothing of it was tried on a phone.
+
+- **Home from a call only once** (`CallFlight.flies`, `AT_ONCE`): the phone had closed the call screen in its own way, and then the theme's card flew into the pill after it; out of the recent apps a dark, empty one did. Later than 240 ms after the call screen has gone nothing flies any more.
+- **The call screen's picture keeps its present colours** (`CallFlight.ANEW`): that picture was made once, 1.3 s after the page came; the sky had gone on since, and jumped from purple to blue under the finger. Now it is made anew every 5 s while the page is in front and the screen is on.
+- **No old number on the home screen** (`RecentApps.goesOn`): the battery widget said the old per cent for a moment while the kept picture lay there. The picture is made anew with another per cent and another minute.
+- **A reminder that sounds like an alarm says whose it is** (`Ringing.reminds`): the pill said "An alarm is ringing" with the clock's icon though a to-do app was heard. Its icon, words and buttons now; Stop takes its notification away, which ends the sound.
+- **The next wallpaper in a call of the theme's own Phone app** (`HomeWallpaper.ownCall`): what is still due is hung then too.
+
+Preview out, no answer yet: volume bars as on the iPhone (`preview/volume-iphone`; the owner, 1 Jan: "Not like this, I need the Iphone IOS 27 Model bars"). The Mixer (`VolumeStage.tsx`, the owner's "4. Mixer is fine") went out by air before that.
+
+Before: `recents-taps.patch` went into the APK of 1 Jan (second one of that day), with the three-button key in the Taskbar window, a group of messages that stays when its first one is cleared, and no time in the pill while the recorder counts down.
 
 - **Three-button bar** (`RecentsView.Owner.beside`, `HomeEdge.onKey`): the theme's list lies over the phone's square button too, so its second tap counted as one beside the cards and led home. Now it is that button: once more leads back to the app.
 - **No strip of the phone's own list at the top** (`RecentApps.closesGap`): the bar's place is left see-through for a moment, and when the phone's own list stood below already, a strip of it was seen there.
