@@ -7,6 +7,16 @@ GR=None; KIND='all'; OUT=f'{S}/snap/grab-{SER[-4:]}.txt'; OWN=f'{S}/snap/own-{SE
 KINDS={'all':{},'deaf':dict(strip=False,apps=False),'mute':dict(strip=False,apps=False,sign=False),'old':dict(take=False,listen=False,appsFrom=30)}
 # patience: a window that takes 0.1 to 0.4 s on a real phone took 13 to 32 s here (seen in the log): as many times longer all of the launcher's own waits have to be.
 BASE=dict(hold=2600,wait=250,most=26000,late=26000,patience=20,cover=26000)
+def control():
+    """The theme keeps out of it: how often and how late this phone opens its own list after the same gestures. What fails here says nothing of the theme."""
+    setting(False); subprocess.run(['bash',S+'/on.sh'],capture_output=True); n=0
+    for name,go in (('home',leave),('app',openapp),('key at home',leave),('key in an app',openapp)):
+        for k in range(2):
+            sh('input keyevent KEYCODE_HOME'); time.sleep(6); go() if go is openapp else None; sh('logcat -b events -c'); t=time.time()
+            if name.startswith('key'): sh('input keyevent KEYCODE_APP_SWITCH')
+            else: rests(X,H-3,X,560,260)
+            ok=until(came,70,2); late=time.time()-t; name.startswith('key') or lift(); time.sleep(3); n+=bool(ok); print(f'{time.time()-T0:5.0f}s control {name} {k+1}: own list started {bool(ok)} after {late:.0f}s, front {top()[-40:]}, {grabs(1)[-60:]}',flush=True)
+    setting(True); ready(); print('control',n,'of 8')
 def ungrab(): sh("su 0 pkill -f 'app_process / Grab'; true")
 def grab(low=24,after=0,rest=4800):
     """rest: 0.4 s on a real phone. This one is a dozen times slower (`patience`), and so is the maker's launcher on it: anything shorter would be no fair race."""
@@ -60,9 +70,15 @@ def like(im):
     d=sorted(max(abs(a-b) for a,b in zip(p.getpixel((int(x*3),int(y*3))),g)) for x,y in ((6,100),(w-6,100),(6,h-51),(w-6,h-51),(20,60),(w-20,60),(20,h-31),(w-20,h-31)))
     return d[4]
 def seen(r): return [(round(t,1),round(like(im))) for t,im in r if like(im)<14]
-def judge(name,r,want):
+def came():
+    """Whether the phone's own list was started at all since the gesture began (Android's own log of pages): without it there was nothing to hide or to replace."""
+    return bool(sh("logcat -b events -d | grep -E 'wm_.*(quickstep.RecentsActivity|NexusLauncherActivity)' | tail -3"))
+VOID=[0]
+def judge(name,r,want,void=False):
     s=seen(r); w={'ours':lambda: ours() and pill(look()),'home':lambda: not ours() and 'MainActivity' in top()}.get(want,lambda: not ours() and want in top())
-    ok=until(w,60,1); time.sleep(1); im=look(); again=seen([(99,im)]); says(ok and not s and not again,f'{KIND}: {name}',f'want {want}, front {top()[-38:]}, theme’s list {ours()}, own list in {s+again} of {len(r)} pictures, grab: {grabs(2)}'); 
+    ok=until(w,60,1); time.sleep(1); im=look(); again=seen([(99,im)]); VOID[0]=want=='ours' and not ok and not s and not again and not came()
+    if VOID[0] and void: print(f'{time.time()-T0:5.0f}s void {KIND}: {name}: this phone never opened its own list, once more',flush=True); return im
+    says(ok and not s and not again,f'{KIND}: {name}',f'want {want}, front {top()[-38:]}, theme’s list {ours()}, own list in {s+again} of {len(r)} pictures, grab: {grabs(2)}'); 
     print(sh("logcat -d -s PhoneThemes | grep -E 'recents|foot|Film' | tail -9 | cut -c7-240") if not ok or s or again else '',flush=True)
     return im
 class Tremble:
@@ -84,7 +100,12 @@ def rests(x0,y0,x1,y1,ms): put(x0,y0); time.sleep(.12); move(x1,y1,ms); SHAKES.s
 def film(b,name,most=26,rest=6,n=6): r=changes(most,rest,every=.03); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,n)]; return r
 def hold_(b,name,want='ours',to=560,ms=260,x=X,n=6):
     """Up from the very edge and rest; the finger goes up when all is still."""
-    note(name); rests(x,H-3,x,to,ms); r=film(b,name,n=n); lift(); time.sleep(.6); r+=[(50,look())]; im=judge(name,r,want); b.add(im,f'{name}: lifted'); return r
+    for k in range(3):
+        note(name); sh('logcat -b events -c'); was=top(); rests(x,H-3,x,to,ms); r=film(b,name,n=n); lift(); time.sleep(.6); r+=[(50,look())]; im=judge(name,r,want,void=k<2); b.add(im,f'{name}: lifted')
+        if not VOID[0]: return r
+        # Once more from where that began.
+        leave(); 'MainActivity' in was or openapp('com.android.settings/.Settings' if 'settings' in was else 'com.example.pillbox/.Front')
+    return r
 def flick_(b,name,want,to=420,ms=130):
     note(name); put(X,H-3); time.sleep(.05); move(X,to,ms); up(); r=film(b,name,n=5); im=judge(name,r,want); b.add(im,f'{name}: at the end')
 def leave(): sh('input keyevent KEYCODE_HOME'); until(lambda: not ours() and 'MainActivity' in top(),60); time.sleep(3)
@@ -146,7 +167,9 @@ def key_():
     """The recents key, as a keyboard or another app would press it."""
     b=Sheet(f'grab-{KIND}-key',9)
     for name,go in (('home',leave),('app',openapp)):
-        go(); note('key, '+name); sh('input keyevent KEYCODE_APP_SWITCH'); r=film(b,'key '+name); judge(f'the recents key, {name}',r,'ours'); leave()
+        for k in range(3):
+            go(); note('key, '+name); sh('logcat -b events -c; input keyevent KEYCODE_APP_SWITCH'); r=film(b,'key '+name); judge(f'the recents key, {name}',r,'ours',void=k<2); leave()
+            if not VOID[0]: break
     b.save()
 if __name__=='__main__':
     for p in sys.argv[1:]:

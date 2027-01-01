@@ -18,6 +18,16 @@ public class Grab {
   static Looper prepare() { Looper.prepareMainLooper(); return Looper.getMainLooper(); }
   static void say(String s) { android.util.Log.i("Grab", s); System.out.println(s); System.out.flush(); }
 
+  /** The phone's own list, started as a page: Android's own action for it was heard by this phone's launcher only now and then. */
+  static void list() {
+    new Thread(() -> {
+      try {
+        int r = Runtime.getRuntime().exec(new String[] {"cmd", "activity", "start-activity", "-n", "com.google.android.apps.nexuslauncher/com.android.quickstep.RecentsActivity"}).waitFor();
+        say("own list asked for: " + r);
+      } catch (Exception e) { say("own list: " + e); }
+    }).start();
+  }
+
   static class Ears extends InputEventReceiver {
     final InputMonitor monitor;
     boolean mine, taken, done;
@@ -29,7 +39,7 @@ public class Grab {
       if (!mine || !taken || done || y0 - y < 60 * dp) return;
       done = true;
       say("recents, finger at " + (int) ((y0 - y) / dp) + " dp");
-      ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS);
+      list();
     } };
 
     @Override public void onInputEvent(InputEvent event) {
@@ -57,7 +67,7 @@ public class Grab {
               float speed = (y0 - y) / dp / Math.max(1, e.getEventTime() - at) * 1000;
               boolean flick = e.getEventTime() - restAt < 90;
               say((flick ? "home" : "recents at the end") + ", " + (int) speed + " dp/s");
-              ui.performGlobalAction(flick ? AccessibilityService.GLOBAL_ACTION_HOME : AccessibilityService.GLOBAL_ACTION_RECENTS);
+              if (flick) ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME); else list();
             }
             mine = false;
             break;
