@@ -7,7 +7,7 @@ The owner, 31 Dec: "If any apk is required include next build itself." The APK i
 
 Nothing is parked now.
 
-**The APK of 1 Jan, afternoon** (the owner: "Once complete coding start the apk build with including of all pending items as of now."): what was `film-1229.patch` (the owner's film of 1 Jan, 12:29 pm; the rest of that film's faults went out by air), and all that went out by air before. Kotlin compiles, the computer checks are green; nothing of it was tried on a phone.
+**The APK of 1 Jan, 1:45 pm (IST)**: run 53110505134, artifact 18389932682 (kept until 31 Jan), fingerprint daa46635371da45d46811a388e455d600656e64a, from commit 2251fb6 (the owner: "Once complete coding start the apk build with including of all pending items as of now."): what was `film-1229.patch` (the owner's film of 1 Jan, 12:29 pm; the rest of that film's faults went out by air), and all that went out by air before. Kotlin compiles, the computer checks are green; nothing of it was tried on a phone.
 
 - **Home from a call only once** (`CallFlight.flies`, `AT_ONCE`): the phone had closed the call screen in its own way, and then the theme's card flew into the pill after it; out of the recent apps a dark, empty one did. Later than 240 ms after the call screen has gone nothing flies any more.
 - **The call screen's picture keeps its present colours** (`CallFlight.ANEW`): that picture was made once, 1.3 s after the page came; the sky had gone on since, and jumped from purple to blue under the finger. Now it is made anew every 5 s while the page is in front and the screen is on.
