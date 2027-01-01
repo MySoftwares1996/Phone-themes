@@ -1,5 +1,5 @@
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
-index 19afa8a..0410213 100644
+index 19afa8a..e85ffa2 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
 @@ -96,7 +96,7 @@ object QuickTap {
@@ -11,7 +11,29 @@ index 19afa8a..0410213 100644
    private const val LOST_MS = 8000L
    /** So long at most one look goes through the panel piece by piece: well before the press is taken for lost. */
    private const val READ_MS = 5000L
-@@ -202,8 +202,10 @@ object QuickTap {
+@@ -132,6 +132,13 @@ object QuickTap {
+   private var again = false
+   /** So many looks in a row found it gone. */
+   private var away = 0
++  /**
++   * The windows of Android's panel, as they were when the switch was pressed: none before that. A question that a switch asks
++   * ("Start recording?") comes in a window of its own, often as large as the screen. It is for the person: taken for the
++   * panel, it was closed again at once.
++   */
++  @Volatile private var panels = emptySet<Int>()
++  private fun isPanel(window: Int) = panels.isEmpty() || window in panels
+   /** For the problem report: when this press was heard, and how long its steps took, in ms. */
+   private var heardAt = 0L
+   private var steps = ""
+@@ -175,6 +182,7 @@ object QuickTap {
+       opened = false
+       again = false
+       away = 0
++      panels = emptySet()
+       show(service, shot)
+       TopSwipe.allowSystem()
+       // Opened once the picture is on the screen: a busy phone takes a few frames to draw it.
+@@ -202,8 +210,10 @@ object QuickTap {
        Log.w(TAG, "Quick tap: given up")
        // Android's panel is not left standing in front of the theme's.
        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching { service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE) }
@@ -23,3 +45,29 @@ index 19afa8a..0410213 100644
    }
  
    /** One page along in Android's panel, over the switches and well below its sliders. */
+@@ -397,6 +407,7 @@ object QuickTap {
+     val lit = id == "airplane" && airplaneOn(service)
+     val found = find(panel, names, early == 0 || early % 4 == 0, lit)
+     val tile = found?.takeUnless { lit && tries < LAST_PAGE_TRY && !it.isChecked }
++    if (tile != null && at == turn) panels = panel.mapTo(HashSet()) { it.windowId }
+     val pressed = tile != null && at == turn && tile.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+     // For the problem report: what was pressed, when a press brings up a page instead of switching.
+     if (pressed) Log.w(TAG, "Quick tap: pressed ${nameOf(tile!!, 0)?.take(24)} (${tile.className}, checkable ${tile.isCheckable})")
+@@ -474,7 +485,7 @@ object QuickTap {
+   /** Whether Android's panel still covers the screen. */
+   private fun covers(service: AccessibilityService, panel: List<AccessibilityNodeInfo>): Boolean = panel.any { root ->
+     val bounds = android.graphics.Rect().also { root.getBoundsInScreen(it) }
+-    bounds.height() > service.resources.displayMetrics.heightPixels / 2
++    isPanel(root.windowId) && bounds.height() > service.resources.displayMetrics.heightPixels / 2
+   }
+ 
+   /**
+@@ -530,7 +541,7 @@ object QuickTap {
+   /** Whether Android's panel has the say, over everything else. */
+   private fun holds(service: AccessibilityService): Boolean = service.windows.any { w ->
+     val at = android.graphics.Rect().also { w.getBoundsInScreen(it) }
+-    w.type == AccessibilityWindowInfo.TYPE_SYSTEM && w.isFocused && at.height() > service.resources.displayMetrics.heightPixels / 2 && w.root?.packageName?.contains("systemui") == true
++    w.type == AccessibilityWindowInfo.TYPE_SYSTEM && w.isFocused && isPanel(w.id) && at.height() > service.resources.displayMetrics.heightPixels / 2 && w.root?.packageName?.contains("systemui") == true
+   }
+ 
+   /**
