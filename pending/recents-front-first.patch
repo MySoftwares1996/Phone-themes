@@ -1,0 +1,51 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
+index 17b85d2..0e9c33f 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
+@@ -835,7 +835,8 @@ internal object RecentApps : RecentsView.Owner {
+   private val makeReady = Runnable {
+     val own = LockScreenService.instance ?: return@Runnable
+     if (state != State.AWAY || !RecentsOverride.isOn(own) || !works(own) || locked(own) || !tune(own).optBoolean("ready", true)) return@Runnable
+-    worker.execute { runCatching { RecentList.read(own, 4) }.getOrNull()?.let { kept = it; keptAt = SystemClock.uptimeMillis() } }
++    val front = leading()
++    worker.execute { runCatching { RecentList.read(own, 4, front) }.getOrNull()?.let { kept = it; keptAt = SystemClock.uptimeMillis() } }
+     val screen = OwnScreens.front?.takeIf { atHome() && it.hasWindowFocus() }
+     val page = screen?.window?.peekDecorView()
+     if (screen == null || page == null) { ahead = null; return@Runnable }
+@@ -843,9 +844,15 @@ internal object RecentApps : RecentsView.Owner {
+     copy(screen, { small -> homeKept = small }) { if (atHome()) ahead = it }
+   }
+ 
++  /** The app that came to the front last, by the bar's word: no keyboard, and nothing of the phone's own launcher. */
++  private var led: String? = null
++  /** That one, unless home has come since: Android notes its use only a while later, and the list would begin with the one before. */
++  private fun leading(): String? = led?.takeIf { homeNow() == null }?.let(Copies::inFront)
++
+   /** Another app may be in front now: it is the first of the list then. */
+   private fun stirs() {
+     stirred = SystemClock.uptimeMillis()
++    led = OwnScreens.front?.let(OwnApps::of) ?: OwnScreens.strip?.takeIf { it.working }?.inFront ?: last
+     rests(1100)
+   }
+ 
+@@ -1288,7 +1295,8 @@ internal object RecentApps : RecentsView.Owner {
+       // At once over the phone's own cards, which are in the same places. The bar comes above it after that first picture.
+       main.postDelayed({ if (at == turn && isUp) OwnScreens.strip?.curtain(true) }, 50)
+       v.hides()
+-      fresh?.let { apps ->
++      // Begins it with another one, that would lie under the finger.
++      fresh?.takeIf { it.firstOrNull()?.name == (leading() ?: it.firstOrNull()?.name) }?.let { apps ->
+         state = State.OPEN
+         list = apps
+         v.list(apps, rise = false)
+@@ -1300,8 +1308,9 @@ internal object RecentApps : RecentsView.Owner {
+         return true
+       }
+     }
++    val front = if (home) null else leading()
+     worker.execute {
+-      val few = runCatching { RecentList.read(own, 4) }.getOrDefault(emptyList())
++      val few = runCatching { RecentList.read(own, 4, front) }.getOrDefault(emptyList())
+       main.post {
+         if (at != turn || state != State.PEEK) return@post
+         state = State.OPEN
