@@ -31,6 +31,16 @@ test('the app declares exactly the functions the Android code has', () => {
   expect(all(declared, /^ {2}(\w+)\??\(/gm).filter((n) => !n.startsWith('on') && !waiting.includes(n))).toEqual(native);
 });
 
+const own = (dir: string): string[] =>
+  readdirSync(join(root, dir), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? own(`${dir}/${f.name}`) : /\.tsx?$/.test(f.name) ? [`${dir}/${f.name}`] : []));
+
+test('the phone’s log is read for the problem report and for nothing else', () => {
+  // All orders to the phone wait in one line, Answer and End too, and reading the log holds it up. Until 1 January 2027 that was
+  // done up to twelve times on each way out of the home screen: a call was answered long after the slide.
+  const readers = ['App.tsx', ...own('src')].filter((f) => readFileSync(join(root, f), 'utf8').includes('getRecentLogAsync'));
+  expect(readers).toEqual(['src/support/report.ts']);
+});
+
 test('what waits for the next APK is declared as something that can be missing', () => {
   const maybe = all(declared, /^ {2}(\w+)\?\(/gm);
   expect(waiting.filter((name) => !maybe.includes(name))).toEqual([]);
