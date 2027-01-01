@@ -5,6 +5,10 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 The owner, 31 Dec: "If any apk is required include next build itself." The APK is still started only when the owner says so.
 
+**Parked now** (for the next APK, not started):
+
+- `split-view.patch` **Split View out of the recent apps** (`AppWindows.asked`; found in the tests of 1 Jan, evening: "split screen refused every way"). Android opens an app beside another one only when a page asks for it, never for a service (`ActivityStarter`: "Launch adjacent ignored due to missing source activity", Android 12L to 17); the theme asked from its service, so the second app came as a whole. Now the home screen asks, which lies behind everything. The way kept from before (`split`) is looked for anew (`splitWay`). A page of a helper app did it with the same two apps on a virtual phone, and the same call from a service or a shell did not; the theme itself with this patch: see below once it is tried.
+
 **The APK of 1 Jan, 6:30 pm (IST)**: run 53141724366, artifact 18402574729, commit 1454f2a, fingerprint 79c6578e3e1377b53b67d37a0d718bba98fb0aad (once the owner has installed it, air updates from this code reach that APK only; the one before had daa46635); the owner, ~6:25 pm, after the 14 lock screen tests and the 13 tests of phone and calls had passed: "Both Completed start the apk build". In it is what was `calls.patch`, found by the tests of calls and recent apps on the virtual phones (a build with that patch passed them), and the first point below, which compiles in the build for the first time and was not tried on a phone.
 
 - **The theme's lock screen comes by itself when its service begins on a locked phone** (`LockScreenActivity.begun`): after a restart, or when Android had ended the app under the lock screen, the phone's own lock screen stayed until the screen went off and on once more. Not right after a PIN was typed (`isDeviceLocked`).
