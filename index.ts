@@ -4,6 +4,7 @@ import { AppRegistry, StatusBar } from 'react-native';
 
 import { later } from './src/design/later';
 import { lockFallback } from './src/lockscreen/fallback';
+import { leaveFinger } from './src/support/footFinger';
 import { noSideBar } from './src/support/recorderWay';
 import { recordJsErrors } from './src/support/report';
 import { guarded, homeFallback } from './src/support/ErrorBoundary';
@@ -11,6 +12,7 @@ import { guarded, homeFallback } from './src/support/ErrorBoundary';
 // Keep recent JavaScript errors for the problem report (Updates & help > Send report to Claude).
 recordJsErrors();
 noSideBar();
+leaveFinger();
 
 // The icons' font, before the first of them is drawn: each would be an empty place until it is there.
 Ionicons.loadFont?.().catch(() => {});

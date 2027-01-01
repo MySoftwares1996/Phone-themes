@@ -4,9 +4,10 @@ word of the phone's), old (as on Android 11 to 13). Every picture of a gesture i
 from t_rec import *
 import t_rec
 GR=None; KIND='all'; OUT=f'{S}/snap/grab-{SER[-4:]}.txt'; OWN=f'{S}/snap/own-{SER[-4:]}.png'
-KINDS={'all':{},'deaf':dict(strip=False,apps=False),'mute':dict(strip=False,apps=False,sign=False),'old':dict(take=False,listen=False,appsFrom=30)}
+KINDS={'all':{},'ears':dict(listen=True),'deaf':dict(strip=False,apps=False),'mute':dict(strip=False,apps=False,sign=False),'old':dict(take=False,listen=False,appsFrom=30)}
 # patience: a window that takes 0.1 to 0.4 s on a real phone took 13 to 32 s here (seen in the log): as many times longer all of the launcher's own waits have to be.
-BASE=dict(hold=2600,wait=250,most=26000,late=26000,patience=20,cover=26000)
+# listen: as src/support/tune.ts sets it from Android 15 on (the first touch after such a finger was lost else).
+BASE=dict(listen=False,hold=2600,wait=250,most=26000,late=26000,patience=20,cover=26000)
 def control():
     """The theme keeps out of it: how often and how late this phone opens its own list after the same gestures. What fails here says nothing of the theme."""
     setting(False); subprocess.run(['bash',S+'/on.sh'],capture_output=True); n=0
@@ -163,14 +164,21 @@ def update_():
     """The launcher is put on anew, as with every new version: the list does not open by itself after it."""
     b=Sheet(f'grab-{KIND}-update',6); leave(); note('put on anew'); path=sh(f'pm path {P}').strip().split(':')[-1]; print(sh(f'cp {path} /data/local/tmp/again.apk; pm install -r -g /data/local/tmp/again.apk',240).strip()[-60:]); subprocess.run(['bash',S+'/on.sh'],capture_output=True)
     until(lambda: 'MainActivity' in top(),120,2); time.sleep(25); im=look(); b.add(im,'a while after'); t=log('recents',30,240); says(not ours() and ' cards ' not in t,f'{KIND}: after a new version the list does not open by itself',top()); ' cards ' in t and print(t); leave(); b.save()
+KEYS=[None]
+def press():
+    """A key of the phone itself: it goes through Android's own way for keys, where the service may keep it. (`input keyevent` comes in behind that, as no real key does.)"""
+    if not KEYS[0]:
+        KEYS[0]=subprocess.Popen(ADB+['shell','su 0 uinput -'],stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.STDOUT,text=True)
+        KEYS[0].stdin.write('{"id":1,"command":"register","name":"Phone key","vid":6353,"pid":1,"bus":"usb","configuration":[{"type":100,"data":[1]},{"type":101,"data":[580]}]}\n'); KEYS[0].stdin.flush(); return time.sleep(12)
+    for v in (1,0): KEYS[0].stdin.write('{"id":1,"command":"inject","events":[1,580,%d,0,0,0]}\n'%v); KEYS[0].stdin.flush(); time.sleep(.08)
 def key_():
-    """The recents key, as a keyboard or another app would press it."""
-    b=Sheet(f'grab-{KIND}-key',9)
+    """The recents key of the phone. realkey: false in front of it, as another program would press it: only Android's own word for it is left then."""
+    b=Sheet(f'grab-{KIND}-key',9); press()
     for name,go in (('home',leave),('app',openapp)):
         for k in range(3):
-            go(); note('key, '+name); sh('logcat -b events -c; input keyevent KEYCODE_APP_SWITCH'); r=film(b,'key '+name); judge(f'the recents key, {name}',r,'ours',void=k<2); leave()
+            go(); note('key, '+name); sh('logcat -b events -c'); press(); r=film(b,'key '+name); judge(f'the recents key, {name}',r,'ours',void=False); leave()
             if not VOID[0]: break
-    b.save()
+    b.save(); KEYS[0].stdin.close()
 if __name__=='__main__':
     for p in sys.argv[1:]:
         print('==',p,flush=True)
