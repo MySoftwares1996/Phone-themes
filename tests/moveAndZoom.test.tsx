@@ -84,6 +84,9 @@ test('one photo: moved and zoomed, blurred on the home screen only', async () =>
   expect(s.shows(HINT)).toBe(true);
   expect(home().wallpaper).toBe('glass-copper');
   await press('Blur on home screen');
+  // The blurred one takes a moment: the clear one stays under it, or the page would be black meanwhile.
+  const photos = s.root.findAll((n) => (n.type as unknown) === 'Image' && n.props.source?.uri === A);
+  expect(photos.map((p) => p.props.blurRadius)).toEqual([undefined, 14]);
   await press('Done');
   await settle();
   expect(s.shows(HINT)).toBe(false);

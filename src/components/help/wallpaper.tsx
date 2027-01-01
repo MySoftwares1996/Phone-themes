@@ -132,7 +132,7 @@ export function WallpaperSettings() {
       {hasLock && <Segments label="Change" options={WHERE} value={where} name={(w) => WHERE_NAMES[w]} onChange={setWhere} />}
       <Segments label="Wallpapers" options={MANY} value={several ? 'several' : 'one'} name={(m) => MANY_NAMES[m]} onChange={setMany} />
       {paired && (
-        <View>
+        <View style={styles.all}>
           <Heading>Lock and home screen</Heading>
           <Segments label="Lock and home screen" options={PAIR} value={apart ? 'apart' : 'same'} name={(p) => PAIR_NAMES[p]} onChange={(p) => hangApart(p === 'apart')} />
         </View>

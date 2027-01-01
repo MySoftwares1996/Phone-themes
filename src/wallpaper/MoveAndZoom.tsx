@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Animated, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
+import { Animated, Image, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LauncherKit } from '../../modules/launcher-kit';
@@ -150,13 +150,11 @@ function MoveAndZoom({ photo, look, blurName, onClose, onDone }: { photo: string
     <Animated.View style={[StyleSheet.absoluteFill, styles.page, { opacity: come }]} accessibilityViewIsModal>
       <BarWords />
       <View style={StyleSheet.absoluteFill} {...held.handlers} accessible accessibilityLabel="Your photo. Drag to move it, pinch to zoom.">
-        <Animated.Image
-          source={{ uri: photo }}
-          blurRadius={blur ? 14 : 0}
-          fadeDuration={0}
-          resizeMode="stretch"
-          style={[styles.photo, at, { transform: [{ translateX: held.x }, { translateY: held.y }, { scale: held.zoom }] }]}
-        />
+        <Animated.View style={[styles.photo, at, { transform: [{ translateX: held.x }, { translateY: held.y }, { scale: held.zoom }] }]}>
+          <Image source={{ uri: photo }} fadeDuration={0} resizeMode="stretch" style={StyleSheet.absoluteFill} />
+          {/* Over the clear one: Android takes a photo away until it has blurred it, and the page was black for that moment. */}
+          {blur && <Image source={{ uri: photo }} blurRadius={14} fadeDuration={180} resizeMode="stretch" style={StyleSheet.absoluteFill} />}
+        </Animated.View>
       </View>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.shade]} />
       <EditBar style={[styles.top, { top: insets.top + 8 }]} onCancel={cancel} onDone={() => leave(() => onDone({ box: held.box(), blur }))} />
