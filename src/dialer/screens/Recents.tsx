@@ -44,12 +44,16 @@ function resolve(c: CallEntry, index: ContactIndex): Who {
 const HEADERS = {today: 'Today', yesterday: 'Yesterday', earlier: 'Earlier'};
 const FILTERS = ['All', 'Missed', 'Unknown', 'Recorded'] as const;
 
+/** Away for so long, the list starts from the top again. */
+const LONG_AWAY_MS = 5 * 60_000;
+
 type Item = {kind: 'header'; bucket: keyof typeof HEADERS} | {kind: 'group'; group: CallGroup; first: boolean; last: boolean};
 
 /** `missedReq`: another number than before asks for the missed calls alone, from the top. */
 export function RecentsScreen({missedReq = 0}: {missedReq?: number}) {
   const t = useTheme();
   const {recents, index, reload, ready} = useData();
+  const newest = recents[0]?.date ?? 0;
   const {call} = useDial();
   const contactUI = useContactUI();
   const needs = useNeedsDefault();
@@ -123,6 +127,8 @@ export function RecentsScreen({missedReq = 0}: {missedReq?: number}) {
   const listRef = useRef<FlatList<Item>>(null);
   const searchRef = useRef<TextInputInstance>(null);
   const asked = useRef(missedReq);
+  const newestNow = useRef(newest);
+  useEffect(() => void (newestNow.current = newest), [newest]);
   useEffect(() => {
     if (asked.current === missedReq) return;
     asked.current = missedReq;
@@ -130,6 +136,28 @@ export function RecentsScreen({missedReq = 0}: {missedReq?: number}) {
     setFilter(1);
     listRef.current?.scrollToOffset({offset: 0, animated: false});
   }, [missedReq]);
+  // A call that came while the phone app was away: from the top then. The list stood where it was left, far down,
+  // and the missed call of a moment ago was nowhere to be seen. Left for long, it starts from the top as well.
+  const away = useRef({left: 0, back: 0});
+  useEffect(() => {
+    const {left, back} = away.current;
+    if (left && newest > left && (left > back || newest < back)) listRef.current?.scrollToOffset({offset: 0, animated: false});
+  }, [newest]);
+  useEffect(
+    () =>
+      onFront(screen => {
+        const now = Date.now();
+        const a = away.current;
+        if (screen !== 'dialer') {
+          if (a.left <= a.back) a.left = now;
+          return;
+        }
+        if (a.left <= a.back) return;
+        a.back = now;
+        if (newestNow.current > a.left || now - a.left > LONG_AWAY_MS) listRef.current?.scrollToOffset({offset: 0, animated: false});
+      }),
+    [],
+  );
   useEffect(() => {
     if (!searchSeq) return;
     listRef.current?.scrollToOffset({offset: 0, animated: true});
