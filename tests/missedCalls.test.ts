@@ -61,3 +61,20 @@ test('it is taken off the phone itself as it comes, never the one from here', ()
   stop();
   expect(mockOff).toHaveBeenCalled();
 });
+
+test('the morning\'s list of calls to return and the reminder of one wear the Phone app\'s sign too', () => {
+  const digest = n('digest', 'com.phonethemes.launcher', '2 missed calls to return', 'Ravi, Amma');
+  const one = n('one', 'com.phonethemes.launcher', '1 missed call to return', 'Ravi');
+  const remind = n('remind', 'com.phonethemes.launcher', 'Call back Ravi', 'You asked to be reminded about this call.');
+  const own = n('own', 'com.phonethemes.launcher', 'Pay the bill', 'Today');
+  const list = missedOnce([digest, one, remind, own]);
+  expect(list.map((x) => x.packageName)).toEqual(['launcherkit.dialer', 'launcherkit.dialer', 'launcherkit.dialer', 'com.phonethemes.launcher']);
+  expect(list.slice(0, 3).every((x) => x.appName === 'Phone' && x.icon === null)).toBe(true);
+});
+
+test('a newer APK names the Phone app itself: still once, and never taken for the phone\'s own', () => {
+  const named = { ...ours, packageName: 'launcherkit.dialer', appName: 'Phone' };
+  expect(toldTwice([named, phones]).map((x) => x.key)).toEqual(['phones']);
+  expect(keys(missedOnce([phones, named]))).toEqual(['ours']);
+  expect(toldTwice([named, { ...named, key: 'second' }])).toHaveLength(0);
+});

@@ -89,7 +89,7 @@ test('the built-in Dialer is listed with the apps used anywhere', async () => {
   let screen!: ReturnType<typeof create>;
   await act(async () => void (screen = create(<Recents apps={[]} backdrop={backdrop} />)));
   act(() => showRecents());
-  expect(screen.root.findAll((n) => n.props.accessibilityLabel === 'Open Dialer').length).toBeGreaterThan(0);
+  expect(screen.root.findAll((n) => n.props.accessibilityLabel === 'Open Phone').length).toBeGreaterThan(0);
   act(() => screen.unmount());
   delete kit.hasUsageAccess;
   delete kit.getUsedApps;

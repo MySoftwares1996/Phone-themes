@@ -46,14 +46,15 @@ const FILTERS = ['All', 'Missed', 'Unknown', 'Recorded'] as const;
 
 type Item = {kind: 'header'; bucket: keyof typeof HEADERS} | {kind: 'group'; group: CallGroup; first: boolean; last: boolean};
 
-export function RecentsScreen() {
+/** `missedReq`: another number than before asks for the missed calls alone, from the top. */
+export function RecentsScreen({missedReq = 0}: {missedReq?: number}) {
   const t = useTheme();
   const {recents, index, reload, ready} = useData();
   const {call} = useDial();
   const contactUI = useContactUI();
   const needs = useNeedsDefault();
   const perm = usePermission(P.READ_CALL_LOG);
-  const [filter, setFilter] = useState(0);
+  const [filter, setFilter] = useState(missedReq > 0 ? 1 : 0);
   const {seen, swap} = useSwap();
   const [query, setQuery] = useState('');
   const deferred = useDeferredValue(query);
@@ -121,6 +122,14 @@ export function RecentsScreen() {
   const {onScroll, searchSeq} = useBar();
   const listRef = useRef<FlatList<Item>>(null);
   const searchRef = useRef<TextInputInstance>(null);
+  const asked = useRef(missedReq);
+  useEffect(() => {
+    if (asked.current === missedReq) return;
+    asked.current = missedReq;
+    setQuery('');
+    setFilter(1);
+    listRef.current?.scrollToOffset({offset: 0, animated: false});
+  }, [missedReq]);
   useEffect(() => {
     if (!searchSeq) return;
     listRef.current?.scrollToOffset({offset: 0, animated: true});

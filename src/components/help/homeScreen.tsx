@@ -58,7 +58,7 @@ function useDock() {
     const dialer = shortcut.key === 'phone' && hasDialer && settings.dialer;
     const own = dialer ? undefined : find(defaults[shortcut.key]);
     const app = find(settings.dock[i]) ?? own;
-    return { shortcut, app, name: app?.label ?? (dialer ? 'Dialer' : shortcut.label), ownName: own?.label ?? (dialer ? 'Dialer' : shortcut.label) };
+    return { shortcut, app, name: app?.label ?? shortcut.label, ownName: own?.label ?? shortcut.label };
   });
 }
 

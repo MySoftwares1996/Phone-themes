@@ -48,6 +48,12 @@ describe('recents grouping', () => {
     expect(g.map(x => x.count)).toEqual([2, 1, 1]);
     expect(g[0].ids).toEqual([1, 2]);
   });
+  test('a missed call is never folded under one that was made or answered since', () => {
+    const g = groupCalls([
+      call(1, '9876543210', NOW, CALL_OUTGOING), call(2, '9876543210', NOW - 1, CALL_MISSED), call(3, '+91 98765 43210', NOW - 2, 5), call(4, '9876543210', NOW - 3),
+    ]);
+    expect(g.map(x => [x.latest.id, x.count])).toEqual([[1, 1], [2, 2], [4, 1]]);
+  });
   test('headings appear once per day bucket, in order', () => {
     const day = 24 * 3600 * 1000;
     const rows = toRows(groupCalls([call(1, '111', NOW), call(2, '222', NOW - 20 * 3600 * 1000), call(3, '333', NOW - 5 * day)]), NOW);

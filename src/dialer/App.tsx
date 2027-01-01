@@ -5,7 +5,7 @@ import {Text} from '../design/systemFont';
 import {DataProvider, useData} from './data';
 import {DialProvider} from './dialing';
 import {useCallState} from './calls';
-import {CALL_STATE, CallUi, Native, onNative, quiet, onBack} from './native';
+import {CALL_STATE, CallUi, Native, front, onFront, onNative, quiet, onBack} from './native';
 import {P} from './permissions';
 import {loadPrefs, setPref, usePrefs} from './prefs';
 import {useTheme} from './theme';
@@ -36,7 +36,7 @@ const ContactsScreen = memo(ContactsBase);
 const KeypadScreen = memo(KeypadBase);
 
 /** Must match DialerActivity.TAB_* (notifications open a tab by number). */
-export const TAB = {FAVOURITES: 0, RECENTS: 1, CONTACTS: 2, KEYPAD: 3, SETTINGS: 4, BLOCKED: 5};
+export const TAB = {FAVOURITES: 0, RECENTS: 1, CONTACTS: 2, KEYPAD: 3, SETTINGS: 4, BLOCKED: 5, MISSED: 6};
 const NAV: BarTab[] = [
   {id: TAB.FAVOURITES, icon: 'star', activeIcon: 'starFilled', label: 'Favourites'},
   {id: TAB.RECENTS, icon: 'clock', label: 'Recents', search: true},
@@ -85,13 +85,15 @@ function Main({dial, tab}: LaunchProps) {
   // People, not phone-number rows: the same count the Contacts search box shows.
   const peopleCount = useMemo(() => new Set(contacts.map(c => c.contactId)).size, [contacts]);
   const {width} = useWindowDimensions();
-  const initialTab = dial ? TAB.KEYPAD : tab != null && tab >= 0 && tab <= TAB.KEYPAD ? tab : TAB.RECENTS;
+  const initialTab = dial ? TAB.KEYPAD : tab === TAB.MISSED ? TAB.RECENTS : tab != null && tab >= 0 && tab <= TAB.KEYPAD ? tab : TAB.RECENTS;
   const top = useTopInset();
   const [current, setCurrent] = useState(initialTab);
   const [visited, setVisited] = useState<Set<number>>(() => new Set([initialTab]));
   const initialSettings = settingsFor(tab);
   const [settings, setSettings] = useState<SettingsPage | 'root' | null>(initialSettings);
   const [dialReq, setDialReq] = useState(dial ? {number: dial, seq: 1} : undefined);
+  /** Counts how often a notification of missed calls was tapped: Recents shows those then. */
+  const [missedReq, setMissedReq] = useState(tab === TAB.MISSED ? 1 : 0);
   const [skipWelcome, setSkipWelcome] = useState(false);
 
   // Smooth transitions, all on the native driver.
@@ -160,7 +162,8 @@ function Main({dial, tab}: LaunchProps) {
         if (s) L.openSettings(s);
         else if (v.tab >= 0) {
           setSettings(null);
-          L.go(v.tab);
+          if (v.tab === TAB.MISSED) setMissedReq(n => n + 1);
+          L.go(v.tab === TAB.MISSED ? TAB.RECENTS : v.tab);
         }
       }
     });
@@ -183,6 +186,23 @@ function Main({dial, tab}: LaunchProps) {
     };
   }, []);
 
+  // Recents in sight for a moment: the missed calls have been seen.
+  const atRecents = current === TAB.RECENTS && !settings;
+  useEffect(() => {
+    if (!atRecents) return;
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const look = () => {
+      clearTimeout(wait);
+      wait = setTimeout(() => front() === 'dialer' && Native.missedSeen(), 1500);
+    };
+    look();
+    const off = onFront(screen => screen === 'dialer' && look());
+    return () => {
+      clearTimeout(wait);
+      off();
+    };
+  }, [atRecents]);
+
   if (!loaded) return <View style={{flex: 1, backgroundColor: t.bg}} />;
   if (!get('onboarded') && !skipWelcome) return <Welcome onDone={() => setSkipWelcome(true)} />;
 
@@ -195,7 +215,7 @@ function Main({dial, tab}: LaunchProps) {
       case TAB.KEYPAD:
         return <KeypadScreen request={dialReq} />;
       default:
-        return <RecentsScreen />;
+        return <RecentsScreen missedReq={missedReq} />;
     }
   };
 

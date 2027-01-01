@@ -17,7 +17,7 @@ export const DIALER_ID = 'launcherkit.dialer';
 export const MESSAGES_ID = 'launcherkit.messages';
 /** Parts of this app that are apps of their own to the person: they are in no list of installed apps. */
 export const OWN_APPS = [
-  { packageName: DIALER_ID, label: 'Dialer' },
+  { packageName: DIALER_ID, label: 'Phone' },
   { packageName: MESSAGES_ID, label: 'Messages' },
 ];
 export const isOwnApp = (id: string) => id === DIALER_ID || id === MESSAGES_ID;

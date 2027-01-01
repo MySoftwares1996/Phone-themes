@@ -84,6 +84,8 @@ const yes = (p: Promise<unknown>) => (p as Promise<boolean>).then(v => v === tru
 export const Native = {
   recents: async () => parse<CallEntry[]>(await N.getRecents()) ?? [],
   contacts: async () => parse<ContactEntry[]>(await N.getContacts()) ?? [],
+  /** The missed calls are on the screen: their notifications go (an APK before 1 January 2027 leaves them). */
+  missedSeen: () => void N?.missedSeen?.(),
   // The app's own contact store: reading, editing and deleting never opens another Contacts app.
   contactFull: async (id: number) => parse<ContactForm>(await N.getContactFull(id)),
   contactApps: async (id: number) => parse<ContactApp[]>(await N.getContactApps(id)) ?? [],

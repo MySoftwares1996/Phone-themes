@@ -44,13 +44,16 @@ export function sameCaller(a: CallEntry, b: CallEntry): boolean {
   return sameNumber(a.number, b.number);
 }
 
-/** Collapses consecutive calls from the same caller ("Meena (3)"). */
+/**
+ * Collapses consecutive calls from the same caller ("Meena (3)"). Missed ones are not folded under one that was made or answered:
+ * the row shows only the newest of them, and a missed call stood nowhere in the list.
+ */
 export function groupCalls(list: CallEntry[]): CallGroup[] {
   const out: CallGroup[] = [];
   let i = 0;
   while (i < list.length) {
     let j = i + 1;
-    while (j < list.length && sameCaller(list[i], list[j])) j++;
+    while (j < list.length && isMissed(list[i].type) === isMissed(list[j].type) && sameCaller(list[i], list[j])) j++;
     out.push({latest: list[i], count: j - i, ids: list.slice(i, j).map(c => c.id)});
     i = j;
   }
