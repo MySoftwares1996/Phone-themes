@@ -10,7 +10,7 @@ import { toCsv } from '../src/dialer/logic/csv';
 import { formatNumber, isBlankNumber, sameNumber } from '../src/dialer/logic/dial';
 import { findDuplicates } from '../src/dialer/logic/duplicates';
 import { inWindow, nextOccurrence, stepTime, timeLabel } from '../src/dialer/logic/focus';
-import { groupCalls, toRows as toCallRows, type CallEntry } from '../src/dialer/logic/recents';
+import { groupCalls, isMissed, toRows as toCallRows, type CallEntry } from '../src/dialer/logic/recents';
 import { recordedCalls } from '../src/dialer/logic/recordings';
 import { numberKey } from '../src/dialer/logic/spam';
 import { withoutHeaders } from '../src/hooks/groupHeaders';
@@ -107,7 +107,8 @@ test('calls: every one of them in the list once, under the right day, and in the
   expect(groups.flatMap((g) => g.ids)).toEqual(calls.map((c) => c.id));
   for (let i = 1; i < groups.length; i++) {
     const [a, b] = [groups[i - 1].latest, groups[i].latest];
-    if (!isBlankNumber(a.number) && sameNumber(a.number, b.number)) throw new Error('two rows for calls in a row');
+    // A missed call keeps a row of its own beside one that was made or answered.
+    if (!isBlankNumber(a.number) && sameNumber(a.number, b.number) && isMissed(a.type) === isMissed(b.type)) throw new Error('two rows for calls in a row');
   }
   const rows = quick(2000, () => toCallRows(groups, NOW));
   expect(rows.filter((x) => x.kind === 'header').map((x) => x.kind === 'header' && x.bucket)).toEqual(['today', 'yesterday', 'earlier']);

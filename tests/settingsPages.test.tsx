@@ -398,7 +398,7 @@ test('a page asked for from outside opens over whatever is open, and Recent apps
   await act(async () => tree.update(page({ page: 'recents' })));
   s = treeOf(tree);
   expect(s.title()).toBe('Recent apps');
-  expect(s.named('Unlock Dialer')).toBeTruthy();
+  expect(s.named('Unlock Phone')).toBeTruthy();
   await s.go('Unlock Chat', 'Show Notes');
   expect(JSON.parse(mockFake.store.get('recentsLocked')!)).toEqual(['gone.app', 'launcherkit.dialer']);
   expect(JSON.parse(mockFake.store.get('recentsHidden')!)).toEqual([]);
