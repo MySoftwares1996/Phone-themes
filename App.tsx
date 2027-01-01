@@ -46,6 +46,7 @@ import { hideRecentsForHome, showRecentsForPhone, tellRecentsGround, useRecentsO
 import { setRecentsInPlace } from './src/recentsInPlace';
 import { runBackLayer, useBackLayer } from './src/backStack';
 import { LiveWeather } from './src/wallpaper/LiveWeather';
+import { useFocusHome } from './src/focus';
 import { reach, useReachGoes, useReachOpen } from './src/reach';
 import { front } from './src/dialer/native';
 import { front as messagesInFront } from './src/messages/native';
@@ -156,6 +157,7 @@ function HomeScreen() {
     LauncherKit?.setHomeCovered?.(drawer.open || searchOpen);
   }, [drawer.open, searchOpen]);
   const stepBack = useStepBack(drawerController.translateY);
+  const home = useFocusHome();
   const doubleTap = useDoubleTap();
   // The home screen pulled down to the thumb: a tap on the empty place above it, Back, Home or a sheet puts it back.
   const pulled = useReachOpen();
@@ -296,7 +298,7 @@ function HomeScreen() {
             {settings.easyMode ? (
               <EasyHome apps={shownApps} defaults={defaults} active={widgetsShown} onAllApps={allApps} onSettings={openHelp} />
             ) : (
-              <WidgetsPage apps={shownApps} active={widgetsShown} onOpenSettings={openHelp} onAdded={clearHome} startPage={isWorkTime(settings, now) ? 1 : 0} />
+              <WidgetsPage key={home} of={home} apps={shownApps} active={widgetsShown} onOpenSettings={openHelp} onAdded={clearHome} startPage={isWorkTime(settings, now) ? 1 : 0} />
             )}
           </View>
           {/* A View lets a tap on the hint through to Settings: Android ignores pointerEvents on text itself. */}

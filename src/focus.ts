@@ -17,7 +17,9 @@ export const PEOPLE = ['nobody', 'favourites', 'contacts', 'everyone'] as const;
 export type People = (typeof PEOPLE)[number];
 export const DAYS = ['all', 'week', 'weekend'] as const;
 export type Days = (typeof DAYS)[number];
-export type FocusMode = { calls: People; twice: boolean; texts: People; wallpaper: string; auto: boolean; from: number; to: number; days: Days };
+export const HOMES = ['same', 'own'] as const;
+export type Home = (typeof HOMES)[number];
+export type FocusMode = { calls: People; twice: boolean; texts: People; wallpaper: string; /** A home screen of its own: see `layoutFor`. */ home: Home; auto: boolean; from: number; to: number; days: Days };
 
 type Look = { name: string; icon: ComponentProps<typeof Ionicons>['name']; color: string };
 export const FOCUS_LOOKS: Record<FocusId, Look> = {
@@ -29,7 +31,7 @@ export const FOCUS_LOOKS: Record<FocusId, Look> = {
 export const PEOPLE_NAMES: Record<People, string> = { nobody: 'Nobody', favourites: 'Favourites', contacts: 'My contacts', everyone: 'Everyone' };
 export const DAY_NAMES: Record<Days, string> = { all: 'Every day', week: 'Monday to Friday', weekend: 'Saturday and Sunday' };
 
-const mode = (calls: People, texts: People, from: number, to: number, days: Days): FocusMode => ({ calls, twice: true, texts, wallpaper: '', auto: false, from: from * 60, to: to * 60, days });
+const mode = (calls: People, texts: People, from: number, to: number, days: Days): FocusMode => ({ calls, twice: true, texts, wallpaper: '', home: 'same', auto: false, from: from * 60, to: to * 60, days });
 export const USUAL: Record<FocusId, FocusMode> = {
   work: mode('contacts', 'contacts', 9.5, 18, 'week'),
   driving: mode('favourites', 'nobody', 8, 9, 'week'),
@@ -61,6 +63,7 @@ export function readFocus(): Record<FocusId, FocusMode> {
       texts: of(PEOPLE, s.texts, usual.texts),
       twice: typeof s.twice === 'boolean' ? s.twice : usual.twice,
       wallpaper: typeof s.wallpaper === 'string' && wallpaperById(s.wallpaper) ? s.wallpaper : '',
+      home: of(HOMES, s.home, 'same'),
       auto: s.auto === true,
       from: of(HALF_HOURS, s.from, usual.from),
       to: of(HALF_HOURS, s.to, usual.to),
@@ -114,6 +117,16 @@ export function useFocus(): FocusOn | null {
     };
   }, [kept, until]);
   return on;
+}
+
+/** The one that is on and has a home screen of its own, or ''. */
+export const focusHome = (on: FocusOn | null): FocusId | '' => (on && readFocus()[on.mode].home === 'own' ? on.mode : '');
+
+/** The same, drawn again as a Focus comes or goes and as Settings change it. */
+export function useFocusHome() {
+  const on = useFocus();
+  useKept('focus');
+  return focusHome(on);
 }
 
 /** The wallpaper of the one that is on, for the home and the lock screen; null leaves them as they are. */

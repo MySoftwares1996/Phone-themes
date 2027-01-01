@@ -413,7 +413,7 @@ const kept = (key: string) => mockFake.store.get(key);
 
 test('a Focus: who gets through, its wallpaper and hours are kept; its switch turns it on and off', async () => {
   await s.go('Focus', 'Work', 'Calls', 'Favourites', 'Messages', 'Nobody', 'Two calls in a row', 'Wallpaper', 'Ocean', 'At a set time', 'From', '10:00 AM', 'Days', 'Every day');
-  expect(JSON.parse(kept('focus')!).work).toEqual({ calls: 'favourites', texts: 'nobody', twice: false, wallpaper: 'petals-ocean', auto: true, from: 600, to: 1080, days: 'all' });
+  expect(JSON.parse(kept('focus')!).work).toEqual({ calls: 'favourites', texts: 'nobody', twice: false, wallpaper: 'petals-ocean', home: 'same', auto: true, from: 600, to: 1080, days: 'all' });
   expect(mockCalls.filter((c) => c === 'focus').length).toBeGreaterThan(5);
   await s.tap('Work');
   expect(JSON.parse(kept('focusNow')!)).toMatchObject({ mode: 'work', until: 0, auto: false });

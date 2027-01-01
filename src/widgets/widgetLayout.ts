@@ -331,9 +331,30 @@ export function holdsWriting(id: string): boolean {
   }
 }
 
-function load(): PlacedWidget[] {
+/** Each Focus can have a home screen of its own (Settings → Focus); `''` is the usual one. */
+const keyOf = (of: string) => (of ? `${KEY}:${of}` : KEY);
+const LAYOUTS = ['', 'work', 'driving', 'sleep', 'personal'];
+
+/** A home screen of its own begins as the usual one is now. What was made of it before is there again. */
+export function beginOwnHome(of: string) {
+  if (!LauncherKit?.getSetting(keyOf(of))) LauncherKit?.setSetting(keyOf(of), LauncherKit.getSetting(KEY) || JSON.stringify(DEFAULT_LAYOUT));
+}
+
+/** Whether another home screen shows the same widget: its note, or its number with Android, is still needed then. */
+function elsewhere(of: string, same: (w: PlacedWidget) => boolean) {
+  return LAYOUTS.some((l) => {
+    if (l === of) return false;
+    try {
+      return (JSON.parse(LauncherKit?.getSetting(keyOf(l)) || '[]') as PlacedWidget[]).some(same);
+    } catch {
+      return false;
+    }
+  });
+}
+
+function load(of: string): PlacedWidget[] {
   try {
-    const raw = LauncherKit?.getSetting(KEY);
+    const raw = LauncherKit?.getSetting(keyOf(of));
     if (!raw) return DEFAULT_LAYOUT;
     const list = JSON.parse(raw) as PlacedWidget[];
     return list
@@ -344,22 +365,22 @@ function load(): PlacedWidget[] {
   }
 }
 
-/** The widgets on the widgets page, in order, saved on the phone. */
-export function useWidgetLayout() {
-  const [widgets, setWidgets] = useState(load);
+/** The widgets on the widgets page, in order, saved on the phone. `of`: the home screen of that Focus. */
+export function useWidgetLayout(of = '') {
+  const [widgets, setWidgets] = useState(() => load(of));
   const save = useCallback((update: (prev: PlacedWidget[]) => PlacedWidget[]) => {
     setWidgets((prev) => {
       const next = update(prev);
-      LauncherKit?.setSetting(KEY, JSON.stringify(next));
+      LauncherKit?.setSetting(keyOf(of), JSON.stringify(next));
       return next;
     });
-  }, []);
+  }, [of]);
 
   /** For good: what was written in it goes, and another app's widget gives its id back to Android. */
   const forget = useCallback((w: PlacedWidget) => {
-    LauncherKit?.setSetting(`note:${w.id}`, '');
-    if (w.hostId != null) LauncherKit?.removeHostedWidget(w.hostId);
-  }, []);
+    if (!elsewhere(of, (x) => x.id === w.id)) LauncherKit?.setSetting(`note:${w.id}`, '');
+    if (w.hostId != null && !elsewhere(of, (x) => x.hostId === w.hostId)) LauncherKit?.removeHostedWidget(w.hostId);
+  }, [of]);
 
   return {
     widgets,

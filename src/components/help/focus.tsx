@@ -4,14 +4,17 @@ import { useState } from 'react';
 import { controlCenter } from '../../controlcenter/native';
 import { usePhoneState } from '../../controlcenter/phoneState';
 import {
-  DAY_NAMES, DAYS, FOCUS_LOOKS, FOCUSES, HALF_HOURS, PEOPLE, PEOPLE_NAMES, readFocus, saveFocus, turnFocus, untilWords, useFocus, type FocusMode,
+  DAY_NAMES, DAYS, FOCUS_LOOKS, FOCUSES, HALF_HOURS, HOMES, PEOPLE, PEOPLE_NAMES, readFocus, saveFocus, turnFocus, untilWords, useFocus, type FocusMode,
 } from '../../focus';
 import { clockOf } from '../../night';
 import { WALLPAPERS } from '../../wallpaper/wallpapers';
+import { beginOwnHome } from '../../widgets/widgetLayout';
 import { Choice } from './choice';
 import { Go } from './Go';
 import { OneMoreStep } from './service';
 import { Card, Footer, Heading, SwitchRow, TINTS } from './ui';
+
+const HOME_NAMES = { same: 'As always', own: 'Its own page' };
 
 const Allow = () =>
   usePhoneState()?.canDnd === false ? (
@@ -80,7 +83,19 @@ export function FocusModePage({ at }: { at: number }) {
           picture={(w) => <Swatch id={w} />}
           onChange={(wallpaper) => change({ wallpaper })}
         />
+        <Choice
+          title="Home screen"
+          note={`Its own page: the widgets and icons you want to see while ${name} is on.`}
+          options={HOMES}
+          value={mode.home}
+          name={(h) => HOME_NAMES[h]}
+          onChange={(home) => {
+            if (home === 'own') beginOwnHome(id);
+            change({ home });
+          }}
+        />
       </Card>
+      {mode.home === 'own' && <Footer>{`It begins as your usual home screen. Turn ${name} on, then touch and hold the home screen to arrange it. Your usual one stays as it is.`}</Footer>}
       <Heading>By itself</Heading>
       <Card icons>
         <SwitchRow title="At a set time" icon="time" tint={TINTS.orange} value={mode.auto} onValueChange={(auto) => change({ auto })} />

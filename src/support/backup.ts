@@ -35,6 +35,9 @@ const KEYS: Record<string, Shape> = {
   chargeReminder: 'word',
   recentsLocked: 'list',
   fastScreen: 'word',
+  oneHandPull: 'word',
+  liveWeather: 'word',
+  moneyHide: 'word',
 };
 const NOTE = /^note:[\w-]+$/;
 
@@ -67,6 +70,9 @@ const NAMES: Record<string, string> = {
   chargeReminder: 'charge reminder switch',
   recentsLocked: 'recent apps',
   fastScreen: 'screen speed switch',
+  oneHandPull: 'one-hand pull switch',
+  liveWeather: 'live weather switch',
+  moneyHide: 'money card switch',
 };
 export const partNames = (keys: string[]) => [...new Set(keys.map((k) => NAMES[k] ?? 'a note'))].join(', ');
 

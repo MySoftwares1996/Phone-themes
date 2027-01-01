@@ -8,7 +8,8 @@ jest.mock('../modules/launcher-kit', () => ({
   },
 }));
 
-import { focusNow, focusPicture, readFocus, saveFocus, turnFocus, untilWords, USUAL } from '../src/focus';
+import { focusHome, focusNow, focusPicture, readFocus, saveFocus, turnFocus, untilWords, USUAL } from '../src/focus';
+import { beginOwnHome, useWidgetLayout } from '../src/widgets/widgetLayout';
 import { averageOf, timeWords } from '../src/screenTime';
 
 beforeEach(() => {
@@ -54,4 +55,43 @@ test('times in words, and the usual day', () => {
   const day = (ms: number) => ({ start: 0, unlocks: 0, apps: ms ? [{ packageName: 'a', ms }] : [] });
   expect(averageOf([day(0), day(100), day(300), day(900)])).toBe(200);
   expect(averageOf([day(0), day(900)])).toBeNull();
+});
+
+test('a home screen of its own: it begins as the usual one, and what both show is not deleted for good', () => {
+  const { act, create } = require('react-test-renderer') as typeof import('react-test-renderer');
+  const usual = [{ id: 'n1', type: 'notes', size: 'small' }, { id: 'h1', type: 'android', size: 'medium', hostId: 7 }, { id: 'n2', type: 'notes', size: 'small' }];
+  mockFake.store.set('homeWidgets', JSON.stringify(usual));
+  mockFake.store.set('note:n1', '"milk"');
+  expect(focusHome(focusNow())).toBe('');
+  saveFocus({ ...USUAL, work: { ...USUAL.work, home: 'own' } });
+  beginOwnHome('work');
+  turnFocus('work');
+  expect(focusHome(focusNow())).toBe('work');
+  turnFocus('sleep');
+  expect(focusHome(focusNow())).toBe('');
+
+  let layout!: ReturnType<typeof useWidgetLayout>;
+  const Probe = ({ of }: { of: string }) => {
+    layout = useWidgetLayout(of);
+    return null;
+  };
+  let tree!: ReturnType<typeof create>;
+  act(() => void (tree = create(<Probe of="work" />)));
+  expect(layout.widgets.map((w) => w.id)).toEqual(['n1', 'h1', 'n2']);
+  const note = layout.widgets[0];
+  act(() => layout.remove('n1'));
+  act(() => layout.forget(note));
+  // The usual home screen still has it, with what was written in it.
+  expect(JSON.parse(mockFake.store.get('homeWidgets')!)).toHaveLength(3);
+  expect(JSON.parse(mockFake.store.get('homeWidgets:work')!)).toHaveLength(2);
+  expect(mockFake.store.get('note:n1')).toBe('"milk"');
+  act(() => tree.unmount());
+  act(() => void (tree = create(<Probe of="" />)));
+  act(() => layout.remove('n1'));
+  act(() => layout.forget(note));
+  expect(mockFake.store.get('note:n1')).toBe('');
+  // Switched to its own page a second time, what was made of it is still there.
+  beginOwnHome('work');
+  expect(JSON.parse(mockFake.store.get('homeWidgets:work')!)).toHaveLength(2);
+  act(() => tree.unmount());
 });

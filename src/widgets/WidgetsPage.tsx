@@ -778,6 +778,7 @@ export const WidgetsPage = memo(function WidgetsPage({
   onOpenSettings,
   onAdded,
   startPage = 0,
+  of = '',
 }: {
   apps: InstalledApp[];
   active: boolean;
@@ -787,8 +788,10 @@ export const WidgetsPage = memo(function WidgetsPage({
   onOpenSettings: () => void;
   /** The home screen to show: Home goes to it, and a change of it turns to it (the work screen). */
   startPage?: number;
+  /** The Focus whose own home screen this is; '' for the usual one. */
+  of?: string;
 }) {
-  const layout = useWidgetLayout();
+  const layout = useWidgetLayout(of);
   const doubleTap = useDoubleTap();
   const [box, setBox] = useState({ width: 0, height: 0 });
   const [editing, setEditing] = useState(false);
