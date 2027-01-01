@@ -44,7 +44,7 @@ export default function InCallRoot() {
 
 function CallScreen() {
   const top = useTopInset();
-  const {ui, audio, ended, recording, sure} = useCallState();
+  const {ui, audio, ended, recording, taken, sure} = useCallState();
   const recorded = useRef(false);
   if (recording) recorded.current = true;
   useEffect(() => {
@@ -95,7 +95,7 @@ function CallScreen() {
       <Appear still={still} style={{flex: 1, paddingTop: top}}>
         {ui ? (
           ui.state === CALL_STATE.RINGING ? (
-            <Ringing ui={ui} />
+            <Ringing ui={ui} taken={taken} />
           ) : (
             <Active ui={ui} audioRoute={audio?.route ?? ROUTE.EARPIECE} audioMask={audio?.mask ?? 0} muted={audio?.muted ?? false} recording={recording} />
           )

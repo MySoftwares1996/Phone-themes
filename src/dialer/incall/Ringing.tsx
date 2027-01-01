@@ -2,6 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import {Animated, View, useWindowDimensions} from 'react-native';
 import { dragging } from '../../design/dragging';
 import {Text, TextInput} from '../../design/systemFont';
+import {answerCall} from '../calls';
 import {CallUi, Native, quiet} from '../native';
 import {P, ask} from '../permissions';
 import {usePrefs} from '../prefs';
@@ -17,7 +18,8 @@ import {ON, INK, DIM, Caller, Capsule, capText, useSize, endCall, simName, useTo
 
 const QUICK_REPLIES = ["Can't talk now. I'll call you back.", "I'm on my way.", "I'm in a meeting.", 'Call me later?'];
 
-export function Ringing({ui}: {ui: CallUi}) {
+/** `taken`: answered, and not connected yet. */
+export function Ringing({ui, taken}: {ui: CallUi; taken: boolean}) {
   const size = useSize() + 4;
   // Settings > Calls > Incoming call screen: slide to answer (default) or two big buttons.
   const slide = usePrefs().get('call_style') === 0;
@@ -29,6 +31,7 @@ export function Ringing({ui}: {ui: CallUi}) {
   const region = has && !ui.name ? describeNumber(ui.number) : null;
   const isSpam = useSpamFlags(has && !ui.name ? [ui.number] : []);
   const promo = has && !ui.name && isSpam(ui.number);
+  const accept = () => void answerCall().catch(quiet);
 
   const send = async (text: string) => {
     if (!(await Native.hasPermission(P.SEND_SMS)) && !(await ask(P.SEND_SMS))) {
@@ -61,7 +64,7 @@ export function Ringing({ui}: {ui: CallUi}) {
         ringing
         line={
           <>
-            <Text style={{color: DIM, fontSize: 16}}>{ui.simLabel ? `Incoming call · ${simName(ui.simLabel)}` : 'Incoming call'}</Text>
+            <Text style={{color: DIM, fontSize: 16}}>{taken ? 'Connecting…' : ui.simLabel ? `Incoming call · ${simName(ui.simLabel)}` : 'Incoming call'}</Text>
             {promo ? (
               <Capsule dot={DARK.orange}>
                 <Text style={capText}>Suspected spam</Text>
@@ -82,11 +85,11 @@ export function Ringing({ui}: {ui: CallUi}) {
           {slide ? small('endFill', 'Decline', () => endCall(), true) : null}
         </View>
         {slide ? (
-          <SlideToAnswer onDone={() => Native.answer().catch(quiet)} />
+          <SlideToAnswer onDone={accept} taken={taken} />
         ) : (
           <View style={{flexDirection: 'row', justifyContent: 'space-evenly'}}>
             <RoundBtn icon="endFill" label="Decline" tone="red" glow size={size} iconColor={ON} captionColor={INK} onPress={() => endCall()} />
-            <RoundBtn icon="phoneFill" label="Accept" tone="green" glow size={size} iconColor={ON} captionColor={INK} onPress={() => Native.answer().catch(quiet)} />
+            <RoundBtn icon="phoneFill" label="Accept" tone="green" glow size={size} iconColor={ON} captionColor={INK} disabled={taken} onPress={accept} />
           </View>
         )}
       </View>
@@ -126,16 +129,25 @@ export function Ringing({ui}: {ui: CallUi}) {
 }
 
 /** Lock-screen answer: drag the green knob across the glass track (an accidental touch in a pocket won't answer). */
-export function SlideToAnswer({onDone}: {onDone: () => void}) {
+export function SlideToAnswer({onDone, taken}: {onDone: () => void; taken: boolean}) {
   const {width} = useWindowDimensions();
   const track = Math.min(340, width - 48);
   const knob = 64;
   const max = track - knob - 8;
   const x = useRef(new Animated.Value(0)).current;
   const done = useRef(false);
-  const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(retry.current), []);
-  const shimmer = useLoop(2400);
+  const shimmer = useLoop(2400, true, 0.5).interpolate({inputRange: [0, 0.5, 1], outputRange: [0.55, 1, 0.55]});
+  useEffect(() => {
+    if (taken) {
+      // Also where it was answered with a double tap.
+      done.current = true;
+      Animated.timing(x, {toValue: max, duration: 120, useNativeDriver: true}).start();
+    } else if (done.current) {
+      // It did not connect: the knob goes back to be slid again.
+      done.current = false;
+      Animated.spring(x, {toValue: 0, useNativeDriver: true}).start();
+    }
+  }, [taken, x, max]);
   const live = useRef({max, onDone});
   live.current = {max, onDone};
   const pan = useRef(
@@ -147,20 +159,14 @@ export function SlideToAnswer({onDone}: {onDone: () => void}) {
       onPanResponderRelease: (_e, g) => {
         if (g.dx > live.current.max * 0.82 && !done.current) {
           done.current = true;
-          Animated.timing(x, {toValue: live.current.max, duration: 120, useNativeDriver: true}).start(() => {
-            live.current.onDone();
-            // Still ringing after a moment: the answer did not take, so the knob goes back to be slid again.
-            retry.current = setTimeout(() => {
-              done.current = false;
-              Animated.spring(x, {toValue: 0, useNativeDriver: true}).start();
-            }, 2500);
-          });
-        } else {
+          // At once: the knob goes the rest of the way while the phone connects.
+          live.current.onDone();
+        } else if (!done.current) {
           Animated.spring(x, {toValue: 0, useNativeDriver: true, bounciness: 8}).start();
         }
       },
       onPanResponderTerminate: () => {
-        Animated.spring(x, {toValue: 0, useNativeDriver: true}).start();
+        if (!done.current) Animated.spring(x, {toValue: 0, useNativeDriver: true}).start();
       },
       onPanResponderTerminationRequest: () => false,
     }),
@@ -170,13 +176,11 @@ export function SlideToAnswer({onDone}: {onDone: () => void}) {
       <Animated.Text
         style={{
           position: 'absolute', left: knob + 16, right: 16, textAlign: 'center', color: INK, fontSize: 18, fontWeight: '500',
-          opacity: Animated.multiply(
-            x.interpolate({inputRange: [0, max * 0.6], outputRange: [1, 0], extrapolate: 'clamp'}),
-            shimmer.interpolate({inputRange: [0, 0.5, 1], outputRange: [0.55, 1, 0.55]}),
-          ),
+          opacity: Animated.multiply(x.interpolate({inputRange: [0, max * 0.6], outputRange: [1, 0], extrapolate: 'clamp'}), shimmer),
         }}>
         slide to answer
       </Animated.Text>
+      {taken ? <Animated.Text style={{position: 'absolute', left: 16, right: knob + 16, textAlign: 'center', color: INK, fontSize: 18, fontWeight: '500', opacity: shimmer}}>Connecting…</Animated.Text> : null}
         <Animated.View
           {...pan.panHandlers}
           accessible

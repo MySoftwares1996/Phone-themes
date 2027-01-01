@@ -3,7 +3,7 @@ import { act, create } from 'react-test-renderer';
 const mockCall = { ui: null as null | Record<string, unknown>, audio: { route: 1, mask: 1, muted: false } };
 const mockDid: string[] = [];
 jest.mock('../modules/launcher-kit', () => ({ LauncherKit: { ...require('./helpers').shared.kit } }));
-jest.mock('../src/dialer/calls', () => ({ useCallState: () => ({ ui: mockCall.ui, audio: mockCall.audio }) }));
+jest.mock('../src/dialer/calls', () => ({ useCallState: () => ({ ui: mockCall.ui, audio: mockCall.audio }), answerCall: async () => void mockDid.push('answer') }));
 jest.mock('../src/dialer/native', () => ({
   CALL_STATE: { RINGING: 2, HOLDING: 3, ACTIVE: 4, DISCONNECTED: 7 },
   ROUTE: { EARPIECE: 1, SPEAKER: 8 },

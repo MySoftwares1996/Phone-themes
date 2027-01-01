@@ -1,5 +1,5 @@
 import {useEffect, useState, useSyncExternalStore} from 'react';
-import {AudioState, CallUi, EndedCall, Native, onNative, quiet} from './native';
+import {AudioState, CALL_STATE, CallUi, EndedCall, Native, onNative, quiet} from './native';
 
 /** When this recording began. Kept outside the screens, which Android may draw afresh during a call. */
 let recordingBegan = 0;
@@ -10,14 +10,16 @@ interface Heard {
   audio: AudioState | null;
   ended: EndedCall | null;
   recording: boolean;
+  /** Answered here, and not connected yet: the phone goes on saying that it rings until the network has done that. */
+  taken: boolean;
 }
 
 /**
  * What the native CallManager said last, for all screens. Listened to without a pause from the first use on: a call screen that
  * asks only as it opens stood empty for 0.8 s (every question waits in one line with all others the app has).
  */
-let heard: Heard = {ui: null, audio: null, ended: null, recording: false};
-const told: Record<keyof Heard, number> = {ui: 0, audio: 0, ended: 0, recording: 0};
+let heard: Heard = {ui: null, audio: null, ended: null, recording: false, taken: false};
+const told: Record<keyof Heard, number> = {ui: 0, audio: 0, ended: 0, recording: 0, taken: 0};
 const screens = new Set<() => void>();
 
 /**
@@ -30,7 +32,10 @@ export const showsPage = () => void (pageShown = true);
 
 function note<K extends keyof Heard>(key: K, value: Heard[K]) {
   if (JSON.stringify(value) === JSON.stringify(heard[key])) return;
+  const before = heard.ui;
   heard = {...heard, [key]: value};
+  // Connected, over, or another one rings.
+  if (heard.taken && (heard.ui?.state !== CALL_STATE.RINGING || heard.ui.number !== before?.number)) heard = {...heard, taken: false};
   if (!heard.ui) pageShown = false;
   screens.forEach(changed => changed());
 }
@@ -70,6 +75,23 @@ const subscribe = (changed: () => void) => {
   return () => void screens.delete(changed);
 };
 const now = () => heard;
+
+/** So long an answer may take to connect, as in a poor network, before it can be given once more. */
+const CONNECTS_MS = 6000;
+let waits: ReturnType<typeof setTimeout> | undefined;
+
+/** Answers the call that rings. */
+export async function answerCall() {
+  clearTimeout(waits);
+  waits = setTimeout(() => note('taken', false), CONNECTS_MS);
+  note('taken', true);
+  try {
+    await Native.answer();
+  } catch (e) {
+    note('taken', false);
+    throw e;
+  }
+}
 
 /** Whether a call goes on or rings, by what was heard last. */
 export const callIsOn = () => {

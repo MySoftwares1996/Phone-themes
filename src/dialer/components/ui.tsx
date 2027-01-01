@@ -373,17 +373,19 @@ export function LargeTitle({title, right, sub}: {title: string; right?: React.Re
   );
 }
 
-/** Animated "pulse": a value that loops 0 → 1, for ripples and shimmer. */
-export function useLoop(duration: number, running = true) {
-  const v = useRef(new Animated.Value(0)).current;
+/** Animated "pulse": a value that loops 0 → 1, for ripples and shimmer. With "Remove animations" it stands still at `rest`. */
+export function useLoop(duration: number, running = true, rest = 0) {
+  const v = useRef(new Animated.Value(rest)).current;
   useEffect(() => {
     if (!running) return;
+    if (reduceMotion()) return v.setValue(rest);
+    v.setValue(0);
     const loop = Animated.loop(Animated.timing(v, {toValue: 1, duration, easing: Easing.out(Easing.quad), useNativeDriver: true}));
     loop.start();
     return () => {
       loop.stop();
-      v.setValue(0);
+      v.setValue(rest);
     };
-  }, [duration, running, v]);
+  }, [duration, running, rest, v]);
   return v;
 }

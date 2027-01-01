@@ -3,7 +3,7 @@ import { useEffect, useState, type ComponentProps } from 'react';
 import { Pressable as Plain, StyleSheet, View } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
-import { useCallState } from '../dialer/calls';
+import { answerCall, useCallState } from '../dialer/calls';
 import { CALL_STATE, Native, quiet, ROUTE } from '../dialer/native';
 import { PopIn } from '../design/PopIn';
 import { SoftPressable as Pressable } from '../design/SoftPressable';
@@ -69,7 +69,7 @@ function Round({ label, icon, on, red, green, onPress }: { label: string; icon: 
 
 const decline = () => void Native.hangUp().catch(quiet);
 /** Answered from here, the call has its screen: that is where one speaks from. */
-const answer = () => void Native.answer().then(() => Native.openInCall()).catch(quiet);
+const answer = () => void answerCall().then(() => Native.openInCall()).catch(quiet);
 
 /** Mute, speaker, keypad and end; while it rings, decline and answer. */
 export function CallButtons({ call }: { call: Call }) {
