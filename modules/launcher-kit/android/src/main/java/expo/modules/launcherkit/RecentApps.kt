@@ -485,6 +485,14 @@ internal object RecentApps : RecentsView.Owner {
   }
   /** The bar is about to go above this. */
   private var lifting: Runnable? = null
+  /** The phone's own list is there: nothing of it is to be seen in the bar's place, and the bar may come a moment later for once. */
+  private fun closesGap() {
+    val v = view ?: return
+    if (v.gap <= 0f) return
+    lifting?.let { lifting = null; OwnScreens.strip?.curtain(true) }
+    v.gap = 0f
+    v.invalidate()
+  }
   /** It has its place under everything again, as it is without a list. */
   private fun lowers() {
     lifting = null
@@ -1025,6 +1033,7 @@ internal object RecentApps : RecentsView.Owner {
     val rest = if (state == State.PEEK && signed) began + settles(own) - now else 0
     if (rest > 0) {
       beneath = true
+      closesGap()
       main.removeCallbacks(rested)
       main.postDelayed(rested, rest)
       return true
@@ -1033,6 +1042,7 @@ internal object RecentApps : RecentsView.Owner {
       Log.w(TAG, "recents: the phone's own is open too, ${now - began} ms after the finger")
       beneath = true
       guessed = false
+      closesGap()
       main.removeCallbacks(nothing)
       main.removeCallbacks(noList)
       main.removeCallbacks(lull)
@@ -1340,6 +1350,8 @@ internal object RecentApps : RecentsView.Owner {
     beneath = !home
     fromHome = home
     val front = if (home) null else leading()
+    // Its button once more leads back there (pressed).
+    if (front != null) over = front
     Log.w(TAG, "recents: ${if (home) "asked for on the home screen" else "over the phone's own list"}; ${HomeEdge.says(own)}")
     if (home) OwnScreens.strip?.curtain(true) else {
       recalls(own, at)
@@ -1529,6 +1541,12 @@ internal object RecentApps : RecentsView.Owner {
 
   /** The cards go, and the home screen is there again. */
   override fun leave() = leaveTo(null)
+
+  /** This window lies over the phone's three buttons too: on the one for recent apps a tap is that button, pressed once more. */
+  override fun beside(x: Float, y: Float) {
+    val own = service
+    if (own != null && HomeEdge.onKey(own, x, y)) pressed(own) else leave()
+  }
 
   private fun leaveTo(page: String?) {
     if (state == State.PEEK) return giveUp()
@@ -1818,7 +1836,22 @@ internal object RecentApps : RecentsView.Owner {
     afterList(own) {
       askedAt = SystemClock.uptimeMillis()
       val started = runCatching { RecentList.start(own, app.name, Launching.whole(v).toBundle()) }.onFailure { Log.w(TAG, "recents: not opened (${it.javaClass.simpleName})") }.getOrDefault(false)
-      if (started) main.postDelayed(late, slowly(own, 1300)) else { arrived = true; if (filled) fade(180) }
+      if (started) { main.postDelayed(late, slowly(own, 1300)); main.postDelayed({ sees(own, at) }, slowly(own, 260)) } else { arrived = true; if (filled) fade(180) }
+    }
+  }
+
+  /**
+   * Android doesn't always say that an app is in front again that was only covered by the phone's own list: its picture lay there for
+   * more than a second, and took no touch. So it is looked for too.
+   */
+  private fun sees(own: LockScreenService, at: Int, looks: Int = 0) {
+    if (at != turn || state != State.LEAVES || told || looks > 10) return
+    eyes.execute {
+      val name = front(own).name
+      main.post {
+        if (at != turn || state != State.LEAVES || told) return@post
+        if (name != null && name == expected) came() else main.postDelayed({ sees(own, at, looks + 1) }, slowly(own, 100))
+      }
     }
   }
 

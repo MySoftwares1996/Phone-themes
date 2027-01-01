@@ -5,7 +5,7 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 The owner, 31 Dec: "If any apk is required include next build itself." The APK is still started only when the owner says so.
 
-Parked now: `recents-taps.patch` (the owner, 1 Jan: "Fix all on on priority."). To go on with it: `git apply pending/recents-taps.patch`, then the APK after the owner's yes.
+Parked now: nothing. `recents-taps.patch` went into the APK of 1 Jan (second one of that day), with the three-button key in the Taskbar window, a group of messages that stays when its first one is cleared, and no time in the pill while the recorder counts down.
 
 - **Three-button bar** (`RecentsView.Owner.beside`, `HomeEdge.onKey`): the theme's list lies over the phone's square button too, so its second tap counted as one beside the cards and led home. Now it is that button: once more leads back to the app.
 - **No strip of the phone's own list at the top** (`RecentApps.closesGap`): the bar's place is left see-through for a moment, and when the phone's own list stood below already, a strip of it was seen there.

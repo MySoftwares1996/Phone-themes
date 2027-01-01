@@ -56,6 +56,8 @@ class NotificationCenterService : NotificationListenerService() {
     // An alarm or call while the lock screen is up: open its full screen, not just a banner.
     sbn?.notification?.fullScreenIntent?.let { LockScreenActivity.current?.fullScreenAlert(it) }
     // The Control Center's history, when the user has turned it on.
+    // It says something new: it is there again.
+    if (sbn != null) synchronized(led) { led -= sbn.key }
     if (sbn != null) ControlCenterStore.posted(this, sbn)
     if (sbn != null) CallIsland.posted(this, sbn)
     if (sbn != null) Running.current?.posted(sbn)
@@ -84,6 +86,7 @@ class NotificationCenterService : NotificationListenerService() {
     if (sbn != null) CallIsland.removed(this, sbn)
     if (sbn != null) Running.current?.removed(sbn)
     if (sbn != null) DrawnButtons.gone(sbn.key)
+    if (sbn != null) letGo(this)
     version++
     changed()
   }
@@ -154,6 +157,7 @@ class NotificationCenterService : NotificationListenerService() {
         .filter { it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
         .map { "${it.user.hashCode()}|${it.packageName}|${it.notification.group}" }
         .toSet()
+      val kept = synchronized(led) { led.toSet() }
       val rings = active.filter { Ringing.isIt(it) }.map { it.key }.toSet()
       val unseen = if (rings.isEmpty() && Ringing.on && Ringing.alone) listOf(unseen(context)) else emptyList()
       // A stopwatch or timer that its clock tells nobody of.
@@ -165,7 +169,7 @@ class NotificationCenterService : NotificationListenerService() {
             "${sbn.user.hashCode()}|${sbn.packageName}|${n.group}" in groupsWithChildren
           // The launcher's own too (reminders, missed calls), or its icon sits in the status bar with nothing to show
           // for it. Not the ongoing ones, such as a call or a screen recording.
-          !summaryShown && (sbn.packageName != service.packageName || !sbn.isOngoing)
+          !summaryShown && sbn.key !in kept && (sbn.packageName != service.packageName || !sbn.isOngoing)
         }
         .mapNotNull { sbn ->
           val extras = sbn.notification.extras
@@ -241,7 +245,34 @@ class NotificationCenterService : NotificationListenerService() {
     /** Clears it from the phone, as swiping it away in Android's own panel does. */
     fun dismiss(key: String): Boolean {
       val service = instance ?: return false
+      if (leads(service, key)) {
+        synchronized(led) { led += key }
+        service.changed()
+        return true
+      }
       return runCatching { service.cancelNotification(key) }.isSuccess
+    }
+
+    /**
+     * Cleared here, but still on the phone: Android takes all of a group away with the one that leads it, and some apps show their
+     * newest message as that one. Clearing it took the older ones too (the owner's film of 1 Jan, 10:22 am). It goes with the last of them.
+     */
+    private val led = HashSet<String>()
+
+    private fun leads(n: StatusBarNotification) = n.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0
+
+    private fun leads(service: NotificationCenterService, key: String) = runCatching {
+      val all = service.activeNotifications
+      val it = all.firstOrNull { n -> n.key == key }
+      it != null && leads(it) && all.any { n -> n.key != key && !leads(n) && n.groupKey == it.groupKey }
+    }.getOrDefault(false)
+
+    private fun letGo(service: NotificationCenterService) {
+      val due = synchronized(led) { led.toList() }.filter { !leads(service, it) }
+      for (key in due) {
+        synchronized(led) { led -= key }
+        runCatching { service.cancelNotification(key) }
+      }
     }
 
     /** Presses one of the notification's own buttons; [reply] is the typed answer for one that takes text. */

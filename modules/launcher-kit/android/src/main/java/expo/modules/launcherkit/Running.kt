@@ -570,6 +570,12 @@ internal class Running(private val context: Context, private val told: Told) {
     if (PhoneRecorder.paused) a.text = "Paused"
     // Where the recorder writes its time itself, it stands still by itself.
     if (a.clock != 0L && a.written == 0L) { if (PhoneRecorder.paused) a.held = PhoneRecorder.stands(a.clock) else a.clock += PhoneRecorder.behind }
+    // It counts 3, 2, 1 before it films: the time ran to 0:02 meanwhile and then began again (the owner's film of 1 Jan, 10:22 am).
+    val early = COUNTS_MS - (SystemClock.elapsedRealtime() - began)
+    if (began != 0L && a.written == 0L && !PhoneRecorder.paused && early in 1..COUNTS_MS) {
+      a.clock = 0L
+      worker?.postDelayed({ read() }, early + 40)
+    }
     val runs = { PhoneRecorder.runs(sbn) }
     return listOf(
       Act.Key(if (PhoneRecorder.paused) "Resume" else "Pause") { PhoneRecorder.pause(own, sbn.packageName, sbn.notification, began) { read() } },
@@ -871,6 +877,8 @@ internal class Running(private val context: Context, private val told: Told) {
     private const val CALL_GOES_ON = 2
     private const val BANNER_MS = 5000L
     private const val OVER_MS = 3000L
+    /** So long a recorder counts down before it films, and a little more. */
+    private const val COUNTS_MS = 3400L
     private const val PAUSED_MS = 180_000L
     private const val COVER_MS = 900L
     private val RED = Color.rgb(255, 69, 58)

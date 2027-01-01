@@ -619,8 +619,9 @@ internal object HomeEdge {
       own.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return keyOff()
     eyes.execute {
       val at = runCatching {
-        own.windows.filter { it.type == AccessibilityWindowInfo.TYPE_SYSTEM }.mapNotNull { it.root }.filter { it.packageName == SYSTEM }
-          .flatMap { it.findAccessibilityNodeInfosByViewId("$SYSTEM:id/recent_apps") }.firstOrNull { it.isVisibleToUser }?.let { Rect().also(it::getBoundsInScreen) }
+        // On newer phones the home app draws the three buttons ("Taskbar"), not SystemUI.
+        own.windows.filter { it.type == AccessibilityWindowInfo.TYPE_SYSTEM }.mapNotNull { it.root }.filter { it.packageName != null && it.packageName != own.packageName }
+          .flatMap { it.findAccessibilityNodeInfosByViewId("${it.packageName}:id/recent_apps") }.firstOrNull { it.isVisibleToUser }?.let { Rect().also(it::getBoundsInScreen) }
       }.getOrNull()?.takeUnless { it.isEmpty }
       main.post { if (LockScreenService.instance === own) runCatching { over(own, at) } }
     }
@@ -643,9 +644,15 @@ internal object HomeEdge {
     }
     view.setOnClickListener { RecentApps.pressed(own) }
     val where = params(at.width(), at.height(), Gravity.TOP or Gravity.LEFT, "PhoneThemesKey").apply { this.x = at.left; this.y = at.top }
+    keyWas = at
     runCatching { wm(own).addView(view, where); key = view; keyAt = at }.onFailure { Log.w(TAG, "recents: nothing over the phone's button (${it.javaClass.simpleName})") }
     Log.i(TAG, "recents: over the phone's button at $at")
   }
+
+  /** Whether that place on the screen, in pixels, is the phone's button for recent apps. */
+  fun onKey(own: Context, x: Float, y: Float) = !swipes(own) && (keyAt ?: keyWas)?.contains(x.toInt(), y.toInt()) == true
+  /** Where it last was: under the list Android may not tell of it. */
+  private var keyWas: Rect? = null
 
   private fun keyOff() {
     key?.let { runCatching { wm(it.context).removeViewImmediate(it) } }

@@ -44,6 +44,8 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
   interface Owner {
     /** Beside the cards, or Back: home. */
     fun leave()
+    /** A tap beside the cards, in pixels: the list goes, or what lies under it there is meant. */
+    fun beside(x: Float, y: Float)
     fun open(app: Recent)
     fun closed(apps: List<Recent>)
     fun locked(app: Recent, on: Boolean)
@@ -850,7 +852,7 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
   private fun tapped(x: Float, y: Float) {
     val card = cardAt(x, y)
     when {
-      card == null -> if (picking != null) unpick() else owner.leave()
+      card == null -> if (picking != null) unpick() else owner.beside(x * d, y * d)
       picking != null -> owner.paired(picking!!.app, card.app)
       // Its name and the three dots.
       y < top - 6 -> { feel("tap"); show(card) }
