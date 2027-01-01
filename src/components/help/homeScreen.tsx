@@ -31,7 +31,7 @@ import { AppList, SmallIcon } from './AppList';
 import { Choice } from './choice';
 import { Go } from './Go';
 import { useClosePage } from './nav';
-import { OneMoreStep, openService, SERVICE, useService } from './service';
+import { KeptSwitch, OneMoreStep, openService, SERVICE, useService } from './service';
 import { SlideRow } from './SlideRow';
 import { Card, Footer, Row, SwitchRow, TINTS } from './ui';
 
@@ -134,6 +134,7 @@ export function HomeSettings() {
           value={settings.searchBar || !settings.appDrawer}
           onValueChange={(searchBar) => update({ searchBar })}
         />
+        <KeptSwitch name="oneHandPull" title="One-hand pull" subtitle="Swipe down on the bottom icons: the top comes to your thumb" icon="hand-left" tint={TINTS.teal} />
         {canLock() && (
           <SwitchRow
             title="Double tap to lock"

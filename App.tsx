@@ -44,7 +44,8 @@ import { watchPhoneRecents } from './src/phoneRecents';
 import { tellPhoneWallpaper } from './src/wallpaper/phone';
 import { hideRecentsForHome, showRecentsForPhone, tellRecentsGround, useRecentsOpen } from './src/recents';
 import { setRecentsInPlace } from './src/recentsInPlace';
-import { runBackLayer } from './src/backStack';
+import { runBackLayer, useBackLayer } from './src/backStack';
+import { reach, useReachGoes, useReachOpen } from './src/reach';
 import { front } from './src/dialer/native';
 import { front as messagesInFront } from './src/messages/native';
 import { steps } from './src/controlcenter/useStepBack';
@@ -63,6 +64,8 @@ const EasyHome = later(() => (require('./src/components/EasyHome') as typeof imp
 function StepsBack({ sheet, ...props }: ComponentProps<typeof Animated.View> & { sheet: SheetController }) {
   return <Animated.View renderToHardwareTextureAndroid={useSheetMoves(sheet)} {...props} />;
 }
+
+const REACHED = { transform: [{ translateY: reach.y }] };
 
 function HomeScreen() {
   const { settings, update } = useLauncherSettings();
@@ -153,6 +156,14 @@ function HomeScreen() {
   }, [drawer.open, searchOpen]);
   const stepBack = useStepBack(drawerController.translateY);
   const doubleTap = useDoubleTap();
+  // The home screen pulled down to the thumb: a tap on the empty place above it, Back, Home or a sheet puts it back.
+  const pulled = useReachOpen();
+  const putBack = useCallback(() => reach.settle(false), []);
+  useReachGoes();
+  useBackLayer(pulled, putBack);
+  useEffect(() => {
+    if (helpOpen || searchOpen || panel || recentsOpen) reach.shut();
+  }, [helpOpen, searchOpen, panel, recentsOpen]);
   // Covered widgets stop their timers: once the app drawer is there, and until it has gone.
   const widgetsShown = !drawer.covers;
 
@@ -176,6 +187,7 @@ function HomeScreen() {
     closeAppMenu();
     closeConfirm();
     hideDrawer();
+    if (reach.open) reach.settle(false);
   }, [hideDrawer]);
   // Home pressed (button or gesture bar): close everything. Recent apps asked for: the same, or they would open
   // behind Settings.
@@ -263,9 +275,10 @@ function HomeScreen() {
         {/* Touch and hold on the empty space around the Search button and the bottom icons opens Settings too. */}
         {/* collapsable: without it Android drops this view (it draws nothing) and the taps with it. */}
         {/* Hidden from screen readers, which have "Open Settings": to them this would be a button with no name. */}
-        <Pressable accessible={false} focusable={false} importantForAccessibility="no" collapsable={false} style={StyleSheet.absoluteFill} onPress={doubleTap} android_disableSound onLongPress={openHelp} />
+        <Pressable accessible={false} focusable={false} importantForAccessibility="no" collapsable={false} style={StyleSheet.absoluteFill} onPress={pulled ? putBack : doubleTap} android_disableSound onLongPress={openHelp} />
         <Animated.View pointerEvents="box-none" style={[styles.fill, stepped.icons]}>
         <StepsBack sheet={drawerController} pointerEvents="box-none" style={[styles.fill, stepBack.icons]}>
+        <Animated.View pointerEvents="box-none" style={[styles.fill, REACHED]}>
         <Clear
           style={styles.fill}
           pointerEvents="box-none"
@@ -304,6 +317,7 @@ function HomeScreen() {
           )}
           {!settings.easyMode && <Dock shortcuts={dockShortcuts} defaults={defaults} apps={apps} />}
         </Clear>
+        </Animated.View>
         </StepsBack>
         </Animated.View>
       </BlurTargetView>

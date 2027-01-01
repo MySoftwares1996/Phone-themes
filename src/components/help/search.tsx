@@ -51,6 +51,7 @@ const ENTRIES: (OwnSetting | Here)[] = [
   { title: 'Home screen', words: 'icons shape size colour color font', page: 'home', icon: 'home', tint: TINTS.blue, where: THEME },
   { title: 'Bottom icons', words: 'dock apps', page: 'dock', icon: 'ellipsis-horizontal', tint: TINTS.green, where: HOME },
   { title: 'Search bar', words: 'button', page: 'home', icon: 'search', tint: TINTS.grey, where: HOME },
+  { title: 'One-hand pull', words: 'reach thumb one hand down reachability top icons', page: 'home', icon: 'hand-left', tint: TINTS.teal, where: HOME },
   { title: 'Double tap to lock', words: 'sleep off twice', page: 'home', icon: 'lock-closed', tint: TINTS.dark, where: HOME, needs: 'canLock' },
   { title: 'App drawer', words: 'library all apps grid rows columns suggested suggestions', page: 'drawer', icon: 'apps', tint: TINTS.cyan, where: HOME },
   { title: 'Hidden apps', words: 'hide secret folder fingerprint lock', page: 'hidden', icon: 'eye-off', tint: TINTS.dark, where: 'App drawer' },

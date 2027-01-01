@@ -12,6 +12,7 @@ import { popupOpen } from '../design/Popup';
 import { feel } from '../design/feel';
 import { atPace, paced } from '../design/pace';
 import { motion } from '../design/tokens';
+import { reach } from '../reach';
 import { readAhead, showRecents } from '../recents';
 import { pullDown } from '../systemPanels';
 import { isWidgetEditing } from '../widgets/editState';
@@ -161,7 +162,7 @@ export class SheetController {
  */
 class HomeGestures {
   readonly handlers: GestureResponderHandlers;
-  private mode: 'drawer' | 'notifications' | 'controls' | null = null;
+  private mode: 'drawer' | 'notifications' | 'controls' | 'reach' | null = null;
   private width = 400;
   /** Opens the launcher's own panel. */
   openOwn: (quickSettings: boolean) => void = () => {};
@@ -205,12 +206,13 @@ class HomeGestures {
         // g.x0 is only filled in at grant (it is 0 here), so the start point
         // is worked out from where the finger is now minus how far it moved.
         const startX = g.moveX - g.dx;
-        this.mode = g.dy < 0 ? 'drawer' : startX < this.width / 2 ? 'notifications' : 'controls';
+        this.mode = reach.takes(g.moveY - g.dy, g.dy > 0) ? 'reach' : g.dy < 0 ? 'drawer' : startX < this.width / 2 ? 'notifications' : 'controls';
         return true;
       },
       onPanResponderTerminationRequest: () => false,
       onPanResponderMove: (_, g) => {
-        if (this.mode === 'drawer') {
+        if (this.mode === 'reach') reach.track(g.dy);
+        else if (this.mode === 'drawer') {
           if (this.drawerOn) drawer.trackFromHome(g.dy);
           this.watchHold(g.dy, drawer);
         } else if (this.mode && g.dy > PANEL_PULL) {
@@ -220,11 +222,13 @@ class HomeGestures {
       },
       onPanResponderRelease: (_, g) => {
         this.stopHold();
+        if (this.mode === 'reach') reach.release(g.dy, g.vy);
         if (this.mode === 'drawer' && this.drawerOn) drawer.releaseFromHome(g.dy, g.vy);
         this.mode = null;
       },
       onPanResponderTerminate: () => {
         this.stopHold();
+        if (this.mode === 'reach') reach.settle(reach.open);
         if (this.mode === 'drawer') drawer.settle(false);
         this.mode = null;
       },
@@ -266,7 +270,10 @@ export function useHomeSheets({
   }, [home, onPanel]);
   useEffect(() => home.setDrawer(drawerOn), [home, drawerOn]);
   useEffect(() => home.setRecents(recentsOn), [home, recentsOn]);
-  useEffect(() => controller.setHeight(height), [controller, height]);
+  useEffect(() => {
+    controller.setHeight(height);
+    reach.setHeight(height);
+  }, [controller, height]);
   const [open, setOpen] = useState(false);
   // It has come all the way: from then on what is under it may rest, and until it has gone again.
   const [covers, setCovers] = useState(false);

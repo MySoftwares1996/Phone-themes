@@ -10,6 +10,8 @@ jest.mock('../src/recents', () => ({ showRecents: () => mockShow(), readAhead: (
 
 import { Popup, popupOpen } from '../src/design/Popup';
 import { useHomeSheets } from '../src/hooks/useHomeSheets';
+import { reach } from '../src/reach';
+import { setKept } from '../src/settings/kept';
 
 let sheets!: ReturnType<typeof useHomeSheets>;
 let pan!: PanResponderCallbacks;
@@ -75,4 +77,27 @@ test('a drag on a pop-up does not move the home screen behind it', () => {
   expect([popupOpen(), takes(-40), takes(40)]).toEqual([true, false, false]);
   act(() => popup.unmount());
   expect([popupOpen(), takes(-40)]).toEqual([false, true]);
+});
+
+test('a swipe down on the bottom icons brings the page to the thumb; a swipe up puts it back', () => {
+  const at = (from: number, dy: number, vy = 0) => g(dy, { moveY: from + dy, vy });
+  const low = 0.9 * require('react-native').Dimensions.get('window').height;
+  const swipe = (from: number, dy: number) => {
+    expect(pan.onMoveShouldSetPanResponderCapture!(e, at(from, Math.sign(dy) * 12))).toBe(true);
+    act(() => void pan.onPanResponderMove!(e, at(from, dy)));
+    act(() => void pan.onPanResponderRelease!(e, at(from, dy)));
+    act(() => jest.advanceTimersByTime(3000));
+  };
+  swipe(low, 60);
+  expect(reach.open).toBe(true);
+  swipe(300, -60);
+  expect([reach.open, sheets.drawer.open]).toEqual([false, false]);
+  // A few dp only: it goes back by itself.
+  swipe(low, 13);
+  expect(reach.open).toBe(false);
+  // Switched off, the same swipe is the phone's panel again.
+  setKept('oneHandPull', 'off');
+  swipe(low, 60);
+  expect(reach.open).toBe(false);
+  setKept('oneHandPull', 'on');
 });
