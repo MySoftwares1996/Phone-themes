@@ -36,7 +36,8 @@ export const Avatar = memo(function Avatar({name, uri, size = 44, ring}: {name: 
     </View>
   );
   if (!ring) return inner;
-  return <View style={{borderRadius: size, borderWidth: 2, borderColor: ring, padding: 2}}>{inner}</View>;
+  // Around the picture, without room of its own: names in a list stand in one line.
+  return <View style={{borderRadius: size, borderWidth: 2, borderColor: ring, padding: 2, margin: -4}}>{inner}</View>;
 });
 
 type ButtonKind = 'filled' | 'tinted' | 'gray' | 'plain' | 'green' | 'red' | 'glass' | 'destructive';
@@ -177,14 +178,17 @@ export function Switch({value, onValueChange, disabled, label}: {value: boolean;
 
 /** A list row on the aurora. Pressed rows get a soft grey highlight instead of a ripple. */
 export function Row({
-  left, title, subtitle, right, onPress, onLongPress, titleColor, titleStyle, style,
+  left, title, subtitle, right, onPress, onLongPress, titleColor, titleStyle, style, label,
 }: {
   left?: React.ReactNode; title: React.ReactNode; subtitle?: React.ReactNode; right?: React.ReactNode;
   onPress?: () => void; onLongPress?: () => void; titleColor?: string; titleStyle?: StyleProp<TextStyle>; style?: StyleProp<ViewStyle>;
+  /** Read aloud in place of its words, where a sign or a colour says something too. */
+  label?: string;
 }) {
   const t = useTheme();
   return (
     <Pressable
+      accessibilityLabel={label}
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={380}

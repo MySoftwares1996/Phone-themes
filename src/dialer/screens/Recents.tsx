@@ -323,6 +323,8 @@ function CallRowBase({
   const has = !isBlankNumber(c.number);
   const info = has && !who.name ? describeNumber(c.number) : null;
   const place = info && info.kind !== 'unknown' ? info.label : null;
+  const title = who.title + (g.count > 1 ? ` (${g.count})` : '');
+  const line = who.name && has ? formatNumber(c.number) : !who.name && spam ? 'Suspected spam' : place;
   return (
     <View
       style={{
@@ -342,14 +344,14 @@ function CallRowBase({
           onPress={() => (has ? onCall(c.number) : onInfo(g))}
           onLongPress={() => onMenu(g)}
           left={<Avatar name={who.name} uri={who.photo} size={44} ring={missed ? t.red : undefined} />}
-          title={who.title + (g.count > 1 ? ` (${g.count})` : '')}
+          label={[title, typeLabel(c.type), line, listTime(c.date)].filter(Boolean).join(', ')}
+          title={title}
           titleColor={missed ? t.missed : undefined}
           subtitle={
             <View style={{flexDirection: 'row', alignItems: 'center', marginTop: 2}}>
-              {/* Read aloud with the row: missed, incoming, outgoing. */}
-              <View accessibilityLabel={typeLabel(c.type)}><CallTypeIcon type={c.type} size={14} /></View>
+              <CallTypeIcon type={c.type} size={14} />
               <Text style={{color: missed ? t.missed : !who.name && spam ? t.orange : t.sub, fontSize: 13.5, marginLeft: 4, flexShrink: 1}} numberOfLines={1}>
-                {who.name && has ? formatNumber(c.number) : !who.name && spam ? 'Suspected spam' : place ?? typeLabel(c.type)}
+                {line ?? typeLabel(c.type)}
               </Text>
             </View>
           }
