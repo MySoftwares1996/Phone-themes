@@ -36,6 +36,8 @@ export type KeyboardOptions = {
   learns: boolean;
   marks: boolean;
   digits: boolean;
+  /** A sign on each letter under the top row (needs an app from 1 January 2027 on). */
+  symbols: boolean;
   shots: boolean;
   clips: boolean;
   sound: boolean;
@@ -46,7 +48,7 @@ export type KeyboardOptions = {
 /** The same as in Options.kt. */
 export const USUAL: KeyboardOptions = {
   languages: ['en', 'te', 'hi'],
-  offers: true, mends: true, capitals: true, slides: true, dots: true, bubbles: true, learns: true, marks: true, digits: true, shots: true, clips: true, sound: false,
+  offers: true, mends: true, capitals: true, slides: true, dots: true, bubbles: true, learns: true, marks: true, digits: true, symbols: true, shots: true, clips: true, sound: false,
   feel: 'soft', look: 'phone', size: 'normal',
 };
 

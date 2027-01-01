@@ -119,7 +119,7 @@ export function LockDate({ now, look, place, extra, maxWidth }: { now: Date; loo
     );
   }
   return (
-    <View style={[styles.row, place === 'chip' && styles.chip]}>
+    <View key={place === 'chip' ? 'chip' : 'row'} style={[styles.row, place === 'chip' && styles.chip]}>
       <Word glass={glass && place !== 'chip'} font={font} text={shortDate(now)} height={place === 'chip' ? 13 : 14} maxWidth={extra ? maxWidth * 0.6 : maxWidth} />
       {!!extra && <Text numberOfLines={1} style={styles.extra}>{extra}</Text>}
     </View>

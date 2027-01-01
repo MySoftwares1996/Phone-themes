@@ -36,7 +36,7 @@ export function KeyboardSettings() {
     setOptions((now) => ({ ...now, ...part }));
     saveKeyboard(part);
   };
-  const flag = (key: 'offers' | 'mends' | 'capitals' | 'slides' | 'dots' | 'bubbles' | 'learns' | 'marks' | 'digits' | 'sound') => ({ value: options[key], onValueChange: (on: boolean) => change({ [key]: on }) });
+  const flag = (key: 'offers' | 'mends' | 'capitals' | 'slides' | 'dots' | 'bubbles' | 'learns' | 'marks' | 'digits' | 'symbols' | 'sound') => ({ value: options[key], onValueChange: (on: boolean) => change({ [key]: on }) });
   const language = (l: Language, on: boolean) => {
     const next = all(LANGUAGES).filter((o) => (o === l ? on : options.languages.includes(o)));
     if (next.length) change({ languages: next });
@@ -111,6 +111,7 @@ export function KeyboardSettings() {
       <Card>
         <SwitchRow title="Comma and full stop" subtitle={Keyboard?.seesPictures ? 'Beside the space bar. Hold the full stop for ? ! : ;' : 'Beside the space bar. Hold them for ; : ? !'} {...flag('marks')} />
         <SwitchRow title="Numbers on the top row" subtitle="Hold a letter: Q is 1, W is 2" {...flag('digits')} />
+        <SwitchRow title="Symbols on the other letters" subtitle="Hold a letter: A is @, D is ₹. Slide for more" {...flag('symbols')} />
         <SwitchRow title="Next words" subtitle="Over the keys, in grey too" {...flag('offers')} />
         <SwitchRow title="Fix typing mistakes" subtitle="Back brings your own word again" {...flag('mends')} />
         <SwitchRow title="Slide to type" subtitle="Go from letter to letter (English)" {...flag('slides')} />

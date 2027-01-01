@@ -414,16 +414,16 @@ internal object RecentApps : RecentsView.Owner {
     beneath = false
     fromHome = false
     fromApp = true
-    whole = null
     shownAt = 0L
     val screen = OwnScreens.front
     val call = CallFlight.over(screen)
+    whole = if (call) CallFlight.known else null
     over = if (call) CallFlight.NAME else if (screen != null) OwnApps.of(screen) else Copies.inFront(OwnScreens.strip?.takeIf { it.working }?.inFront ?: last)
     view?.page = if (call) CallFlight.NIGHT else over?.let { OwnScreens.strip?.colourOf(it) } ?: 0
     recalls(own, at)
     val pictured = { picture: Bitmap? ->
       if (at == turn) {
-        whole = picture
+        whole = picture ?: whole
         if (state == State.PEEK && (picture != null || !signed || moved)) {
           if (shownAt == 0L) shows(own)
           // Only a picture of that window alone: in one of the whole screen this would be seen.
@@ -666,6 +666,42 @@ internal object RecentApps : RecentsView.Owner {
       homeward()
     }
     go()
+  }
+
+  /**
+   * Back on the first page of one of the launcher's own apps that was opened from the home screen: it goes as with a swipe up, small and
+   * into its icon. By Android's own way the home screen came in from the side, with black all round it (the owner's film of 1 January).
+   * False: it is Android's to do.
+   */
+  fun backs(): Boolean {
+    val own = LockScreenService.instance ?: return false
+    val screen = OwnScreens.front ?: return false
+    fun may() = OwnApps.of(screen) != null && OwnScreens.front === screen && OwnScreens.fromHome(screen) && state == State.AWAY && push == null && watch == null &&
+      works(own) && !locked(own) && !lies(own) && homeKept != null && tune(own).optBoolean("backs", true)
+    if (!may()) return false
+    // Without its picture, and in the worst case: the phone's own way, as with its Home button.
+    fun plain() { runCatching { own.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME) } }
+    main.post {
+      if (!may()) { plain(); return@post }
+      prepareApp(own)
+      if (state != State.READY) { plain(); return@post }
+      val at = turn
+      val from = SystemClock.uptimeMillis()
+      fun go() {
+        if (at != turn || state != State.READY) return
+        if ((whole == null || homeWas == null) && SystemClock.uptimeMillis() - from < 400) { main.postDelayed(::go, 16); return }
+        if (homeWas == null) { remove(); return plain() }
+        main.removeCallbacks(unused)
+        state = State.PEEK
+        began = SystemClock.uptimeMillis()
+        guessed = false
+        view?.alpha = 1f
+        shows(own)
+        homeward()
+      }
+      go()
+    }
+    return true
   }
 
   private var switched = 0L
@@ -938,7 +974,12 @@ internal object RecentApps : RecentsView.Owner {
     if (signed) guessed = false
     signed = false
     val apps = list ?: fresh?.takeIf { fromHome }
-    if (apps == null) { waiting = true; return }
+    if (apps == null) {
+      waiting = true
+      // Cards are to be seen already, and a tap on one counts: it is kept until the list is there (RecentsView.soon).
+      if (fromApp && shownAt != 0L) touchable(false)
+      return
+    }
     state = State.OPEN
     opened = SystemClock.uptimeMillis()
     Log.w(TAG, "recents: ${apps.size} cards ${opened - began} ms after the finger, home screen behind them ${view?.hasHome}, window in $made ms")

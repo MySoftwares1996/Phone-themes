@@ -20,7 +20,7 @@ function Icon({ packageName, size = 36, corner = CORNER.rounded }: Props) {
   const [late] = useState(!icon);
   const box = { width: size, height: size };
   // Round: cut to it here, as on the home screen. The phone draws new icons in its own shape, whatever is asked for.
-  const round = corner >= 0.5 && { borderRadius: size / 2 };
+  const round = { borderRadius: corner >= 0.5 ? size / 2 : 0 };
   if (icon) return <Image source={{ uri: icon }} fadeDuration={late ? 220 : 0} style={[box, round]} />;
   return <View style={[box, styles.tile, { borderRadius: size * corner }]}>{none && <Ionicons name="notifications" size={size * 0.5} color="#FFFFFF" />}</View>;
 }

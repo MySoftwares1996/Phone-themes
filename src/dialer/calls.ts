@@ -20,9 +20,18 @@ let heard: Heard = {ui: null, audio: null, ended: null, recording: false};
 const told: Record<keyof Heard, number> = {ui: 0, audio: 0, ended: 0, recording: 0};
 const screens = new Set<() => void>();
 
+/**
+ * The call's page has been on the screen. Out of the pill its picture grows over the screen: a page that came in softly once more
+ * stood double under that.
+ */
+let pageShown = false;
+export const pageWasShown = () => pageShown;
+export const showsPage = () => void (pageShown = true);
+
 function note<K extends keyof Heard>(key: K, value: Heard[K]) {
   if (JSON.stringify(value) === JSON.stringify(heard[key])) return;
   heard = {...heard, [key]: value};
+  if (!heard.ui) pageShown = false;
   screens.forEach(changed => changed());
 }
 

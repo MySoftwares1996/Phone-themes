@@ -45,7 +45,7 @@ export function SmallIcon({ packageName }: { packageName: string }) {
 
 function AppRow({ app, on, ticks, last, first, onPress }: { app: InstalledApp; on: boolean; ticks: boolean; first: boolean; last: boolean; onPress: () => void }) {
   return (
-    <View style={[styles.row, first && styles.top, last && styles.end]}>
+    <View style={[styles.row, first ? styles.top : styles.flatTop, last ? styles.end : styles.flatEnd]}>
       <Pressable
         accessibilityRole={ticks ? 'checkbox' : 'button'}
         accessibilityState={ticks ? { checked: on } : { selected: on }}
@@ -115,6 +115,8 @@ const styles = themed(() => ({
   row: { backgroundColor: CARD, paddingHorizontal: space.lg },
   top: { borderTopLeftRadius: 26, borderTopRightRadius: 26 },
   end: { borderBottomLeftRadius: 26, borderBottomRightRadius: 26 },
+  flatTop: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+  flatEnd: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   press: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 58 },
   icon: { width: 36, height: 36 },
   name: { flex: 1, color: INK, fontSize: 17, fontWeight: '500' },

@@ -22,7 +22,7 @@ export const Avatar = memo(function Avatar({name, uri, size = 44, ring}: {name: 
   const inner = (
     <View style={{width: size, height: size, borderRadius: size / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center'}}>
       {uri ? (
-        <Image source={{uri}} style={{width: size, height: size}} resizeMode="cover" />
+        <Image source={{uri}} fadeDuration={0} style={{width: size, height: size}} resizeMode="cover" />
       ) : (
         <>
           <Mesh colors={meshFor(initials ? name : null)} w={size} h={size} lite />

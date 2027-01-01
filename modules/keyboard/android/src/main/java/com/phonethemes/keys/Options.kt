@@ -23,6 +23,8 @@ class Options(context: Context) {
   val marks get() = on("marks")
   /** The numbers on the top row's letters, for a finger that rests. */
   val digits get() = on("digits")
+  /** A sign on each letter of the two rows under it. */
+  val symbols get() = on("symbols")
   val learns get() = on("learns")
   /** New screenshots and recordings over the keys. */
   val shots get() = on("shots")

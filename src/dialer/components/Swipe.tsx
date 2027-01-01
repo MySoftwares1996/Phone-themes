@@ -132,7 +132,7 @@ export function SwipeRow({
                 row.current!.close();
                 a.onPress();
               }}
-              style={[{flex: 1, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center'}, round && {marginVertical: 12, marginHorizontal: 5, borderRadius: 27, maxHeight: 54, alignSelf: 'center'}]}>
+              style={[{flex: 1, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center', borderRadius: 0}, round && {marginVertical: 12, marginHorizontal: 5, borderRadius: 27, maxHeight: 54, alignSelf: 'center'}]}>
               {typeof a.icon === 'string' ? <Icon name={a.icon} size={round ? 24 : 22} color="#fff" /> : a.icon}
               {round ? null : <Text style={{color: '#fff', fontSize: 13, fontWeight: '600', marginTop: 3}}>{a.label}</Text>}
             </Pressable>

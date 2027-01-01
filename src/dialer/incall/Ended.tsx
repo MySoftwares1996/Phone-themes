@@ -18,7 +18,7 @@ import {ON, INK, DIM} from './shared';
 
 // ——— Ended ———
 
-export function Ended({e, recorded, onCallBack}: {e: EndedCall; recorded: boolean; onCallBack: () => void}) {
+export function Ended({e, recorded, onCallBack, onClose}: {e: EndedCall; recorded: boolean; onCallBack: () => void; onClose: () => void}) {
   const contactUI = useContactUI();
   const [left, setLeft] = useState(6);
   const [held, setHeld] = useState(false);
@@ -27,7 +27,11 @@ export function Ended({e, recorded, onCallBack}: {e: EndedCall; recorded: boolea
   const has = !isBlankNumber(e.number);
   const title = e.name ?? (has ? formatNumber(e.number) : 'Private Number');
 
+  const closed = useRef(false);
   const close = () => {
+    if (closed.current) return;
+    closed.current = true;
+    onClose();
     Native.clearEnded().catch(quiet);
     closeCallScreen();
   };

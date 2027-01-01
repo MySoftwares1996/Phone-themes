@@ -160,7 +160,7 @@ export function LockEditor({ from = null, find, onClose }: { from?: Small | null
       }}
     >
       <Animated.View style={[StyleSheet.absoluteFill, styles.shade, { opacity: shade }]} />
-      <Animated.View style={[styles.fill, !there && styles.onTheWay, page]}>
+      <Animated.View style={[styles.fill, there ? styles.arrived : styles.onTheWay, page]}>
         <LockScreen config={lock} preview edit={edit} />
         {!open && (
           <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { opacity: tools }]}>
@@ -198,6 +198,7 @@ export function LockEditor({ from = null, find, onClose }: { from?: Small | null
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: '#000000' },
   onTheWay: { borderRadius: 44, overflow: 'hidden' },
+  arrived: { borderRadius: 0 },
   shade: { backgroundColor: '#000000' },
   top: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
   cancel: { minHeight: 42, justifyContent: 'center', borderRadius: 21, paddingHorizontal: 20, backgroundColor: 'rgba(20,20,24,0.62)' },

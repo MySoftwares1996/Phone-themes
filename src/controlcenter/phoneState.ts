@@ -13,8 +13,23 @@ let timer: ReturnType<typeof setInterval> | undefined;
 let first: ReturnType<typeof setTimeout> | undefined;
 const heard = new Set<() => void>();
 
-export function readPhone() {
+/** How the phone rang when Do not disturb was last seen off, or what was chosen here since. */
+let rings: number | null = null;
+export const setRings = (ringer: number) => void (rings = ringer);
+
+/**
+ * While Do not disturb is on, Android tells every app that the phone is silent, however it is set to ring: "Ring" turned into a
+ * red "Silent" by itself (the owner's film, 1 January). So it is shown as it was before.
+ */
+function read(): PhoneState | null {
   const next = controlCenter?.getState() ?? null;
+  if (!next) return null;
+  if (!next.dnd) rings = next.ringer;
+  return next.dnd && next.ringer === 2 && rings !== null && rings !== 2 ? { ...next, ringer: rings } : next;
+}
+
+export function readPhone() {
+  const next = read();
   // The same readings keep the same object, so that nothing is drawn again every second.
   if (JSON.stringify(next) === JSON.stringify(state)) return;
   state = next;
@@ -39,6 +54,6 @@ function subscribe(hear: () => void) {
   };
 }
 
-const current = () => (state ??= controlCenter?.getState() ?? null);
+const current = () => (state ??= read());
 
 export const usePhoneState = () => useSyncExternalStore(subscribe, current);

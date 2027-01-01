@@ -37,6 +37,6 @@ export function ShortcutsWidget({ widget, width, height, apps, editing }: Widget
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', borderRadius: 0 },
   outline: { borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
 });

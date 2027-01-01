@@ -2,8 +2,8 @@ import {useEffect, useRef, useState} from 'react';
 import {View, useWindowDimensions} from 'react-native';
 import {Text, TextInput} from '../../design/systemFont';
 import {LauncherKit} from '../../../modules/launcher-kit';
-import {closeCallScreen, recordingSince, useCallState} from '../calls';
-import {CALL_STATE, CallUi, Native, ROUTE, quiet, onBack} from '../native';
+import {closeCallScreen, pageWasShown, recordingSince, showsPage, useCallState} from '../calls';
+import {CALL_STATE, CallUi, EndedCall, Native, ROUTE, quiet, onBack} from '../native';
 import {P, ask} from '../permissions';
 import {getPref, loadPrefs, setPref} from '../prefs';
 import {DARK, ForcedTheme} from '../theme';
@@ -18,7 +18,7 @@ import {BarWords} from '../../design/BarWords';
 import {CRYSTAL} from '../../design/crystal';
 import {Appear} from '../../design/Appear';
 import {ContactUIProvider} from '../contacts/ContactUI';
-import {ON, INK, DIM, Elapsed, Caller, Capsule, Pulse, capText, useSize, endCall, simName, FACE, useTowardsPill} from './shared';
+import {ON, INK, DIM, Elapsed, Caller, Capsule, Pulse, capText, useSize, endCall, simName, FACE, LINE, useTowardsPill} from './shared';
 import {Ringing} from './Ringing';
 import {Ended} from './Ended';
 import {Sky} from './Sky';
@@ -67,8 +67,16 @@ function CallScreen() {
   // Nothing left to show: let the activity go. Only once the phone has said that there is no call; until then it is merely slow
   // to answer (the owner's film of 30 Dec: a live call lost its screen that way). After Call Back the new call gets time to come.
   const again = useRef(false);
+  // "Close" was pressed: the card stays until the phone has taken the screen away. Without it an empty one was seen for half a second.
+  const [bye, setBye] = useState<EndedCall | null>(null);
+  const card = ended ?? (ui ? null : bye);
+  const [still] = useState(pageWasShown);
+  useEffect(() => {
+    if (ui) showsPage();
+  }, [!ui]); // eslint-disable-line react-hooks/exhaustive-deps -- only whether there is one
   useEffect(() => {
     if (ui) again.current = false;
+    if (ui) setBye(null);
     if (!sure || ui || ended) return;
     let id: ReturnType<typeof setTimeout>;
     let empty = true;
@@ -86,15 +94,15 @@ function CallScreen() {
     <View style={{flex: 1, backgroundColor: '#061A33'}}>
       <BarWords of="incall" />
       <Sky />
-      <Appear style={{flex: 1, paddingTop: top}}>
+      <Appear still={still} style={{flex: 1, paddingTop: top}}>
         {ui ? (
           ui.state === CALL_STATE.RINGING ? (
             <Ringing ui={ui} />
           ) : (
             <Active ui={ui} audioRoute={audio?.route ?? ROUTE.EARPIECE} audioMask={audio?.mask ?? 0} muted={audio?.muted ?? false} recording={recording} />
           )
-        ) : ended ? (
-          <Ended e={ended} recorded={recorded.current} onCallBack={() => void (again.current = true)} />
+        ) : card ? (
+          <Ended e={card} recorded={recorded.current} onCallBack={() => void (again.current = true)} onClose={() => setBye(card)} />
         ) : null}
       </Appear>
     </View>
@@ -296,7 +304,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
       <Text style={{color: INK, fontSize: short ? 28 : 34, fontWeight: '800', letterSpacing: -0.8, textAlign: 'center'}} numberOfLines={2} adjustsFontSizeToFit>{name}</Text>
       {place ? <Text style={{color: INK, fontSize: 16, marginTop: 2, textAlign: 'center'}} numberOfLines={1}>{place}</Text> : null}
       {ui.name && !isBlankNumber(ui.number) && !ui.isConference ? <Text style={{color: DIM, fontSize: 14, marginTop: 3}}>{formatNumber(ui.number)}</Text> : null}
-      <View style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 8}}>{line}</View>
+      <View nativeID={LINE} collapsable={false} style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 8}}>{line}</View>
       {ui.heldLabel ? <Text style={{color: '#FFD54A', fontSize: 14, fontWeight: '600', marginTop: 8}}>{`On hold · ${ui.heldLabel}`}</Text> : null}
     </View>
   );
@@ -317,7 +325,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
         {pad ? <Caller ui={ui} line={line} digits={digits} /> : who}
       </View>
       {pad ? (
-        <View style={{alignItems: 'center', justifyContent: 'center', paddingBottom: 30, flex: landscape ? 1 : undefined}}>
+        <View key="keypad" style={{alignItems: 'center', justifyContent: 'center', paddingBottom: 30, flex: landscape ? 1 : undefined}}>
           {keypad}
           {/* End call in the middle, Hide on the right to get back to the call buttons. */}
           <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch'}}>
@@ -331,7 +339,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
           </View>
         </View>
       ) : (
-        <View style={{flex: landscape ? 1 : undefined, justifyContent: 'center', paddingHorizontal: 12, paddingBottom: 16}}>
+        <View key="buttons" style={{flex: landscape ? 1 : undefined, justifyContent: 'center', paddingHorizontal: 12, paddingBottom: 16}}>
           <View style={[CRYSTAL, {borderRadius: 44, paddingVertical: 14, paddingHorizontal: 6, alignItems: 'center'}]}>
             {active || recording ? recordPill : null}
             {controls}

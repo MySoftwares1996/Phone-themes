@@ -357,8 +357,11 @@ class KeysView(context: Context, private val told: Told) : View(context) {
 
   private fun openMore(p: Placed): Boolean {
     val digit = p.key.digit
-    val list = (Layouts.more(p.key.id, told.language).ifEmpty { if (digit.isEmpty()) emptyList() else listOf(p.key.id) } + digit).filter(String::isNotEmpty).toMutableList()
-    if (list.size < 2) return false
+    val own = Layouts.more(p.key.id, told.language)
+    // With a sign on it: the others of its kind, then the letter's accents. With a number, or nothing: the letter and its accents.
+    val signs = Layouts.SIGNS[p.key.id.lowercase()]?.takeIf { it.first() == digit }
+    val list = (if (signs != null) signs.drop(1) + own.drop(1) + digit else own.ifEmpty { if (digit.isEmpty()) emptyList() else listOf(p.key.id) } + digit).filter(String::isNotEmpty).toMutableList()
+    if (list.size < 2 && signs == null) return false
     val each = min(38 * dp, (width - 24 * dp) / list.size)
     val w = list.size * each + 12 * dp
     val x = (p.at.centerX() - each / 2 - 6 * dp).coerceIn(6 * dp, width - 6 * dp - w)

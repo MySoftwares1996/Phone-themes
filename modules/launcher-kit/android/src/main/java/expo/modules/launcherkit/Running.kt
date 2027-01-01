@@ -253,6 +253,7 @@ internal class Running(private val context: Context, private val told: Told) {
     val call = callType == CALL_GOES_ON || (callType == 0 && n.category == Notification.CATEGORY_CALL && ongoing)
     // It rings, and is not answered yet: the phone app's own once its screen was left, another app's after its banner had time.
     val rings = if (own) x.getBoolean("pt.ringing") && (x.getBoolean("pt.left") || CallFlight.lands) else callType == CALL_RINGS
+    if (own && (call || x.getBoolean("pt.ringing"))) CallFlight.tells(x.getBoolean("pt.ringing"))
     if (callType != 0 && !call && !rings) return null
     if (call && !rings && (x.getBoolean("pt.ringing") || x.getBoolean("pt.screenShowing") && !CallFlight.lands || (callType == 0 && n.fullScreenIntent != null))) return null
     val recording = own && channel in RECORDINGS

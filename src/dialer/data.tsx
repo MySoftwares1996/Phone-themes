@@ -25,6 +25,36 @@ function sameRows<T extends object>(a: T[], b: T[]): boolean {
   return a.length === b.length && a.every((row, i) => (Object.keys(row) as (keyof T)[]).every(k => row[k] === b[i][k]));
 }
 
+let shownNow = 0;
+let ahead: {off: () => void; timer: ReturnType<typeof setTimeout> | null} | null = null;
+
+async function readAhead() {
+  const [r, c] = await Promise.allSettled([Native.recents(), Native.contacts()]);
+  // Its own page is there by now, and reads for itself. Not both read: it asks again itself, and says why there is nothing.
+  if (shownNow || r.status !== 'fulfilled' || c.status !== 'fulfilled') return;
+  last = {recents: r.value, contacts: c.value};
+}
+
+/**
+ * Before the phone app is opened for the first time: its lists are read while the home screen rests, and again after a change. It opened
+ * with an empty page for half a second, and the pictures came after it (the owner's film of 1 January).
+ */
+export function readDataAhead() {
+  if (ahead || shownNow || last) return;
+  const later = {off: () => {}, timer: null as ReturnType<typeof setTimeout> | null};
+  ahead = later;
+  later.off = onNativeRaw('dataChanged', () => {
+    if (shownNow) return;
+    if (later.timer) clearTimeout(later.timer);
+    later.timer = setTimeout(() => {
+      later.timer = null;
+      if (!shownNow) void readAhead();
+    }, 2500);
+  });
+  Native.watchData().catch(quiet);
+  void readAhead();
+}
+
 /** Loads the call log + contacts, and reloads when the app resumes or either changes. */
 export function DataProvider({children}: {children: React.ReactNode}) {
   const [recents, setRecents] = useState<CallEntry[]>(last?.recents ?? []);
@@ -59,6 +89,7 @@ export function DataProvider({children}: {children: React.ReactNode}) {
   }, [load]);
 
   useEffect(() => {
+    shownNow++;
     load();
     Native.watchData().catch(quiet);
     // Out of sight it waits for the last of them: a sync of a few hundred contacts had the whole address book read
@@ -70,6 +101,7 @@ export function DataProvider({children}: {children: React.ReactNode}) {
     // Something changed meanwhile and is not read yet: at once then, so that a missed call is in the list as it opens.
     const shownAgain = onFront(screen => screen && reload(timer.current ? 0 : 400));
     return () => {
+      shownNow--;
       off();
       sub.remove();
       shownAgain();

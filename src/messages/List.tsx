@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { LauncherKit } from '../../modules/launcher-kit';
 import { feel } from '../design/feel';
 import { SoftPressable } from '../design/SoftPressable';
 import { Text, TextInput } from '../design/systemFont';
@@ -115,8 +116,10 @@ export function List({ behind, onOpen, onNew, onSettings }: { behind: boolean; o
 
   const inside = !!menu || looking || !!query || !!chosen || unknown || filter !== 'all';
   useEffect(() => {
-    if (behind || !inside) return;
+    if (behind) return;
     const sub = onBack(() => {
+      // The list itself: home, into its icon.
+      if (!inside) return LauncherKit?.backHome?.() === true;
       if (menu) setMenu(null);
       else if (looking || query) {
         setQuery('');

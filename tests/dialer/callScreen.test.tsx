@@ -128,3 +128,37 @@ test('untouched, the summary goes after six seconds', async () => {
   await wait(2000);
   expect(mockPhone.did).toContain('close');
 });
+
+const card = () => tree.root.findAll(n => n.props.accessibilityLabel === 'Close' && typeof n.props.onPress === 'function');
+
+test('"Close" leaves the card there until the phone has taken the screen away, and no empty one is seen', async () => {
+  mockPhone.ended = ENDED;
+  await open();
+  await wait(1500);
+  expect(words(tree)).toContain('Asha Test');
+  await act(async () => card()[0].props.onPress());
+  await wait(400);
+  expect(mockPhone.did).toContain('close');
+  expect(words(tree)).toContain('Asha Test');
+  // The next call has the screen to itself, and its own card after it.
+  await tells('callState', {...CALL, name: 'Ravi Test'});
+  expect(words(tree)).toContain('Ravi Test');
+  expect(words(tree)).not.toContain('Asha Test');
+});
+
+test('the page of a call that comes back out of the pill is there at once; the next call comes in softly', async () => {
+  const {Appear} = jest.requireActual('../../src/design/Appear') as {Appear: React.ComponentType<{still?: boolean}>};
+  const still = () => tree.root.findAllByType(Appear).some(a => a.props.still === true);
+  mockPhone.call = CALL;
+  await open();
+  await wait(1000);
+  expect(still()).toBe(false);
+  act(() => tree.unmount());
+  await open();
+  expect(still()).toBe(true);
+  mockPhone.call = null;
+  await tells('callState', null);
+  act(() => tree.unmount());
+  await open();
+  expect(still()).toBe(false);
+});

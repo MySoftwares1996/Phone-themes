@@ -65,6 +65,10 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
   private var callAsleep = false
   private fun isCall(activity: Activity) = activity.javaClass.simpleName == "InCallActivity"
 
+  /** Those of them that came over the home screen: Back leads there again. */
+  private val overHome = java.util.WeakHashMap<Activity, Boolean>()
+  fun fromHome(activity: Activity) = overHome[activity] == true
+
   /** The home screen. It lies behind everything, so Android hardly ever lets it go. */
   private var home: WeakReference<Activity>? = null
   val homePage: Activity? get() = home?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
@@ -96,6 +100,12 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
   override fun onActivityStarted(activity: Activity) {
     if (!ours(activity)) return
     if (isCall(activity)) behind.let { CallFlight.comes(it?.javaClass?.simpleName == "MainActivity", if (it == null) Copies.inFront(strip?.inFront) else OwnApps.of(it)) }
+    if (OwnApps.of(activity) != null) {
+      val under = behind
+      // Nothing of the launcher's under it: another app, which Back leads to; or the phone was only asleep.
+      if (under != null && under !== activity) overHome[activity] = under.javaClass.simpleName == "MainActivity"
+      else if (Copies.inFront(strip?.inFront)?.let { it != activity.packageName && !OwnApps.isOne(it) } == true) overHome[activity] = false
+    }
     seen(activity, true)
     if (isCall(activity)) callAsleep = false
     follow(activity)
@@ -251,6 +261,7 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
     strip?.ownCame(activity)
     RecentApps.ownCame()
     if (activity.javaClass.simpleName == "MainActivity") CallFlight.homeCame()
+    if (isCall(activity)) CallFlight.changes()
     HomeEdge.soon()
   }
 

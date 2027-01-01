@@ -62,6 +62,8 @@ declare class LauncherKitModule extends NativeModule<{
   setHomeCovered?(covered: boolean): void;
   /** Back on the call screen: it goes into the pill at the top. False: Android is to do it its own way. */
   callLeaves?(): boolean;
+  /** Back on the first page of the phone app or Messages, opened from the home screen: it goes into its icon. False: Android is to do it. */
+  backHome?(): boolean;
   /** A finger goes up on the call screen, and takes it along from now on. */
   callPulled?(): void;
   setSetting(key: string, value: string): void;

@@ -312,6 +312,7 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
     }
     if (rise) recede() else back.put(1f)
     wake()
+    whenLoaded?.let { then -> whenLoaded = null; postDelayed({ then() }, 60) }
     if (isAttachedToWindow) sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
   }
 
@@ -679,6 +680,7 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
   @SuppressLint("ClickableViewAccessibility")
   override fun onTouchEvent(e: MotionEvent): Boolean {
     if (leaving && showsHomeAgain && e.actionMasked == MotionEvent.ACTION_UP && e.eventTime - e.downTime < 350) owner.tapped(e.rawX, e.rawY)
+    if (!leaving && !loaded) soon(e)
     if (leaving || !loaded) return true
     val x = e.x / d
     val y = e.y / d
@@ -761,6 +763,23 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
     }
     return true
   }
+
+  private var soonAt: Pair<Float, Float>? = null
+  /** A tap on a card that is seen already while the others are still to come: it counts, as soon as they are there. */
+  private fun soon(e: MotionEvent) {
+    when (e.actionMasked) {
+      MotionEvent.ACTION_DOWN -> soonAt = e.x / d to e.y / d
+      MotionEvent.ACTION_UP -> {
+        val (x, y) = soonAt ?: return
+        soonAt = null
+        if (e.eventTime - e.downTime > HOLD_MS || max(abs(e.x / d - x), abs(e.y / d - y)) > SLOP) return
+        val asked = e.eventTime
+        whenLoaded = { if (!leaving && android.os.SystemClock.uptimeMillis() - asked < SOON_MS) { if (pillHit(x, y)) closeAll() else if (cardAt(x, y) != null) tapped(x, y) } }
+      }
+      MotionEvent.ACTION_CANCEL -> soonAt = null
+    }
+  }
+  private var whenLoaded: (() -> Unit)? = null
 
   /** The row goes along with the finger, and softly less at its ends. */
   private fun row(dx: Float) {
@@ -1298,6 +1317,8 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
     private const val RISE = 96f
     private const val SLOP = 7f
     private const val HOLD_MS = 420L
+    /** So long a tap waits for the cards. */
+    private const val SOON_MS = 8000L
     /** This part of its height up, and it is closed. */
     private const val FAR = 0.17f
     /** This far down, and it is locked. */

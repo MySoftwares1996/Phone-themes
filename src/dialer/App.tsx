@@ -178,7 +178,7 @@ function Main({dial, tab}: LaunchProps) {
         L.go(TAB.RECENTS);
         return true;
       }
-      return false;
+      return LauncherKit?.backHome?.() === true;
     });
     return () => {
       off();

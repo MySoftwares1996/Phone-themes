@@ -1051,6 +1051,9 @@ class LauncherKitModule : Module() {
     /** Back on the call screen: it goes into the pill at the top. False where that can't be, and Android does it its own way. */
     Function("callLeaves") { runCatching { CallFlight.leave() }.getOrDefault(false) }
 
+    /** Back on the first page of the phone app or Messages: it goes into its icon. False where Android is to do it. */
+    Function("backHome") { runCatching { RecentApps.backs() }.getOrDefault(false) }
+
     /** A finger goes up on the call screen: the page follows it from now on (CallFlight). */
     Function("callPulled") { Handler(Looper.getMainLooper()).post { runCatching { CallFlight.pulled() } } }
 

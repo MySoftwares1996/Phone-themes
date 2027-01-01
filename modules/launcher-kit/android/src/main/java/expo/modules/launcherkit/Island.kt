@@ -168,7 +168,7 @@ internal class Island(private val context: Context, private val home: Home) {
    * A whole page that goes into the pill, or comes out of it: the call screen. [face]: the caller on it, and [at] where, in parts of
    * the page's width. Any other app's has its own [colour]; its picture in the pill, [face], comes to the middle of the page as that melts.
    */
-  class Page(val picture: Bitmap?, val face: Pic?, val at: RectF?, val colour: Int = 0) {
+  class Page(val picture: Bitmap?, val face: Pic?, val at: RectF?, val colour: Int = 0, /** The same without what will be out of date later: the time of the call. */ val later: Bitmap? = null) {
     val app get() = colour != 0
   }
 

@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {Animated, StyleSheet} from 'react-native';
 
 import {reduceMotion} from '../../design/motionPrefs';
@@ -41,22 +41,34 @@ function FadeIn({children}: {children: React.ReactNode}) {
   );
 }
 
+/** Where the sky was when the call screen was last left: out of the pill it comes back in the same colour as the picture that grows over it. */
+let was = {turn: 0, at: 0};
+const KEPT_MS = 60_000;
+
 /** The sky behind the call screen, passing slowly from one colour to the next. Still where motion is turned off. */
 export function Sky() {
-  const [turn, setTurn] = useState(0);
+  const [from] = useState(() => (Date.now() - was.at < KEPT_MS ? was.turn : 0));
+  const [turn, setTurn] = useState(from);
+  const on = useRef(turn);
+  useEffect(() => {
+    on.current = turn;
+  }, [turn]);
+  useEffect(() => () => void (was = {turn: on.current, at: Date.now()}), []);
   useEffect(() => {
     if (reduceMotion()) return;
     const id = setInterval(() => setTurn((t) => t + 1), HOLD_MS);
     return () => clearInterval(id);
   }, []);
   const now = SKIES[turn % SKIES.length];
-  const before = SKIES[Math.max(0, turn - 1) % SKIES.length];
+  const before = SKIES[Math.max(from, turn - 1) % SKIES.length];
   return (
     <>
       <Aurora base={before.base} blobs={before.blobs} />
-      <FadeIn key={turn}>
-        <Aurora base={now.base} blobs={now.blobs} />
-      </FadeIn>
+      {turn === from ? null : (
+        <FadeIn key={turn}>
+          <Aurora base={now.base} blobs={now.blobs} />
+        </FadeIn>
+      )}
     </>
   );
 }

@@ -253,7 +253,7 @@ class KeyboardService : InputMethodService(), KeysView.Told, EmojiView.Told, Tal
     val b = board ?: return
     b.keys.hand = if (page == "pad") 0 else options.hand
     val go = goWords()
-    b.keys.keys = Layouts.of(page, if (searching != null) "en" else language, if (page == "abc") shift else 0, b.keys.wideDp(), want, go.first, go.second, if (options.languages.size > 1) Layouts.NAMES[language]!! else "space", options.marks, options.digits)
+    b.keys.keys = Layouts.of(page, if (searching != null) "en" else language, if (page == "abc") shift else 0, b.keys.wideDp(), want, go.first, go.second, if (options.languages.size > 1) Layouts.NAMES[language]!! else "space", options.marks, options.digits, options.symbols)
     b.keys.slides = options.slides && page == "abc" && !secret && searching == null && want == Want.TEXT && language == "en"
     b.keys.locked = shift == 2
     b.keys.query = searching

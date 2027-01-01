@@ -29,6 +29,11 @@ object Layouts {
     "ో" to "ొ", "ు" to "ృ", "ం" to "ఁ", "క" to "క్ష", "స" to "శ్ర", "జ" to "జ్ఞ", "త" to "త్ర", "ो" to "ॉ", "े" to "ॅ", "क" to "क्ष", "ज" to "ज्ञ", "त" to "त्र", "स" to "श्र", "र" to "ऱ",
     "।" to ". ? ! ॥", "ु" to "ृ",
   ).mapValues { it.value.split(' ') }
+  /** The sign on a letter for a finger that rests (look 1, chosen by the owner on 1 January), and those beside it. */
+  val SIGNS: Map<String, List<String>> = mapOf(
+    "a" to "@", "s" to "#", "d" to "₹ $ € £", "f" to "_ / \\", "g" to "& §", "h" to "- – —", "j" to "+ = %", "k" to "( [ {", "l" to ") ] }",
+    "z" to "* ° ~", "x" to "\" “ ”", "c" to "'", "v" to ": , .", "b" to "; |", "n" to "!", "m" to "? … ¿",
+  ).mapValues { it.value.split(' ') }
   private val DIGITS = mapOf("te" to "౧౨౩౪౫౬౭౮౯౦", "hi" to "१२३४५६७८९०")
   fun more(id: String, language: String): List<String> {
     val own = MORE[id.lowercase()]?.let { l -> if (id.length == 1 && id[0].isUpperCase()) l.map { it.uppercase() } else l } ?: emptyList()
@@ -46,9 +51,9 @@ object Layouts {
   /**
    * [page]: "abc", "123", "#+=" or "pad"; [language]: its letters; [go]: what the return key says, "" for its arrow; [act]: it is
    * blue; [space]: the words on the space bar; [marks]: a comma and a full stop beside it; [digits]: a number on each key of the
-   * top row. Places for a board of [wide] dp.
+   * top row; [symbols]: a sign on each of the letters under it. Places for a board of [wide] dp.
    */
-  fun of(page: String, language: String, shift: Int, wide: Float, want: Want, go: String, act: Boolean, space: String, marks: Boolean = true, digits: Boolean = true): List<Key> {
+  fun of(page: String, language: String, shift: Int, wide: Float, want: Want, go: String, act: Boolean, space: String, marks: Boolean = true, digits: Boolean = true, symbols: Boolean = true): List<Key> {
     if (page == "pad") return pad(wide, want, go, act)
     val out = ArrayList<Key>(40)
     val g = 6f
@@ -58,20 +63,21 @@ object Layouts {
     val latin = language == "en"
     val rows = if (!abc) PAGES[page]!! else if (latin || shift == 0) PAGES[language]!! else PAGES[language.uppercase()]!!
     val up = abc && latin && shift > 0
+    fun sign(c: String) = if (symbols) SIGNS[c]?.first().orEmpty() else ""
     val w = (room - g * (rows[0].size - 1)) / rows[0].size
     for ((j, row) in rows.withIndex()) {
       val y = TOP + j * STEP
       fun add(c: String, x: Float, width: Float, digit: String = "") { val t = if (up) c.uppercase() else c; out += Key(t, if (t.length == 1 && isMark(t[0])) "◌$t" else t, x, y, width, TALL, digit = digit) }
       if (j < 2) {
         val off = (room - (row.size * w + (row.size - 1) * g)) / 2
-        row.forEachIndexed { i, c -> add(c, x0 + off + i * (w + g), w, if (digits && abc && latin && j == 0) "${(i + 1) % 10}" else "") }
+        row.forEachIndexed { i, c -> add(c, x0 + off + i * (w + g), w, if (!abc || !latin) "" else if (j == 0) (if (digits) "${(i + 1) % 10}" else "") else sign(c)) }
         continue
       }
       val many = row.size > 7
       val side = if (many) w * 1.2f else w * 1.28f + 4
       val gap = if (many) g else 12f
       val width = (room - 2 * side - 2 * gap - (row.size - 1) * g) / row.size
-      row.forEachIndexed { i, c -> add(c, x0 + side + gap + i * (width + g), width) }
+      row.forEachIndexed { i, c -> add(c, x0 + side + gap + i * (width + g), width, if (abc && latin) sign(c) else "") }
       out += if (abc) Key("shift", "", x0, y, side, TALL, if (shift > 0) Key.LIT else Key.OTHER)
       else Key(if (page == "123") "#+=" else "123", if (page == "123") "#+=" else "123", x0, y, side, TALL, Key.OTHER)
       out += Key("del", Looks.sign(Looks.BACK), x0 + room - side, y, side, TALL, Key.OTHER, sign = true)

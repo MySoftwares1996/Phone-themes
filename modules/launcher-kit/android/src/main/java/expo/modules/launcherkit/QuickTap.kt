@@ -24,6 +24,7 @@ import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.ImageView
 import android.widget.Toast
 import java.util.concurrent.Executors
+import kotlin.math.max
 
 /**
  * Android lets no ordinary app switch Wi-Fi, mobile data, aeroplane mode and the like. When the person presses one of
@@ -86,6 +87,9 @@ object QuickTap {
   private var thread: ImageView? = null
   /** This phone hides its panel from the service even then: the gap stays bare. */
   private var bareGap = false
+  /** So long after that it has surely slid away, where it is no more; and so long it may take for it. */
+  private const val SLID_MS = 560L
+  private const val SLIDES_MS = 340L
   /** How often the panel is asked to close. */
   private const val CLOSES = 5
   /** So many presses are remembered while one is being done. */
@@ -128,6 +132,12 @@ object QuickTap {
   private var again = false
   /** So many looks in a row found it gone. */
   private var away = 0
+  /** For the problem report: when this press was heard, and how long its steps took, in ms. */
+  private var heardAt = 0L
+  private var steps = ""
+  private fun step(name: String) { steps += " $name ${SystemClock.uptimeMillis() - heardAt}" }
+  /** When the panel was asked to close. */
+  private var closedAt = 0L
 
   fun press(service: AccessibilityService, id: String, screen: Window?, then: ((Boolean) -> Unit)? = null): String {
     val names = NAMES[id] ?: return "unsupported"
@@ -143,6 +153,8 @@ object QuickTap {
 
   private fun start(service: AccessibilityService, id: String, names: List<String>, screen: Window?) {
     busy = true
+    heardAt = SystemClock.uptimeMillis()
+    steps = ""
     // JavaScript asks on a thread of its own, and windows belong to the main one. The button is lit already: a moment
     // later it is so in the picture too, which is all there is to be seen until the phone has done it.
     main.removeCallbacksAndMessages(null)
@@ -157,6 +169,7 @@ object QuickTap {
     fun go(shot: Bitmap) {
       if (answered || at != turn) return
       answered = true
+      step("picture")
       picture = shot
       raised = false
       opened = false
@@ -403,9 +416,11 @@ object QuickTap {
       across = true
       picture?.let { show(service, it) }
     }
+    if (seen.there && " panel" !in steps) step("panel")
     if (seen.up) opened = true
     away = if (seen.up || !opened || early > 0) 0 else away + 1
     if (seen.pressed) {
+      step("pressed")
       tell(true)
       main.postDelayed({ finish(service) }, 150)
     } else if (early > 0) {
@@ -491,10 +506,15 @@ object QuickTap {
   private fun putAway(service: AccessibilityService, asked: Int, up: Boolean, holds: Boolean) {
     if (asked > 0 && (!up || asked >= CLOSES)) {
       // Uncovered once Android's panel has slid away; a question the switch asked is then there to answer.
-      main.postDelayed({ end(service) }, if (up) 0L else 360L)
+      step("shut")
+      Log.w(TAG, "Quick tap:$steps ms")
+      main.postDelayed({ end(service) }, if (up) 0L else max(200L, closedAt + SLID_MS - SystemClock.uptimeMillis()))
       if (asked > 1) Log.w(TAG, "Quick tap: the panel ${if (up) "stays open" else "closed at the $asked. time of asking"}")
       return
     }
+    if (asked == 0) closedAt = SystemClock.uptimeMillis()
+    // Still on its way: looked at again before it is asked once more.
+    else if (asked == 1 && SystemClock.uptimeMillis() - closedAt < SLIDES_MS) { main.postDelayed({ finish(service, asked) }, 50); return }
     TopSwipe.allowSystem()
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
       if (up) service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
@@ -504,7 +524,7 @@ object QuickTap {
     } else {
       service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
     }
-    main.postDelayed({ finish(service, asked + 1) }, if (asked == 0) 340 else 420)
+    main.postDelayed({ finish(service, asked + 1) }, if (asked == 0) 180 else 420)
   }
 
   /** Whether Android's panel has the say, over everything else. */

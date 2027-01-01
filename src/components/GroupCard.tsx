@@ -29,9 +29,10 @@ function MiniIcon({ packageName, size }: { packageName: string; size: number }) 
   const corner = CORNER[useLauncherSettings().settings.iconShape];
   const uri = useAppIcon(packageName, corner);
   const resting = useResting(packageName);
-  if (!uri) return <View style={[styles.mini, { width: size, height: size }]} />;
+  if (!uri) return <View key="empty" style={[styles.mini, { width: size, height: size }]} />;
   return (
-    <View style={resting && styles.resting}>
+    // A view of its own: the empty one's radius is not to be taken off it, forty times as the App Library fills.
+    <View key="icon" style={resting && styles.resting}>
       <IconImage uri={uri} size={size} corner={corner} />
     </View>
   );

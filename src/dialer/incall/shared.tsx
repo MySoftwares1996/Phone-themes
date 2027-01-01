@@ -129,6 +129,8 @@ export function useSize() {
 
 /** The caller's picture by this name: the phone's side takes it along into the pill (CallFlight.kt). */
 export const FACE = 'call-face';
+/** What stands under the name, by this name: how long the call has lasted. A picture from before is shown without it. */
+export const LINE = 'call-line';
 
 /** So far up (dp) a finger goes before the page is its. */
 const PULL = 12;

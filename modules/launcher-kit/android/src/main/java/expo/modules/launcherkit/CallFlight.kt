@@ -8,6 +8,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
@@ -51,6 +52,8 @@ internal object CallFlight {
   private const val SETTLED = 460L
   /** The caller's picture on the page, by the name it has in JavaScript. */
   private const val FACE = "call-face"
+  /** What stands under the name there: how long the call has lasted. */
+  private const val LINE = "call-line"
   /** In dp: so far up a finger must go for the page to go with it. */
   private const val ENOUGH = 90f
   /** Upwards, in dp a second: a flick. */
@@ -103,6 +106,7 @@ internal object CallFlight {
     val whole = screen.window?.peekDecorView()
     if (whole == null || whole.width <= 0 || whole.height < whole.width || !whole.isAttachedToWindow) return then(null)
     val at = placeOf(whole)
+    val line = lineOf(whole)
     val copy = runCatching { Bitmap.createBitmap(whole.width, whole.height, Bitmap.Config.ARGB_8888) }.getOrNull() ?: return then(null)
     runCatching {
       PixelCopy.request(screen.window, copy, { result ->
@@ -112,7 +116,8 @@ internal object CallFlight {
           if (plain != null) runCatching { copy.copy(Bitmap.Config.HARDWARE, false) }.getOrNull()?.let { main.post { plain(it) } }
           val face = at?.let { runCatching { round(copy, it) }.getOrNull() }
           val fast = runCatching { copy.copy(Bitmap.Config.HARDWARE, false) }.getOrNull() ?: copy
-          val made = Island.Page(fast, face, at?.takeIf { face != null }?.let { parts(it, copy.width) })
+          val later = if (line == null || fast === copy) null else runCatching { without(copy, line).copy(Bitmap.Config.HARDWARE, false) }.getOrNull()
+          val made = Island.Page(fast, face, at?.takeIf { face != null }?.let { parts(it, copy.width) }, later = later)
           main.post {
             page = made
             takenAt = SystemClock.uptimeMillis()
@@ -122,6 +127,67 @@ internal object CallFlight {
         }
       }, main)
     }.onFailure { Log.w(TAG, "Call: no picture (${it.javaClass.simpleName})"); then(null) }
+  }
+
+  /** The words under the name, where they can be seen. */
+  private fun lineOf(whole: View): Rect? {
+    val line = runCatching { ReactFindViewUtil.findView(whole, LINE) }.getOrNull()?.takeIf { it.width > 0 && it.height > 0 && it.isShown } ?: return null
+    val a = IntArray(2).also(line::getLocationInWindow)
+    val room = (6 * whole.resources.displayMetrics.density).toInt()
+    val at = Rect(a[0] - room, a[1] - room, a[0] + line.width + room, a[1] + line.height + room)
+    return at.takeIf { it.left >= 0 && it.top >= 0 && it.right <= whole.width && it.bottom <= whole.height }
+  }
+
+  /** What stands [at] there is gone, as if only the sky were there: each line of the picture goes softly from its one side to the other. */
+  private fun without(whole: Bitmap, at: Rect): Bitmap {
+    val wide = at.width()
+    val row = IntArray(wide)
+    for (y in at.top until at.bottom) {
+      whole.getPixels(row, 0, wide, at.left, y, wide, 1)
+      val a = row[0]
+      val b = row[wide - 1]
+      for (x in 0 until wide) {
+        val k = x / (wide - 1f)
+        row[x] = Color.rgb((Color.red(a) + (Color.red(b) - Color.red(a)) * k).toInt(), (Color.green(a) + (Color.green(b) - Color.green(a)) * k).toInt(), (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * k).toInt())
+      }
+      whole.setPixels(row, 0, wide, at.left, y, wide, 1)
+    }
+    return whole
+  }
+
+  /**
+   * The page as it was a moment ago, without its time, for a finger that the phone has kept to itself: of that one the theme hears late, and
+   * until there was a new picture the whole screen was empty and dark (the owner's film of 1 January).
+   */
+  var known: Bitmap? = null
+    private set
+  private var rung: Boolean? = null
+  private val early = Runnable {
+    val screen = OwnScreens.front ?: return@Runnable
+    val whole = screen.window?.peekDecorView() ?: return@Runnable
+    if (!over(screen) || busy || Build.VERSION.SDK_INT < 26 || whole.width <= 0 || whole.height < whole.width || !drawn(screen)) return@Runnable
+    val line = lineOf(whole)
+    runCatching {
+      val copy = Bitmap.createBitmap(whole.width, whole.height, Bitmap.Config.ARGB_8888)
+      PixelCopy.request(screen.window, copy, { result ->
+        if (result == PixelCopy.SUCCESS) painter.execute {
+          val made = runCatching { (if (line != null) without(copy, line) else copy).copy(Bitmap.Config.HARDWARE, false) }.getOrNull()
+          main.post { if (OwnScreens.front === screen) known = made }
+        }
+      }, main)
+    }
+  }
+  /** The call screen has come, or shows something else from now on. */
+  fun changes() {
+    main.removeCallbacks(early)
+    main.postDelayed(early, 1300)
+  }
+  /** What the notification of the call says: whether it rings. Answered, the page is another one. */
+  fun tells(rings: Boolean) {
+    if (rung == rings) return
+    rung = rings
+    known = null
+    changes()
   }
 
   /** For recent apps, which lays it over the page under the finger: the page as it is, and [card] a moment later. */
@@ -172,11 +238,13 @@ internal object CallFlight {
 
   /** No call is on any more. One that was left just now may not have been told of yet. */
   fun none() {
-    if (page != null && !going && !OwnScreens.callScreen && SystemClock.uptimeMillis() - takenAt > 4000) forget()
+    if ((page != null || this.known != null) && !going && !OwnScreens.callScreen && SystemClock.uptimeMillis() - takenAt > 4000) forget()
   }
 
   private fun forget() {
     page = null
+    known = null
+    rung = null
     whose = null
   }
 
@@ -418,7 +486,8 @@ internal object CallFlight {
   /** What the call screen will look like; only its night sky and the caller where it has changed since. [same]: it opens as it was. */
   fun pageOf(a: Act, same: Boolean): Island.Page {
     val known = page?.takeIf { whose == a.title }
-    if (same && known != null && a.rings == rang) return known
+    // Without the time it had then: that is seen once the page itself can be pictured.
+    if (same && known != null && a.rings == rang) return if (known.later == null) known else Island.Page(known.later, known.face, known.at)
     val at = spots[same && a.rings]
     return Island.Page(null, known?.face?.takeIf { at != null }, at)
   }

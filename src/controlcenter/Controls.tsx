@@ -32,7 +32,7 @@ import { FOCUS_LOOKS, focusNow, untilWords, useFocus } from '../focus';
 import { FocusPopup } from './FocusPopup';
 import { faceAt, LinkTile, MusicPage, pageOf, Rail, Tabs, type Face } from './CcFaces';
 import { allow, notAllowed, notYetAsked, setAsked, WHY, type NameKind } from './names';
-import { readPhone as read, usePhoneState } from './phoneState';
+import { readPhone as read, setRings, usePhoneState } from './phoneState';
 import { Sent } from './sent';
 import { along, Row as SwipeRow } from './row';
 import { Shortcuts } from './Shortcuts';
@@ -442,9 +442,11 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
       case 'torch':
         return state.hasTorch ? set('torch', state.torch ? 0 : 1) : setMessage('This phone has no torch.');
       case 'ringer': {
-        const next = (state.ringer + 1) % 3;
+        const after = (state.ringer + 1) % 3;
         // Silent is left out until it is allowed, so that the button never stops on vibrate.
-        return set('ringer', next === 2 && !state.canDnd ? 0 : next);
+        const next = after === 2 && !state.canDnd ? 0 : after;
+        setRings(next);
+        return set('ringer', next);
       }
       case 'dnd':
       case 'rotation':

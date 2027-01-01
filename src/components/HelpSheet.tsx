@@ -153,6 +153,8 @@ const First = memo(function First({ query, onQuery, updates, light }: { query: s
 });
 
 const round = { borderRadius: 40, overflow: 'hidden' } as const;
+// Said, not left out: React Native notes each radius that goes away as a fault, and those notes crowd the problem report.
+const square = { borderRadius: 0 } as const;
 
 type Open = { key: string; page: SettingsPage; at: number; leaving?: boolean };
 let opened = 0;
@@ -223,7 +225,7 @@ export function HelpSheet({ visible, asked = null, updates, onAddWidgets }: { vi
       <Animated.View
         style={[
           styles.fill,
-          !up && !reduceMotion() && round,
+          !up && !reduceMotion() ? round : square,
           {
             backgroundColor: PAGE,
             opacity: anim.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),

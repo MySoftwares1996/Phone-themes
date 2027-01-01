@@ -88,7 +88,7 @@ export function FavouritesScreen({onOpenContacts}: {onOpenContacts: () => void})
                 accessibilityHint="Press and hold for more options"
                 style={{width: card, height: card * 1.18, borderRadius: 28, overflow: 'hidden'}}>
                 <Poster colors={meshFor(p.name)} lite shade={0.42} style={StyleSheet.absoluteFill}>
-                  {p.photoUri ? <Image source={{uri: p.photoUri}} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+                  {p.photoUri ? <Image source={{uri: p.photoUri}} fadeDuration={0} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
                   {p.photoUri ? <View style={[StyleSheet.absoluteFill, {backgroundColor: 'rgba(0,0,0,0.12)'}]} /> : null}
                   {/* A dark fade at the bottom keeps the name readable on any photo, even a white shirt. */}
                   {p.photoUri ? <View style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: '48%'}}><Grad from="rgba(0,0,0,0)" to="rgba(0,0,0,0.72)" /></View> : null}
