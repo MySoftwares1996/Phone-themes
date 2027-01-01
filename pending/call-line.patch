@@ -89,7 +89,7 @@ index 16e185a..6213ba3 100644
      }
  }
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
-index e46d67e..569a778 100644
+index e46d67e..8b40130 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
 @@ -34,6 +34,10 @@ import expo.modules.kotlin.exception.Exceptions
@@ -149,3 +149,12 @@ index e46d67e..569a778 100644
  
      /** Opens a cloned or work app ("<package>@<profile serial>") in its own profile. */
      Function("launchProfileApp") { id: String ->
+@@ -1023,7 +1030,7 @@ class LauncherKitModule : Module() {
+       bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+       bitmap.recycle()
+       "data:image/png;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+-    }
++    }.runOnQueue(reading)
+ 
+     /**
+      * Package names of the phone's default apps for the dock, or null where

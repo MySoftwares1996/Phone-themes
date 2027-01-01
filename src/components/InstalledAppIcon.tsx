@@ -9,6 +9,7 @@ import { useLauncherSettings } from '../settings/LauncherSettings';
 import { recordAppOpened } from '../openedApps';
 import { showAppMenu } from '../appMenu';
 import { askToConfirm } from '../confirm';
+import { readInLine } from '../iconLine';
 import { restOf, untilWords, useResting } from '../rest';
 import { placeOf, startApp, type Place } from '../startApp';
 import { takeOff, type Lifted } from '../takeOff';
@@ -56,7 +57,7 @@ const cacheKeyOf = (packageName: string, corner: number) => `${packageName}|${co
 
 /** Reads the app's own icon from the phone. */
 const readIcon = (kit: NonNullable<typeof LauncherKit>, packageName: string, corner: number) =>
-  kit.getAppIconAsync(packageName, corner);
+  readInLine(cacheKeyOf(packageName, corner), () => kit.getAppIconAsync(packageName, corner));
 
 function remember(key: string, uri: string) {
   // Not read this time (the app was just being updated): asked for again the next time it is shown.

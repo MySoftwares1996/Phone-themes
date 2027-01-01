@@ -9,9 +9,10 @@ The owner, 31 Dec: "If any apk is required include next build itself." The APK i
 
 - **Answer, End and all else of a call wait for nobody** (`DialerModule.inCall`): all functions of all modules stand in one line (`expo.modules.AsyncFunctionQueue`); what a call needs goes straight to the main thread.
 - **An order to close the call page that comes late never closes it under a new call** (`InCallActivity.finishIfOpen`).
-- **Long reading has a line of its own** (`LauncherKitModule.reading`): the app's log, the list of apps, Screen time, pictures of widgets.
+- **Long reading has a line of its own** (`LauncherKitModule.reading`): the app's log, the list of apps, their icons, Screen time, pictures of widgets.
 
 Its JavaScript part needs no APK: `src/phoneRecents.ts` is gone. Until the APK of 30 Dec had `RecentApps.lookAgain` it covered the phone's own list of recent apps, and waited by reading the app's log, up to twelve times on each way out of the home screen. Everything else stood in line behind that: on the slow virtual phone a slide to answer was carried out after three minutes. It also took the theme's own Phone and Messages (`launcherkit.dialer`, `launcherkit.messages`) for the phone's list. No other code may read the log but the problem report (`tests/nativeModule.test.ts`).
+Icons are read two at a time (`src/iconLine.ts`): after a start a hundred of them stood in the same line, and a call waited for the last one.
 
 **The APK of 1 Jan, 1:45 pm (IST)**: run 53110505134, artifact 18389932682 (kept until 31 Jan), fingerprint daa46635371da45d46811a388e455d600656e64a, from commit 2251fb6 (the owner: "Once complete coding start the apk build with including of all pending items as of now."): what was `film-1229.patch` (the owner's film of 1 Jan, 12:29 pm; the rest of that film's faults went out by air), and all that went out by air before. Kotlin compiles, the computer checks are green. On the owner's phone (their words, 1 Jan, ~2:30 pm) all six new things and the three recent apps fixes work ("Also worked all"); the screen recorder and auto brightness are "mostly working", and what still fails is not told yet.
 
