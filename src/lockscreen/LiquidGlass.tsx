@@ -1,5 +1,5 @@
 import { requireNativeView } from 'expo';
-import { createContext, useContext, type ComponentType, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ComponentType, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
@@ -114,14 +114,21 @@ export function GlassWord({ weight, ...words }: Words & { weight?: number }) {
   return shape && <Glass shape={shape} low={shape.high * 0.26} words={words.text} plain pointerEvents="none" />;
 }
 
-/** A plate of the same glass that fills what it stands in, behind its contents: round buttons and cards. */
+/** The corners a plate this high can have. Not measured yet: as those of the lowest card. */
+export const cornerOf = (radius: number, high: number) => Math.min(radius, high > 0 ? high / 2 : 27);
+
+/**
+ * A plate of the same glass that fills what it stands in, behind its contents: round buttons and cards. The glass takes
+ * corners as they are given: more than half the height, and each end came to a point (the owner's screenshot of 1 Jan).
+ */
 export function GlassPlate({ radius, dark }: { radius: number; dark?: boolean }) {
   const behind = useContext(Behind);
   const still = usePowerSave() || reduceMotion();
+  const [high, setHigh] = useState(0);
   if (!Native || !behind) return null;
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Native behind={behind} round={radius} clarity={0.5} shade={dark ? 0.5 : 0} still={still} style={StyleSheet.absoluteFill} />
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={(e) => setHigh(e.nativeEvent.layout.height)}>
+      <Native behind={behind} round={cornerOf(radius, high)} clarity={0.5} shade={dark ? 0.5 : 0} still={still} style={StyleSheet.absoluteFill} />
     </View>
   );
 }

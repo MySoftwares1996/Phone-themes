@@ -866,7 +866,7 @@ function Notes({
     return (
       <Card key={n.key} dark={config.shade} style={styles.ringCard}>
         <Press onPress={() => open(n)} style={styles.ringTop} accessibilityLabel={`${n.appLabel} is ringing`}>
-          <AppBadge packageName={n.packageName} sign={n.icon} size={36} corner={0.24} />
+          <AppBadge packageName={n.packageName} sign={n.icon} size={NOTE_ICON} corner={0.5} />
           <View style={{ flex: 1 }}>
             <Text style={styles.noteTitle} numberOfLines={1}>
               {n.appLabel}
@@ -1023,11 +1023,14 @@ function Notes({
   );
 }
 
+/** The round app icon stands in the round end of its card, with the same space all around it (look 3, chosen by the owner). */
+const NOTE_ICON = 40;
+
 /** A notification's card: the app, what it says, and how long ago on the first line's right. */
 function NoteCard({ packageName, sign, title, line, lines, when, dark }: { packageName: string; sign?: string | null; title: string; line: string; lines: number; when: string; dark: boolean }) {
   return (
     <GlassCard dark={dark} radius={32} style={styles.note}>
-      <AppBadge packageName={packageName} sign={sign} size={36} corner={0.24} />
+      <AppBadge packageName={packageName} sign={sign} size={NOTE_ICON} corner={0.5} />
       <View style={{ flex: 1 }}>
         <View style={styles.noteTop}>
           <Text style={styles.noteTitle} numberOfLines={1}>
@@ -1726,7 +1729,7 @@ const styles = StyleSheet.create({
   uncut: { overflow: 'visible' },
   cards: { gap: 8, paddingHorizontal: 14 },
   softCard: { alignItems: 'stretch' },
-  noteHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, marginBottom: 2 },
+  noteHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 6, marginBottom: 2 },
   noteHeadText: { color: '#fff', fontSize: 15, fontWeight: '600', ...LIFT },
   clearChip: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 36, paddingHorizontal: 16, borderRadius: 18, ...CRYSTAL },
   clearChipText: { color: '#fff', fontSize: 14, fontWeight: '600', ...LIFT },
@@ -1734,7 +1737,7 @@ const styles = StyleSheet.create({
   hintText: { color: 'rgba(255,255,255,0.92)', fontSize: 14, fontWeight: '600', textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 4 },
   glance: { color: 'rgba(255,255,255,0.9)', fontSize: 13, textAlign: 'center', marginTop: 8, marginBottom: 12 },
   // A little shade in the glass: the words must read where a bright line of the wallpaper runs behind them.
-  note: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: 'rgba(38,20,30,0.3)' },
+  note: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingLeft: 8, paddingRight: 16, paddingVertical: 7, backgroundColor: 'rgba(38,20,30,0.3)' },
   ringCard: { gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 24, backgroundColor: 'rgba(38,20,30,0.3)' },
   ringTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   ringKeys: { flexDirection: 'row', gap: 8 },
@@ -1746,14 +1749,14 @@ const styles = StyleSheet.create({
   noteSub: { color: 'rgba(240,244,252,0.96)', fontSize: 13.5, marginTop: 1, ...LIFT },
   noteWhen: { color: 'rgba(240,244,252,0.92)', fontSize: 13, ...LIFT },
   // As narrow as where the front card's foot is straight, so that no gap shows at its round corners.
-  peek: { height: 8, marginHorizontal: 20, overflow: 'hidden' },
+  peek: { height: 8, marginHorizontal: 24, overflow: 'hidden' },
   // Without a shadow of its own: cut off by the peek, that was a dark box with square corners.
   behind: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 57, borderRadius: 32, experimental_backgroundImage: CRYSTAL.experimental_backgroundImage },
   more: { color: 'rgba(255,255,255,0.75)', fontSize: 13, textAlign: 'center' },
   countPill: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20 },
   countText: { color: '#fff', fontSize: 14, fontWeight: '600' },
-  // In line with "Clear all".
-  moreAt: { position: 'absolute', right: 20 },
+  // In line with the cards' edge, as "Clear all".
+  moreAt: { position: 'absolute', right: 14 },
   moreChip: { minHeight: 32 },
   moreText: { color: '#fff', ...LIFT },
   dark: { backgroundColor: '#000000' },

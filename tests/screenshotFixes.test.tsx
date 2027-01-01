@@ -36,6 +36,7 @@ import { MusicCard } from '../src/controlcenter/MusicCard';
 import { withoutHeaders } from '../src/hooks/groupHeaders';
 import { DEFAULT_LOCK, type LockConfig } from '../src/lockscreen/config';
 import { LockScreen } from '../src/lockscreen/LockScreen';
+import { cornerOf } from '../src/lockscreen/LiquidGlass';
 
 const at = 1_000_000;
 const note = (key: string, more: Partial<AppNotification> = {}): AppNotification => ({ key, packageName: 'shop', appName: 'Shop', title: 'Sale', text: 'Rs. 356', postTime: at, ...more });
@@ -85,6 +86,14 @@ describe('the lock screen', () => {
     const out = await draw({ privacy: 'hide', notes: 'stack' });
     expect(out).toContain('Unlock to see it');
     expect(out).not.toContain('1 notifications');
+  });
+  it('a notification’s card never ends in a point, and its app icon is round', async () => {
+    // The glass takes its corners as they are given: 32 on a card 55 high left a point at each end.
+    for (const high of [0, 40, 55, 56, 63]) expect(cornerOf(32, high)).toBeLessThanOrEqual((high || 54) / 2);
+    expect(cornerOf(32, 90)).toBe(32);
+    expect(cornerOf(28, 56)).toBe(28);
+    const out = await draw({ privacy: 'hide', notes: 'stack' });
+    expect(out).toMatch(/"width":40,"height":40\}(,\{[^}]*\})*,\{"borderRadius":20\}/);
   });
 });
 

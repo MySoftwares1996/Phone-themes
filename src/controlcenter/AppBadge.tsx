@@ -19,7 +19,9 @@ function Icon({ packageName, size = 36, corner = CORNER.rounded }: Props) {
   // Known already it is there with its card; read only now, it fades in.
   const [late] = useState(!icon);
   const box = { width: size, height: size };
-  if (icon) return <Image source={{ uri: icon }} fadeDuration={late ? 220 : 0} style={box} />;
+  // Round: cut to it here, as on the home screen. The phone draws new icons in its own shape, whatever is asked for.
+  const round = corner >= 0.5 && { borderRadius: size / 2 };
+  if (icon) return <Image source={{ uri: icon }} fadeDuration={late ? 220 : 0} style={[box, round]} />;
   return <View style={[box, styles.tile, { borderRadius: size * corner }]}>{none && <Ionicons name="notifications" size={size * 0.5} color="#FFFFFF" />}</View>;
 }
 
