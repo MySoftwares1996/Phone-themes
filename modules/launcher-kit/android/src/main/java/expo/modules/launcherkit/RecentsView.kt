@@ -731,10 +731,12 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
           if (onPill) { onPill = false; press.go(1f) }
           way = if (abs(dy) > abs(dx) * 1.15f && held != null && placeOf(held!!).second < 0.6f && picking == null) Way.CARD else Way.ROW
           if (way == Way.CARD) owner.nears()
-          // From where it is now: no jump by the way the finger had to go first.
-          downX = x
-          downY = y
+          // No jump by the way the finger had to go first. What is beyond that was a quick pull that a busy phone told of in one
+          // step: it counts, or a card pulled down to be unlocked stayed locked.
+          downX += dx.coerceIn(-SLOP, SLOP)
+          downY += dy.coerceIn(-SLOP, SLOP)
           from = scroll.x
+          if (way == Way.CARD) pull(held!!, y - downY) else row(x - downX)
         } else if (way == Way.ROW) row(x - downX)
         else if (way == Way.CARD) held?.let { pull(it, y - downY) }
       }

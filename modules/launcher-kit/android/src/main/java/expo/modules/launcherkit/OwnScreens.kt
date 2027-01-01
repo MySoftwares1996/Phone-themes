@@ -61,7 +61,9 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
    * The screen of a call is there, or was there when the phone went dark: Android puts it away then, and it is the first to be
    * seen when that is woken.
    */
-  val callScreen: Boolean get() = callAsleep || up.any { it.get().let { own -> own != null && !own.isFinishing && isCall(own) } }
+  val callScreen: Boolean get() = callAsleep || callSeen
+  /** It can be seen now, or is just coming up: Android's list of the windows may not have it yet. */
+  val callSeen: Boolean get() = up.any { it.get().let { own -> own != null && !own.isFinishing && isCall(own) } }
   private var callAsleep = false
   private fun isCall(activity: Activity) = activity.javaClass.simpleName == "InCallActivity"
 

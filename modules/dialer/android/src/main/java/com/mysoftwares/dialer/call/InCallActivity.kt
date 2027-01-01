@@ -149,9 +149,9 @@ class InCallActivity : ReactActivity() {
         const val EXTRA_ANSWER = "answer"
         @Volatile private var open: java.lang.ref.WeakReference<InCallActivity>? = null
 
-        /** Close the call screen only (never whatever other activity happens to be in front). */
+        /** Close the call screen only (never whatever other activity happens to be in front), and never under a call that came meanwhile. */
         fun finishIfOpen() {
-            open?.get()?.let { a -> a.runOnUiThread { if (!a.isFinishing) a.finish() } }
+            open?.get()?.let { a -> a.runOnUiThread { if (!a.isFinishing && CallManager.ui.value == null) a.finish() } }
         }
     }
 }

@@ -147,7 +147,7 @@ class LockScreenActivity : ReactActivity() {
     // or was sent to the pill.
     val awake = getSystemService(PowerManager::class.java)?.isInteractive == true
     val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
-    if ((awake && !locked) || rings(this)) leave(softly = false)
+    if ((awake && !locked) || hidesCall(this)) leave(softly = false)
   }
 
   override fun onPause() {
@@ -300,6 +300,18 @@ class LockScreenActivity : ReactActivity() {
       for (delay in longArrayOf(300L, 900L, 1800L, 3500L)) main.postDelayed({ putBack(app) }, delay)
     }
 
+    /**
+     * The service has begun with the screen lit: after a restart, or the app had ended under the lock screen. A phone that is
+     * locked then shows its own lock screen, and no screen goes off or on to change that. One whose PIN has just been typed is
+     * on its way in.
+     */
+    fun begun(context: Context) {
+      val guard = context.getSystemService(KeyguardManager::class.java) ?: return
+      if (!guard.isKeyguardLocked || (guard.isKeyguardSecure && !guard.isDeviceLocked) || !enabled(context)) return
+      guards = true
+      comeBack(context)
+    }
+
     /** The screen goes off: from now on it is watched over, until [unlockedNow]. */
     fun screenOff(context: Context) {
       guards = true
@@ -392,7 +404,7 @@ class LockScreenActivity : ReactActivity() {
       // Not locked at all, or no more: there is nothing to watch over.
       if (awake && !locked) guards = false
       // Somebody is calling: that comes first, whoever shows it.
-      return awake && locked && current?.resumed != true && current?.unlocking != true && !rings(app)
+      return awake && locked && current?.resumed != true && current?.unlocking != true && !rings(app) && !OwnScreens.callSeen
     }
 
     private fun comesBack(app: Context, service: LockScreenService, front: String?) {
@@ -417,24 +429,33 @@ class LockScreenActivity : ReactActivity() {
       open(service)
     }
 
-    /** Somebody is calling, and it has not been answered yet. */
-    private fun rings(context: Context) = context.getSystemService(AudioManager::class.java)?.mode == AudioManager.MODE_RINGTONE
+    /**
+     * Somebody is calling, and it has not been answered yet. The sound tells of it only where the phone rings aloud: on vibrate and
+     * on silent this screen came over the page of the call. The theme's own call says it itself, and is in the pill once its page was left.
+     */
+    private fun rings(context: Context) = NotificationCenterService.ownCallLeft?.let { left -> !left || OwnScreens.callScreen } ?: aloud(context)
+
+    private fun aloud(context: Context) = context.getSystemService(AudioManager::class.java)?.mode == AudioManager.MODE_RINGTONE
+
+    /** The page of a call that rings lies behind this screen. The theme's own, if it is only on its way, comes over it by itself. */
+    private fun hidesCall(context: Context) = if (NotificationCenterService.ownCallLeft != null) OwnScreens.callScreen else aloud(context)
 
     fun inCall(context: Context): Boolean {
       val mode = context.getSystemService(AudioManager::class.java)?.mode
-      return mode == AudioManager.MODE_RINGTONE || mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
+      return mode == AudioManager.MODE_RINGTONE || mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION || NotificationCenterService.callRings
     }
 
     /** Switched on in the launcher's Settings. */
     private fun enabled(context: Context): Boolean =
       context.getSharedPreferences("launcher_kit", Context.MODE_PRIVATE).getString("setting:lockScreenOn", null) == "on"
 
-    /** A call of the theme's phone app is going on, and its screen was left: it is in the pill. */
+    /** A call of the theme's phone app rings or goes on, and its screen was left: it is in the pill. */
     private fun callLeft(): Boolean = runCatching {
       val call = NotificationCenterService.instance?.let { service ->
         service.activeNotifications.firstOrNull { it.packageName == service.packageName && it.notification.category == Notification.CATEGORY_CALL && it.isOngoing }
       } ?: return false
-      !call.notification.extras.getBoolean("pt.ringing") && !OwnScreens.callScreen
+      val x = call.notification.extras
+      (!x.getBoolean("pt.ringing") || x.getBoolean("pt.left")) && !OwnScreens.callScreen
     }.getOrDefault(false)
 
     /**

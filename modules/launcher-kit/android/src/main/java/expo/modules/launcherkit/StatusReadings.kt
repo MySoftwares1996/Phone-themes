@@ -87,8 +87,12 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
     override fun onReceive(c: Context?, intent: Intent?) {
       if (intent?.action == Intent.ACTION_BATTERY_CHANGED) battery(intent)
       if (intent?.action == Intent.ACTION_TIME_TICK) {
-        // Another SIM carries the data from now on.
-        if (sims() != watched) part("signal") { watchSignal() }
+        // Another SIM carries the data from now on. The part of the phone that is asked may be busy with a call: not on the thread
+        // that draws.
+        asks.execute {
+          val here = sims()
+          main.post { if (here != watched && undo.isNotEmpty()) part("signal") { watchSignal() } }
+        }
         if (!typeWatched) mobileType()
         if (now.device > -2) device()
       }

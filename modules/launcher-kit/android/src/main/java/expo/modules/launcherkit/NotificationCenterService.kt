@@ -10,6 +10,7 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.SystemClock
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -26,7 +27,8 @@ class NotificationCenterService : NotificationListenerService() {
     CrashLog.install(this)
     instance = this
     // What is already showing; anything saved before is skipped.
-    runCatching { activeNotifications }.getOrNull()?.forEach { ControlCenterStore.posted(this, it) }
+    noCalls()
+    runCatching { activeNotifications }.getOrNull()?.forEach { ControlCenterStore.posted(this, it); calls(it) }
     Ringing.watch(this)
     // Those that were hidden for a day by a swipe, before this version.
     Ringing.bringBack()
@@ -37,6 +39,7 @@ class NotificationCenterService : NotificationListenerService() {
 
   override fun onListenerDisconnected() {
     if (instance === this) instance = null
+    noCalls()
     Ringing.leave()
     version++
     Running.current?.read()
@@ -53,6 +56,7 @@ class NotificationCenterService : NotificationListenerService() {
   }
 
   override fun onNotificationPosted(sbn: StatusBarNotification?) {
+    if (sbn != null) calls(sbn)
     // An alarm or call while the lock screen is up: open its full screen, not just a banner.
     sbn?.notification?.fullScreenIntent?.let { LockScreenActivity.current?.fullScreenAlert(it) }
     // The Control Center's history, when the user has turned it on.
@@ -83,12 +87,37 @@ class NotificationCenterService : NotificationListenerService() {
       sbn.packageName == runCatching { getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage }.getOrNull())
 
   override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+    if (sbn != null) noCall(sbn)
     if (sbn != null) CallIsland.removed(this, sbn)
     if (sbn != null) Running.current?.removed(sbn)
     if (sbn != null) DrawnButtons.gone(sbn.key)
     if (sbn != null) letGo(this)
     version++
     changed()
+  }
+
+  /** Takes note of a call that rings, or has just been answered. */
+  private fun calls(sbn: StatusBarNotification) {
+    val x = sbn.notification.extras
+    if (x.containsKey("pt.ringing") && sbn.packageName == packageName) {
+      ownCallLeft = if (x.getBoolean("pt.ringing")) x.getBoolean("pt.left") else null
+      return
+    }
+    val type = x.getInt("android.callType", 0)
+    // One that does not use Android's own look of a call says it by asking for the whole screen.
+    val rings = type == Running.CALL_RINGS ||
+      (type == 0 && sbn.notification.category == Notification.CATEGORY_CALL && sbn.notification.fullScreenIntent != null && sbn.isOngoing)
+    if (rings) ringing.putIfAbsent(sbn.key, SystemClock.elapsedRealtime()) else ringing.remove(sbn.key)
+  }
+
+  private fun noCall(sbn: StatusBarNotification) {
+    if (sbn.packageName == packageName && sbn.notification.extras.containsKey("pt.ringing")) ownCallLeft = null
+    ringing.remove(sbn.key)
+  }
+
+  private fun noCalls() {
+    ownCallLeft = null
+    ringing.clear()
   }
 
   internal fun changed() {
@@ -104,6 +133,19 @@ class NotificationCenterService : NotificationListenerService() {
     @Volatile
     var instance: NotificationCenterService? = null
       private set
+
+    /** A call of the theme's own phone app rings: whether its page was left for something else. Null: none rings. */
+    @Volatile
+    var ownCallLeft: Boolean? = null
+      private set
+
+    /** Since when the calls of other apps ring, by the keys of their notifications. */
+    private val ringing = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** No call rings longer. An app that forgets its notification is no call. */
+    private const val MOST_RING_MS = 120_000L
+
+    /** Somebody is calling. The sound says so only where the phone rings aloud; this knows it on vibrate and on silent too. */
+    val callRings get() = ownCallLeft != null || ringing.values.any { SystemClock.elapsedRealtime() - it < MOST_RING_MS }
 
     /** Bumped whenever a notification arrives or goes, so callers can skip unchanged reads. */
     @Volatile

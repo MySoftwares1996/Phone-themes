@@ -179,6 +179,7 @@ class LockScreenService : AccessibilityService() {
     runCatching { FocusModes.soon(this) }
     runCatching { RecentsOverride.ready(this) }
     HomeEdge.soon()
+    runCatching { if (isDark) LockScreenActivity.screenOff(this) else LockScreenActivity.begun(this) }
   }
 
   /** The screen turned or changed size: the strips are made again to fit. */

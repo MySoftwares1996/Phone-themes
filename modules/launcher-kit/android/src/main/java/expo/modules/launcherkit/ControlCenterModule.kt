@@ -35,7 +35,15 @@ import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import kotlin.math.roundToInt
+
+/** So long the app waits for the phone's state at the most. */
+private const val WAITS_MS = 200L
 
 /**
  * The Control Center inside the launcher: the changes a normal app is allowed to make, the phone's state, and the
@@ -61,6 +69,21 @@ class ControlCenterModule : Module() {
 
   private fun torchCamera(): String? = torchId
 
+  private val asks = Executors.newSingleThreadExecutor { Thread(it, "pt-state") }
+  /** The question that is out. A change made meanwhile needs a new one. */
+  private var asked: Future<Map<String, Any?>>? = null
+  @Volatile private var known: Map<String, Any?>? = null
+
+  /**
+   * The phone's state, or what it was last where the phone does not answer at once. While a call rings or connects, its sound and
+   * its telephone part may take seconds for an answer, and all of the app waited with it: "Answer" did nothing meanwhile.
+   */
+  private fun soon(): Map<String, Any?> {
+    val run = asked?.takeIf { !it.isDone } ?: asks.submit(Callable { state().also { known = it } }).also { asked = it }
+    val before = known ?: return run.get()
+    return try { run.get(WAITS_MS, TimeUnit.MILLISECONDS) } catch (e: TimeoutException) { known ?: before }
+  }
+
   override fun definition() = ModuleDefinition {
     Name("ControlCenter")
 
@@ -76,13 +99,16 @@ class ControlCenterModule : Module() {
     }
 
     OnDestroy {
+      asks.shutdown()
       torchCallback?.let { runCatching { camera.unregisterTorchCallback(it) } }
     }
 
-    Function("getState") { state() }
+    Function("getState") { soon() }
+    /** Whether the torch is lit: Android has told it, nothing has to be asked. */
+    Function("torchLit") { torchOn }
 
     /** "ok", "needs_write", "needs_dnd", "dnd_elsewhere" or "failed": it says truthfully whether it happened. */
-    Function("set") { name: String, value: Double -> set(name, value) }
+    Function("set") { name: String, value: Double -> set(name, value).also { asked = null } }
 
     Function("openPage") { page: String -> open(pages(page)) }
 

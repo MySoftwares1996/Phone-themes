@@ -876,7 +876,7 @@ internal class Running(private val context: Context, private val told: Told) {
     private const val TAG = "PhoneThemes"
     /** The apps that were in the pill so far: Settings lists them. */
     const val SEEN = "setting:pillSeen"
-    private const val CALL_RINGS = 1
+    const val CALL_RINGS = 1
     private const val CALL_GOES_ON = 2
     private const val BANNER_MS = 5000L
     private const val OVER_MS = 3000L

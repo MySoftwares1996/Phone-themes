@@ -34,6 +34,10 @@ import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.Executors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 
 private const val REQUEST_HOME_ROLE = 4711
 private const val REQUEST_WIDGET_BIND = 4714
@@ -203,6 +207,9 @@ class LauncherKitModule : Module() {
     }
   }
 
+  /** What takes long to read has a line of its own: every other order to the phone would wait behind it. */
+  private val reading = CoroutineScope(SupervisorJob() + Executors.newSingleThreadExecutor().asCoroutineDispatcher())
+
   override fun definition() = ModuleDefinition {
     Name("LauncherKit")
 
@@ -296,7 +303,7 @@ class LauncherKitModule : Module() {
       Unit
     }
     // The time in each app on the last days, today last. Empty without "Usage access".
-    AsyncFunction("getScreenTimeAsync") { days: Int -> ScreenTime.read(context, days.coerceIn(1, 7)) }
+    AsyncFunction("getScreenTimeAsync") { days: Int -> ScreenTime.read(context, days.coerceIn(1, 7)) }.runOnQueue(reading)
     // A page of this app's own Settings, from a centre.
     Function("openOwnPage") { page: String ->
       runCatching {
@@ -611,7 +618,7 @@ class LauncherKitModule : Module() {
       } catch (e: Exception) {
         null
       }
-    }
+    }.runOnQueue(reading)
 
     /** The launcher's last crash (time and what failed), or null. */
     Function("getLastProblem") {
@@ -636,7 +643,7 @@ class LauncherKitModule : Module() {
     /** A widget's picture for the gallery, as a data URI (null when it has none). */
     AsyncFunction("getWidgetPreviewAsync") { provider: String ->
       WidgetHost.preview(context, provider)
-    }
+    }.runOnQueue(reading)
 
     /**
      * Puts a widget from another app on the home screen: asks Android once for permission to show that app's
@@ -941,7 +948,7 @@ class LauncherKitModule : Module() {
       (own + Copies.all(context)).map { (id, page) ->
         mapOf("packageName" to id, "label" to page.label.toString())
       }.sortedWith(compareBy({ (it["label"] as String).lowercase() }, { "@" in (it["packageName"] as String) }))
-    }
+    }.runOnQueue(reading)
 
     /** Opens a cloned or work app ("<package>@<profile serial>") in its own profile. */
     Function("launchProfileApp") { id: String ->
@@ -1023,7 +1030,7 @@ class LauncherKitModule : Module() {
       bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
       bitmap.recycle()
       "data:image/png;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
-    }
+    }.runOnQueue(reading)
 
     /**
      * Package names of the phone's default apps for the dock, or null where

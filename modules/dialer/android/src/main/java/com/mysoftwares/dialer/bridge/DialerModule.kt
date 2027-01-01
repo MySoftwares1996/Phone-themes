@@ -6,6 +6,8 @@ import com.mysoftwares.dialer.call.DigestWorker
 import com.mysoftwares.dialer.diag.CrashLog
 import com.mysoftwares.dialer.recording.RecordingRetention
 import expo.modules.kotlin.exception.Exceptions
+import expo.modules.kotlin.functions.BaseAsyncFunctionComponent
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.Promise as ExpoPromise
@@ -28,6 +30,12 @@ class DialerModule : Module() {
             override fun reject(code: String, message: String?, cause: Throwable?) = to.reject(code, message, cause)
         }
     }
+
+    /**
+     * What is asked or ordered in a call goes straight to the main thread, where Telecom's calls live. All other functions of all
+     * modules wait for each other in one line: a call was answered minutes after the slide, as the app's log was being read there.
+     */
+    private fun BaseAsyncFunctionComponent.inCall() { runOnQueue(Queues.MAIN) }
 
     override fun definition() = ModuleDefinition {
         Name("Dialer")
@@ -77,28 +85,28 @@ class DialerModule : Module() {
         AsyncFunction("placeCall") { number: String, simId: String?, promise: ExpoPromise -> bridge.placeCall(number, simId, promise.bridged()) }
         AsyncFunction("placeVoicemail") { promise: ExpoPromise -> bridge.placeVoicemail(promise.bridged()) }
         AsyncFunction("isEmergencyNumber") { number: String, promise: ExpoPromise -> bridge.isEmergencyNumber(number, promise.bridged()) }
-        AsyncFunction("getCallState") { promise: ExpoPromise -> bridge.getCallState(promise.bridged()) }
-        AsyncFunction("getCallAudio") { promise: ExpoPromise -> bridge.getCallAudio(promise.bridged()) }
-        AsyncFunction("getEnded") { promise: ExpoPromise -> bridge.getEnded(promise.bridged()) }
-        AsyncFunction("answer") { promise: ExpoPromise -> bridge.answer(promise.bridged()) }
-        AsyncFunction("hangUp") { promise: ExpoPromise -> bridge.hangUp(promise.bridged()) }
-        AsyncFunction("rejectWithMessage") { text: String, promise: ExpoPromise -> bridge.rejectWithMessage(text, promise.bridged()) }
-        AsyncFunction("toggleHold") { promise: ExpoPromise -> bridge.toggleHold(promise.bridged()) }
-        AsyncFunction("merge") { promise: ExpoPromise -> bridge.merge(promise.bridged()) }
-        AsyncFunction("swap") { promise: ExpoPromise -> bridge.swap(promise.bridged()) }
-        AsyncFunction("setMuted") { muted: Boolean, promise: ExpoPromise -> bridge.setMuted(muted, promise.bridged()) }
-        AsyncFunction("setRoute") { route: Int, promise: ExpoPromise -> bridge.setRoute(route, promise.bridged()) }
-        AsyncFunction("sendDtmf") { digit: String, promise: ExpoPromise -> bridge.sendDtmf(digit, promise.bridged()) }
-        AsyncFunction("splitParticipant") { key: Int, promise: ExpoPromise -> bridge.splitParticipant(key, promise.bridged()) }
-        AsyncFunction("dropParticipant") { key: Int, promise: ExpoPromise -> bridge.dropParticipant(key, promise.bridged()) }
+        AsyncFunction("getCallState") { promise: ExpoPromise -> bridge.getCallState(promise.bridged()) }.inCall()
+        AsyncFunction("getCallAudio") { promise: ExpoPromise -> bridge.getCallAudio(promise.bridged()) }.inCall()
+        AsyncFunction("getEnded") { promise: ExpoPromise -> bridge.getEnded(promise.bridged()) }.inCall()
+        AsyncFunction("answer") { promise: ExpoPromise -> bridge.answer(promise.bridged()) }.inCall()
+        AsyncFunction("hangUp") { promise: ExpoPromise -> bridge.hangUp(promise.bridged()) }.inCall()
+        AsyncFunction("rejectWithMessage") { text: String, promise: ExpoPromise -> bridge.rejectWithMessage(text, promise.bridged()) }.inCall()
+        AsyncFunction("toggleHold") { promise: ExpoPromise -> bridge.toggleHold(promise.bridged()) }.inCall()
+        AsyncFunction("merge") { promise: ExpoPromise -> bridge.merge(promise.bridged()) }.inCall()
+        AsyncFunction("swap") { promise: ExpoPromise -> bridge.swap(promise.bridged()) }.inCall()
+        AsyncFunction("setMuted") { muted: Boolean, promise: ExpoPromise -> bridge.setMuted(muted, promise.bridged()) }.inCall()
+        AsyncFunction("setRoute") { route: Int, promise: ExpoPromise -> bridge.setRoute(route, promise.bridged()) }.inCall()
+        AsyncFunction("sendDtmf") { digit: String, promise: ExpoPromise -> bridge.sendDtmf(digit, promise.bridged()) }.inCall()
+        AsyncFunction("splitParticipant") { key: Int, promise: ExpoPromise -> bridge.splitParticipant(key, promise.bridged()) }.inCall()
+        AsyncFunction("dropParticipant") { key: Int, promise: ExpoPromise -> bridge.dropParticipant(key, promise.bridged()) }.inCall()
         AsyncFunction("authenticate") { title: String, promise: ExpoPromise -> bridge.authenticate(title, promise.bridged()) }
-        AsyncFunction("clearEnded") { promise: ExpoPromise -> bridge.clearEnded(promise.bridged()) }
+        AsyncFunction("clearEnded") { promise: ExpoPromise -> bridge.clearEnded(promise.bridged()) }.inCall()
         AsyncFunction("startRecording") { label: String, promise: ExpoPromise -> bridge.startRecording(label, promise.bridged()) }
         AsyncFunction("stopRecording") { promise: ExpoPromise -> bridge.stopRecording(promise.bridged()) }
-        AsyncFunction("isRecording") { promise: ExpoPromise -> bridge.isRecording(promise.bridged()) }
-        AsyncFunction("openInCall") { promise: ExpoPromise -> bridge.openInCall(promise.bridged()) }
-        AsyncFunction("openKeypad") { promise: ExpoPromise -> bridge.openKeypad(promise.bridged()) }
-        AsyncFunction("closeInCall") { promise: ExpoPromise -> bridge.closeInCall(promise.bridged()) }
+        AsyncFunction("isRecording") { promise: ExpoPromise -> bridge.isRecording(promise.bridged()) }.inCall()
+        AsyncFunction("openInCall") { promise: ExpoPromise -> bridge.openInCall(promise.bridged()) }.inCall()
+        AsyncFunction("openKeypad") { promise: ExpoPromise -> bridge.openKeypad(promise.bridged()) }.inCall()
+        AsyncFunction("closeInCall") { promise: ExpoPromise -> bridge.closeInCall(promise.bridged()) }.inCall()
         AsyncFunction("isDefaultDialer") { promise: ExpoPromise -> bridge.isDefaultDialer(promise.bridged()) }
         AsyncFunction("requestDefaultDialer") { promise: ExpoPromise -> bridge.requestDefaultDialer(promise.bridged()) }
         AsyncFunction("sendSms") { number: String, promise: ExpoPromise -> bridge.sendSms(number, promise.bridged()) }
