@@ -4,7 +4,7 @@ import { Animated, Dimensions, ToastAndroid } from 'react-native';
 import { LauncherKit } from '../../modules/launcher-kit';
 import { paced } from '../design/pace';
 import { controlCenter, type PhoneState } from './native';
-import { readPhone, usePhoneState } from './phoneState';
+import { readPhone, setRings, usePhoneState } from './phoneState';
 import { Sent } from './sent';
 import { levelAt, VolumeStage } from './VolumeStage';
 
@@ -21,13 +21,23 @@ export function VolumePanel({ onClose }: { onClose: () => void }) {
   const [from] = useState(slimBar);
   const [sent] = useState(() => new Sent());
   if (!state?.volumes.length || !controlCenter) return null;
+  const needsDnd = () => ToastAndroid.show('For silent, allow Do not disturb access first', ToastAndroid.LONG);
   const set = (v: PhoneState['volumes'][number], part: number) => {
     const level = levelAt(v, part);
     if (!sent.isNew(v.name, level, v.level)) return;
-    if (controlCenter!.set(v.name, level) === 'needs_dnd') ToastAndroid.show('For silent, allow Do not disturb access first', ToastAndroid.LONG);
+    if (controlCenter!.set(v.name, level) === 'needs_dnd') needsDnd();
+  };
+  const ring = (mode: number) => {
+    if (mode === 2 && !state.canDnd) return needsDnd();
+    setRings(mode);
+    controlCenter!.set('ringer', mode);
+    readPhone();
   };
   return (
     <VolumeStage
+      device={state.bluetooth ? state.bluetoothName : null}
+      ringer={state.ringer}
+      onRinger={ring}
       volumes={state.volumes}
       from={from}
       away={away}

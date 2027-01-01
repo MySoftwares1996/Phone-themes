@@ -71,6 +71,12 @@ const subscribe = (changed: () => void) => {
 };
 const now = () => heard;
 
+/** Whether a call goes on or rings, by what was heard last. */
+export const callIsOn = () => {
+  listen();
+  return heard.ui !== null;
+};
+
 /** Live call / audio / ended / recording state mirrored from the native CallManager. `sure`: the phone has answered since this screen is there. */
 export function useCallState() {
   const state = useSyncExternalStore(subscribe, now);

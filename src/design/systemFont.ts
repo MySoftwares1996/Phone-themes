@@ -35,7 +35,7 @@ export const TextCap = createContext<number | undefined>(undefined);
 export const CARD_TEXT_CAP = 1.15;
 /** Around words that lie on clear glass over the wallpaper: a soft shade under them, so that they stay readable on a bright line. */
 export const TextShade = createContext<TextStyle | undefined>(undefined);
-export const ON_GLASS: TextStyle = { textShadowColor: 'rgba(0,0,0,0.5)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 5 };
+export const ON_GLASS: TextStyle = { textShadowColor: 'rgba(0,0,0,0.62)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 5 };
 
 type WithStyle = { style?: unknown };
 

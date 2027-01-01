@@ -21,7 +21,6 @@ import {ContactUIProvider} from '../contacts/ContactUI';
 import {ON, INK, DIM, Elapsed, Caller, Capsule, Pulse, capText, useSize, endCall, simName, FACE, LINE, useTowardsPill} from './shared';
 import {Ringing} from './Ringing';
 import {Ended} from './Ended';
-import {Sky} from './Sky';
 
 /** An empty call screen closes itself after so long; after Call Back only once the new call must have come. */
 const EMPTY_MS = 600;
@@ -91,9 +90,8 @@ function CallScreen() {
   }, [sure, ui, ended]);
 
   return (
-    <View style={{flex: 1, backgroundColor: '#061A33'}}>
+    <View style={{flex: 1}}>
       <BarWords of="incall" />
-      <Sky />
       <Appear still={still} style={{flex: 1, paddingTop: top}}>
         {ui ? (
           ui.state === CALL_STATE.RINGING ? (
@@ -149,7 +147,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
       <Text style={{color: DIM, fontSize: 16}}>Ending…</Text>
     ) : (
       <View style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6}}>
-        <Capsule dot={DARK.green}>{ui.connectTimeMs > 0 ? <Elapsed since={ui.connectTimeMs} style={capText} /> : <Text style={capText}>Connected</Text>}</Capsule>
+        <Capsule dot={DARK.green}>{ui.connectTimeMs > 0 ? <View nativeID={LINE} collapsable={false}><Elapsed since={ui.connectTimeMs} style={capText} /></View> : <Text style={capText}>Connected</Text>}</Capsule>
         {recording ? <Capsule dot={DARK.red}><Text style={capText}>Recording</Text></Capsule> : null}
         {audioRoute !== ROUTE.EARPIECE ? (
           <Capsule>
@@ -304,7 +302,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
       <Text style={{color: INK, fontSize: short ? 28 : 34, fontWeight: '800', letterSpacing: -0.8, textAlign: 'center'}} numberOfLines={2} adjustsFontSizeToFit>{name}</Text>
       {place ? <Text style={{color: INK, fontSize: 16, marginTop: 2, textAlign: 'center'}} numberOfLines={1}>{place}</Text> : null}
       {ui.name && !isBlankNumber(ui.number) && !ui.isConference ? <Text style={{color: DIM, fontSize: 14, marginTop: 3}}>{formatNumber(ui.number)}</Text> : null}
-      <View nativeID={LINE} collapsable={false} style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 8}}>{line}</View>
+      <View style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 8}}>{line}</View>
       {ui.heldLabel ? <Text style={{color: '#FFD54A', fontSize: 14, fontWeight: '600', marginTop: 8}}>{`On hold · ${ui.heldLabel}`}</Text> : null}
     </View>
   );

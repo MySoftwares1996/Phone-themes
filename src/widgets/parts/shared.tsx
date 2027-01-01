@@ -16,14 +16,14 @@ export type IconName = ComponentProps<typeof Ionicons>['name'];
 
 export const TEXT = '#FFFFFF';
 
-export const MUTED = 'rgba(255,255,255,0.74)';
+export const MUTED = 'rgba(255,255,255,0.88)';
 
 export const INK = '#111114';
 
 const RED = '#FF3B30';
 
 /** Red text and accents on the faint glass (the plain red is too dark on a dark wallpaper). */
-export const RED_SOFT = '#FF8A80';
+export const RED_SOFT = '#FFA8A0';
 
 export type WidgetProps = {
   widget: PlacedWidget;

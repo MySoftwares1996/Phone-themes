@@ -2,7 +2,9 @@ import {useEffect, useRef, useState} from 'react';
 import {Animated, StyleSheet} from 'react-native';
 
 import {reduceMotion} from '../../design/motionPrefs';
+import {pageWasShown} from '../calls';
 import {Aurora} from '../components/ui';
+import {onFront} from '../native';
 import {Blob} from '../theme';
 
 /** A colour of the sky behind a call: the night behind, and three soft glows. */
@@ -28,12 +30,15 @@ export const SKIES: Colour[] = [
 export const HOLD_MS = 8000;
 const FADE_MS = 3000;
 
-/** One colour coming in over the one before it. */
-function FadeIn({children}: {children: React.ReactNode}) {
+/** One colour coming in over the one before it. It stands still while nobody sees it. */
+function FadeIn({seen, children}: {seen: boolean; children: React.ReactNode}) {
   const [shown] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    Animated.timing(shown, {toValue: 1, duration: FADE_MS, useNativeDriver: true}).start();
-  }, [shown]);
+    if (!seen) return;
+    const way = Animated.timing(shown, {toValue: 1, duration: FADE_MS, useNativeDriver: true});
+    way.start();
+    return () => way.stop();
+  }, [shown, seen]);
   return (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, {opacity: shown}]}>
       {children}
@@ -45,27 +50,32 @@ function FadeIn({children}: {children: React.ReactNode}) {
 let was = {turn: 0, at: 0};
 const KEPT_MS = 60_000;
 
-/** The sky behind the call screen, passing slowly from one colour to the next. Still where motion is turned off. */
+/**
+ * The sky behind the call screen, passing slowly from one colour to the next. Still where motion is turned off, and while the call
+ * is in the pill: it went on there, and jumped from orange to purple on the way back (the owner's film, 1 Jan, 12:29 pm).
+ */
 export function Sky() {
-  const [from] = useState(() => (Date.now() - was.at < KEPT_MS ? was.turn : 0));
+  const [from] = useState(() => (pageWasShown() || Date.now() - was.at < KEPT_MS ? was.turn : 0));
   const [turn, setTurn] = useState(from);
+  const [seen, setSeen] = useState(true);
+  useEffect(() => onFront((screen) => setSeen(screen === 'incall')), []);
   const on = useRef(turn);
   useEffect(() => {
     on.current = turn;
   }, [turn]);
   useEffect(() => () => void (was = {turn: on.current, at: Date.now()}), []);
   useEffect(() => {
-    if (reduceMotion()) return;
+    if (!seen || reduceMotion()) return;
     const id = setInterval(() => setTurn((t) => t + 1), HOLD_MS);
     return () => clearInterval(id);
-  }, []);
+  }, [seen]);
   const now = SKIES[turn % SKIES.length];
   const before = SKIES[Math.max(from, turn - 1) % SKIES.length];
   return (
     <>
       <Aurora base={before.base} blobs={before.blobs} />
       {turn === from ? null : (
-        <FadeIn key={turn}>
+        <FadeIn key={turn} seen={seen}>
           <Aurora base={now.base} blobs={now.blobs} />
         </FadeIn>
       )}

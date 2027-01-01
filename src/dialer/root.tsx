@@ -4,15 +4,17 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {SafeArea} from '../design/SafeArea';
 import App from './App';
 import InCallRoot from './incall/InCall';
+import {Sky, SKIES} from './incall/Sky';
 import {ErrorBoundary} from './components/ErrorBoundary';
 import {watchJsStalls} from './stallWatch';
 import {useTheme} from './theme';
 
 // Keeps the screen clear of the navigation bar and the keyboard (Android draws apps edge to edge).
-function Frame({children, color}: {children: React.ReactNode; color: string}) {
+function Frame({children, color, under}: {children: React.ReactNode; color: string; /** What lies behind all of it, the navigation bar too. */ under?: React.ReactNode}) {
   const {bottom} = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView behavior="padding" style={{flex: 1, backgroundColor: color}}>
+      {under}
       <View style={{flex: 1, paddingBottom: bottom}}>
         <View style={{flex: 1}}>{children}</View>
       </View>
@@ -40,7 +42,7 @@ export function DialerRoot(props: {dial?: string; tab?: number}) {
 export function CallRoot() {
   return (
     <SafeArea>
-      <Frame color="#061A33">
+      <Frame color={SKIES[0].base} under={<Sky />}>
         <ErrorBoundary>
           <InCallRoot />
         </ErrorBoundary>

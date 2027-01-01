@@ -19,6 +19,9 @@ const SHOWN_MS = 12_000;
 /** These connect as well, and play nothing. */
 const NO_SOUND = /watch|band|\bfit|gear|mouse|keyboard|pencil|printer|laptop|macbook/i;
 
+/** Whether sound can come out of a device of this name. */
+export const canPlay = (name?: string | null): name is string => !!name && !NO_SOUND.test(name);
+
 /** Whether what is there now has only just been connected. */
 export function justConnected(before: Look | null, name: string | null, now: number) {
   return !!name && !!before && before.name !== name && now - before.at < LONG_AGO && !NO_SOUND.test(name);

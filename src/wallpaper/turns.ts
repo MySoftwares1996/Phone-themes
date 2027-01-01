@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import { LauncherKit } from '../../modules/launcher-kit';
+import { callIsOn } from '../dialer/calls';
 import { localMs, wallpaperById } from './wallpapers';
 
 const MINUTE = 60_000;
@@ -55,8 +56,14 @@ const subscribe = (l: () => void) => {
 /** Android closes and opens the lock screen anew now and then: that is no unlock. */
 const AGAIN_MS = 3000;
 
-/** The lock screen came up anew, in the dark: the phone had been unlocked since the last time. */
+/**
+ * The lock screen came up anew, in the dark: the phone had been unlocked since the last time.
+ *
+ * Not so during a call: the screen goes dark at the ear then, and the lock screen is opened again behind the call. The phone's own
+ * wallpaper can't be changed before the call is over, and the one of the turn before was seen on each way home (the owner's film, 1 Jan, 12:29 pm).
+ */
 export function countUnlock() {
+  if (callIsOn()) return;
   if (Date.now() - countedAt < AGAIN_MS) return;
   countedAt = Date.now();
   unlocks = unlockCount() + 1;
@@ -133,6 +140,7 @@ export function useTurnTime(pace: Pace | null, held = false, of?: unknown): Date
     if (!pace || pace === 'unlock') return;
     if (held) {
       const take = (missed: number) => {
+        if (missed && callIsOn()) return;
         const now = new Date();
         setAt((was) => (stepOf(pace, now) - stepOf(pace, was) > missed || stepOf(pace, now) < stepOf(pace, was) ? now : was));
       };

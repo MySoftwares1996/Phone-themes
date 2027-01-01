@@ -45,8 +45,9 @@ test('pulled past an end, the glass gives ever less and never tears', () => {
 
 describe('on the screen', () => {
   let tree: ReactTestRenderer;
-  const [onChange, onEnd, onSettings, onClose] = [jest.fn(), jest.fn(), jest.fn(), jest.fn()];
-  const element = (volumes: Volume[]) => createElement(VolumeStage, { volumes, away: new Animated.Value(0), onChange, onEnd, onSettings, onClose });
+  const [onChange, onEnd, onRinger, onSettings, onClose] = [jest.fn(), jest.fn(), jest.fn(), jest.fn(), jest.fn()];
+  const element = (volumes: Volume[], device: string | null = null, ringer = 0) => createElement(VolumeStage, { volumes, device, ringer, away: new Animated.Value(0), onChange, onEnd, onRinger, onSettings, onClose });
+  const words = () => tree.root.findAll((n) => (n.type as unknown) === 'Text').map((n) => n.children.join(''));
   const bar = (name: string) => tree.root.findAll((n) => n.props?.accessibilityLabel === `${name} level` && !!n.props.onAccessibilityAction)[0];
   const press = (name: string, actionName: string) => act(async () => bar(name).props.onAccessibilityAction({ nativeEvent: { actionName } }));
   beforeEach(async () => {
@@ -94,5 +95,31 @@ describe('on the screen', () => {
       jest.advanceTimersByTime(4000);
     });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test('a tap on the sign under a slider does the same', async () => {
+    const sign = tree.root.findAll((n) => n.props?.testID === 'Ring sign' && !!n.props.onPress)[0];
+    await act(async () => sign.props.onPress());
+    expect(onChange).toHaveBeenLastCalledWith(ring, 0);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  test('Ring, Vibrate and Silent are chosen here, and the chosen one is not asked for again', async () => {
+    const mode = (name: string) => tree.root.findAll((n) => n.props?.accessibilityLabel === name && !!n.props.onPress)[0];
+    await act(async () => mode('Ring').props.onPress());
+    expect(onRinger).not.toHaveBeenCalled();
+    await act(async () => mode('Vibrate').props.onPress());
+    expect(onRinger).toHaveBeenLastCalledWith(1);
+    await act(async () => tree.update(element([media, ring, notification, alarm], null, 1)));
+    expect(mode('Vibrate').props.accessibilityState).toEqual({ checked: true });
+    expect(mode('Ring').props.accessibilityState).toEqual({ checked: false });
+  });
+
+  test('it says what the sound comes out of, and never a watch', async () => {
+    expect(words()).toContain('Playing on this phone');
+    await act(async () => tree.update(element([media], 'Buds Air')));
+    expect(words()).toContain('Playing on Buds Air');
+    await act(async () => tree.update(element([media], 'Fit Watch 3')));
+    expect(words()).toContain('Playing on this phone');
   });
 });

@@ -732,6 +732,13 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
         volumes={state.volumes}
         from={barAt}
         away={aside}
+        device={state.bluetooth ? state.bluetoothName : null}
+        ringer={state.ringer}
+        onRinger={(mode) => {
+          // Silent needs Android's permission: the centre under this asks for it.
+          if (mode !== 2 || state.canDnd) setRings(mode);
+          if (set('ringer', mode) !== 'ok') setHeld(null);
+        }}
         onChange={setVolume}
         onEnd={lifted}
         onSettings={leaving('sound')}

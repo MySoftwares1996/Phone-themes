@@ -143,7 +143,7 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
           </View>
         )}
         <View style={medium ? styles.flex : undefined}>
-          {three && <Cap text={name ? 'Not playing' : 'Music'} color="rgba(255,255,255,0.7)" s={s} />}
+          {three && <Cap text={name ? 'Not playing' : 'Music'} color={MUTED} s={s} />}
           <Text numberOfLines={1} style={[styles.title, { fontSize: easy(14.5 * s), marginTop: three ? 3 : 0 }]}>
             {name ? `Resume ${name}` : 'Nothing playing'}
           </Text>
@@ -197,7 +197,7 @@ export function MusicWidget({ widget, width, height, line, active, apps, editing
         <View style={[styles.flex, spare >= 18 * s ? styles.musicCol : styles.lowColumn]}>
           {spare >= 18 * s && (
             <View>
-              {spare >= 19 + 33 * s && <Cap text={caption} color="rgba(255,255,255,0.75)" s={s} icon={p.playing ? 'play' : 'pause'} />}
+              {spare >= 19 + 33 * s && <Cap text={caption} color={MUTED} s={s} icon={p.playing ? 'play' : 'pause'} />}
               <View style={spare >= 19 + 33 * s && styles.mt4}>{spare >= 33 * s ? titles : titles.props.children[0]}</View>
             </View>
           )}
