@@ -37,3 +37,6 @@ export function endRinging(n: AppNotification): boolean {
 /** The same list with what rings at its top. */
 export const ringsFirst = <T extends AppNotification>(items: T[]): T[] =>
   items.some((n) => n.rings) ? [...items.filter((n) => n.rings), ...items.filter((n) => !n.rings)] : items;
+
+/** Neither Android nor its app lets this one go by a swipe: pushed aside it comes back at once, instead of leaving an empty place. */
+export const staysPut = (n: AppNotification) => !n.clearable && (mayRing(n) ? !endButton(n) : goesOn(n));

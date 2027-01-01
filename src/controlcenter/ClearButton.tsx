@@ -60,10 +60,12 @@ function TwoTaps({ look, onClear }: { look: ViewStyle; onClear: () => void }) {
 /** `count`: how many it takes away. */
 export function ClearButton({ kind, count, look, onClear }: { kind: ClearStyle; count: number; look: ViewStyle; onClear: () => void }) {
   if (kind === 'two') return <TwoTaps look={look} onClear={onClear} />;
-  const press = { accessibilityRole: 'button', accessibilityLabel: 'Clear all', hitSlop: 8, onPress: onClear } as const;
+  // At the foot it stands between others: with nothing left to clear it only dims, so that they stay where they are.
+  const none = kind === 'foot' && count === 0;
+  const press = { accessibilityRole: 'button', accessibilityLabel: 'Clear all', accessibilityState: { disabled: none }, disabled: none, hitSlop: 8, onPress: onClear } as const;
   if (kind === 'word' || kind === 'count' || kind === 'foot') {
     return (
-      <Soft {...press} style={[styles.pill, kind === 'foot' && styles.narrow, look]}>
+      <Soft {...press} style={[styles.pill, kind === 'foot' && styles.narrow, look, none && styles.dim]}>
         {kind !== 'word' && <Ionicons name="close" size={19} color="#FFFFFF" />}
         <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.word, styles.gives]}>Clear</Text>
         {kind === 'count' && (
@@ -126,6 +128,7 @@ const styles = StyleSheet.create({
   narrow: { paddingHorizontal: 10 },
   word: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
   gives: { flexShrink: 1 },
+  dim: { opacity: 0.45 },
   white: { backgroundColor: 'rgba(255,255,255,0.92)' },
   ring: { width: RING, height: RING, alignItems: 'center', justifyContent: 'center' },
   left: { color: '#1B1A20', fontSize: 12, lineHeight: 16, fontWeight: '700' },

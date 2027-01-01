@@ -25,15 +25,15 @@ export function Fading({ shown, style, children }: { shown: boolean; style?: Sty
   );
 }
 
-/** What is new on a page rises a little into its place and fades in. `still`: it came with the page, which has a movement of its own. */
-export function Rising({ still, style, children }: { still?: boolean; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+/** What is new on a page rises a little into its place and fades in. `still`: it came with the page, which has a movement of its own. `soon`: the room for it is there already, and is not to be seen empty. */
+export function Rising({ still, soon, style, children }: { still?: boolean; soon?: boolean; style?: StyleProp<ViewStyle>; children: ReactNode }) {
   const [at] = useState(() => new Animated.Value(still || reduceMotion() ? 1 : 0));
   useEffect(() => {
-    if (!still && !reduceMotion()) Animated.spring(at, { ...soft(10), ...RESTS_PART, toValue: 1 }).start();
+    if (!still && !reduceMotion()) Animated.spring(at, { ...soft(soon ? 24 : 10), ...RESTS_PART, toValue: 1 }).start();
     // Only as it comes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [at]);
-  const [look] = useState(() => ({ opacity: at, transform: [{ translateY: at.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }));
+  const [look] = useState(() => ({ opacity: at, transform: [{ translateY: at.interpolate({ inputRange: [0, 1], outputRange: [soon ? 6 : 16, 0] }) }] }));
   return <Animated.View pointerEvents="box-none" style={[style, look]}>{children}</Animated.View>;
 }
 

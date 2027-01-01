@@ -935,7 +935,7 @@ test('one notification is cleared by touch and hold, a closed stack all at once,
   jest.mocked(kit.getSetting).mockRestore();
 });
 
-test('at the foot: torch, Do not disturb, the button that clears all, camera; it is gone with nothing to clear', async () => {
+test('at the foot: torch, Do not disturb, the button that clears all, camera; with nothing left to clear it dims in its place', async () => {
   const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
   const gone: string[] = [];
   kit.dismissNotification = (k: string) => gone.push(k);
@@ -957,6 +957,12 @@ test('at the foot: torch, Do not disturb, the button that clears all, camera; it
   expect(gone).toEqual(['one', 'two']);
   expect(shows('Undo')).toBe(false);
   await act(async () => r!.update(<Now items={[n('call', false)]} onOpened={() => {}} />));
+  // The others do not move: the button stays, but does nothing.
+  expect(row()).toEqual(['Torch', 'Do not disturb', 'Clear all', 'Camera']);
+  const clear = () => r!.root.findAll((x) => typeof x.type === 'string' && x.props.accessibilityLabel === 'Clear all')[0].props.accessibilityState;
+  expect(clear()).toEqual({ disabled: true });
+  // A page that never had anything to clear has none.
+  await act(async () => r!.update(<Now key="new" items={[n('call', false)]} onOpened={() => {}} />));
   expect(row()).toEqual(['Torch', 'Do not disturb', 'Camera']);
 });
 
@@ -1054,6 +1060,34 @@ test('a swipe to the right clears the one notification under the finger, one to 
   await settle(1500);
   expect(inControls()).toBe(true);
   expect(gone).toHaveLength(4);
+  kit.getNotifications = () => [];
+});
+
+test('pushed aside, the top card of a stack uncovers the next one; a recording that the phone keeps gives a little and comes back; an app keeps its place', async () => {
+  const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;
+  const n = (key: string, packageName: string, postTime: number, clearable = true, ongoing = false) => ({ key, packageName, appName: packageName, title: `${key} title`, text: '', postTime, secret: false, clearable, ...(ongoing ? { ongoing, chronometer: true } : {}) });
+  const there = [n('c1', 'Chat', 9), n('s1', 'Shop', 8), n('c2', 'Chat', 7), n('rec', 'recorder', 6, false, true)];
+  const gone: string[] = [];
+  Object.assign(kit, { getNotifications: () => there, dismissNotification: (k: string) => gone.push(k) });
+  await act(async () => {
+    r = create(<Panel kind="notifications" onClose={() => {}} />);
+  });
+  // What was read last has gone again after that.
+  await settle();
+  await settle(1500);
+  const titles = () => r!.root.findAll((v) => typeof v.type === 'string' && typeof v.props.children === 'string' && / title$/.test(v.props.children)).map((v) => v.props.children.slice(0, -6));
+  expect(titles()).toEqual(['c1', 's1', 'rec']);
+  // A finger on it: the next one lies under it, for the eye only.
+  const touched = r!.root.findAll((v) => typeof v.type === 'string' && typeof v.props.onTouchStart === 'function');
+  await act(async () => touched.at(-1)!.props.onTouchStart());
+  expect(titles()).toEqual(['c2', 'c1', 's1', 'rec']);
+  await onNotification(0, 250);
+  expect(gone).toEqual(['c1']);
+  // The stack stays above the shop, though what is on top of it now is older.
+  expect(titles()).toEqual(['c2', 's1', 'rec']);
+  mockCalls.length = 0;
+  await onNotification(2, 250);
+  expect([gone, mockCalls.filter(([what]) => what === 'snooze'), titles()]).toEqual([['c1'], [], ['c2', 's1', 'rec']]);
   kit.getNotifications = () => [];
 });
 

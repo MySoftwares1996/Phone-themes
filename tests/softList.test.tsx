@@ -175,6 +175,20 @@ test('one that comes back while it goes is there again, and one never measured h
   expect(places('b')).toEqual([0]);
 });
 
+test('what lay under one that was thrown off is simply there, in its place; what it was not under comes as anything new', async () => {
+  Object.assign(heights, { a: 50, b: 50, c: 50, n: 50 });
+  await begin([row('a'), row('b', { over: 'n' }), row('c')]);
+  await show([row('a'), row('n'), row('c')], new Map([['b', 'thrown']]));
+  await measured(['n']);
+  expect([seen('n'), ...places('a', 'n', 'c')]).toEqual([1, 0, 60, 120]);
+  await wait(1500);
+  expect([seen('n'), ...places('a', 'n', 'c')]).toEqual([1, 0, 60, 120]);
+  Object.assign(heights, { x: 50 });
+  await show([row('a'), row('x'), row('c')], new Map([['n', 'thrown']]));
+  await measured(['x']);
+  expect(seen('x')).toBeLessThan(0.1);
+});
+
 test('with Android\u2019s "Remove animations" everything is at its place at once', async () => {
   mockStill = true;
   Object.assign(heights, { a: 50, b: 50, c: 50 });

@@ -16,6 +16,8 @@ export type SoftEntry = {
   gap?: number;
   /** It comes out from under this row, and goes back there: the others of a stack. */
   under?: string;
+  /** The row that lies beneath it: where a finger throws this one off, that one is simply there. */
+  over?: string;
 };
 
 /** For what is on a row: it has gone from the list and is only on its way out. */
@@ -27,8 +29,10 @@ type Drawn = SoftEntry & { going?: Going; /** After how many others it goes. */ 
 const MOVES = 10.5;
 const COMES = 11;
 const GOES = 10;
+/** One that only fades has nearly gone before others lie where it was: their words are not to be read through each other. */
+const FADES = 19;
 /** The first one below a gap sets off this long after the row above it went, and each further one a little later. */
-const AFTER = { thrown: 60, swept: 130, faded: 40 } as const;
+const AFTER = { thrown: 60, swept: 130, faded: 130 } as const;
 const NEXT = 18;
 /** What is new shows this long after those below it have set off to make room for it: the words are not to lie over theirs. */
 const ROOM_MS = 130;
@@ -43,13 +47,20 @@ const LATE_MS = 600;
 
 /** One row: where it lies, and how much of it is there. */
 class Spot {
-  readonly y = new Glide(0, MOVES);
+  readonly y: Glide;
   readonly x = new Animated.Value(0);
   /** From 0, not there, to 1. */
-  readonly seen = new Animated.Value(0);
+  readonly seen: Animated.Value;
   height: number | undefined;
-  placed = false;
+  placed: boolean;
   going: Going | undefined;
+
+  /** `at`: where it has been lying, under the one that was thrown off it. */
+  constructor(at?: number) {
+    this.y = new Glide(at ?? 0, MOVES);
+    this.placed = at !== undefined;
+    this.seen = new Animated.Value(this.placed ? 1 : 0);
+  }
 
   show(at: number, from: number | undefined, atOnce: boolean, delay: number) {
     this.placed = true;
@@ -73,7 +84,7 @@ class Spot {
     if (way === 'thrown') return;
     const delay = way === 'swept' ? paced(Math.min(turn, MOST_TURNS) * SWEEP) : 0;
     if (way === 'swept') Animated.spring(this.x, { ...soft(GOES), ...RESTS, toValue: width * SWEPT_FAR, delay }).start();
-    Animated.spring(this.seen, { ...soft(way === 'swept' ? GOES : COMES), ...RESTS_PART, toValue: 0, delay }).start();
+    Animated.spring(this.seen, { ...soft(way === 'swept' ? GOES : FADES), ...RESTS_PART, toValue: 0, delay }).start();
   }
 
   /** It is there again after all. */
@@ -102,6 +113,11 @@ class Spots {
     return () => {
       if (this.spots.get(key) === spot) this.spots.delete(key);
     };
+  }
+
+  /** The place of a new row: that of `left`, which a finger has thrown off it, if there is one. */
+  under(left: string | undefined) {
+    return new Spot(left === undefined ? undefined : this.spots.get(left)?.y.goal);
   }
 
   measured(spot: Spot, height: number, width: number) {
@@ -197,8 +213,8 @@ function merged(before: Drawn[], entries: SoftEntry[], wayOf: (key: string) => G
   return [...(after.get(-1) ?? []), ...rows.flatMap((row, i) => [row, ...(after.get(i) ?? [])])];
 }
 
-function SoftRow({ row, order, spots, depth }: { row: Drawn; order: number; spots: Spots; depth: number }) {
-  const [spot] = useState(() => new Spot());
+function SoftRow({ row, order, spots, depth, left }: { row: Drawn; order: number; spots: Spots; depth: number; /** The row it lay under until now. */ left?: string }) {
+  const [spot] = useState(() => spots.under(left));
   useLayoutEffect(() => spots.join(row.key, spot), [spots, row.key, spot]);
   // The place on one view and the coming and going on another: as one of the two comes to rest, the phone is told anew
   // how all of its view stands, and the other might not have arrived.
@@ -257,7 +273,7 @@ export function SoftList({ entries, ways = NONE, gap }: { entries: SoftEntry[]; 
     <Animated.View style={height}>
       {rows.map((row, i) => (
         // Those of a stack lie under the ones above them, and what a finger throws off lies over all of it.
-        <SoftRow key={row.key} row={row} order={i} spots={spots} depth={row.going === 'thrown' ? 1000 : row.under === undefined ? 501 : 500 - i} />
+        <SoftRow key={row.key} row={row} order={i} spots={spots} left={rows.find((r) => r.going === 'thrown' && r.over === row.key)?.key} depth={row.going === 'thrown' ? 1000 : row.under === undefined ? 501 : 500 - i} />
       ))}
     </Animated.View>
   );

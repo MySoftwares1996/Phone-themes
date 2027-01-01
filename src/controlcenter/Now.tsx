@@ -27,7 +27,7 @@ import { ClearButton, UndoButton } from './ClearButton';
 import { codeOf, isFresh } from './code';
 import { controlCenter, readSaved } from './native';
 import { Button, local } from './parts';
-import { endRinging, goesOn, mayRing, ringsFirst } from './ringing';
+import { endRinging, goesOn, mayRing, ringsFirst, staysPut } from './ringing';
 import { turning } from './row';
 import { mayWait } from './snooze';
 import { Soft } from './Soft';
@@ -115,6 +115,15 @@ export function takeOff(those: AppNotification[]): AppNotification[] {
   return those.filter((n) => n.clearable);
 }
 
+/** The time of the newest one cleared here, by app. */
+type Tops = Readonly<Record<string, number>>;
+
+/** An app whose newest notification was cleared here keeps its place: nothing is to change places under the finger. */
+function inPlace(groups: AppNotification[][], tops: Tops): AppNotification[][] {
+  const at = ([n]: AppNotification[]) => (n.rings ? Infinity : Math.max(n.postTime, tops[n.packageName] ?? 0));
+  return groups.map((group) => ({ group, time: at(group) })).sort((a, b) => (a.time === b.time ? 0 : b.time - a.time)).map(({ group }) => group);
+}
+
 /** So long "Clear all" can be taken back. */
 export const UNDO_MS = 5000;
 
@@ -178,7 +187,11 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
   const shown = ringsFirst(listed);
   // The notification being held, with those its card stands for, or 'blocked' for the list of blocked apps.
   const [held, setHeld] = useState<{ n: AppNotification; list: AppNotification[] } | 'blocked' | null>(null);
-  const gone = (those: AppNotification[]) => setCleared((before) => [...before, ...those.map(id)]);
+  const [tops, setTops] = useState<Tops>({});
+  const gone = (those: AppNotification[]) => {
+    setCleared((before) => [...before, ...those.map(id)]);
+    setTops((before) => those.reduce<Tops>((all, n) => ({ ...all, [n.packageName]: Math.max(all[n.packageName] ?? 0, n.postTime) }), before));
+  };
   const goes = (those: AppNotification[], way: Going) => {
     // What belongs to an app's stack goes with the last of it.
     const whole = byApp(shown).filter((group) => group.every((n) => those.includes(n))).map(([n]) => n.packageName);
@@ -244,6 +257,9 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
   const music = shown.some((n) => !n.clearable) ? LauncherKit?.getNowPlaying?.() : null;
   const playing = music?.playing ? music.packageName : undefined;
   const clearable = shown.filter((n) => !isLive(n, playing));
+  // The button at the foot keeps its place until the page goes, once there was something to clear.
+  const [had, setHad] = useState(false);
+  if (clearable.length > 0 && !had) setHad(true);
   const heading = (
     <View style={styles.bar}>
       <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.heading}>Notification Center</Text>
@@ -311,7 +327,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
         </View>
         {/* As on an iPhone, the buttons stay out of sight until the notification is opened by its arrow. */}
         {open && (
-          <Rising style={styles.below}>
+          <Rising soon style={styles.below}>
             <Actions n={n} onSnoozed={() => gone([n])} />
           </Rising>
         )}
@@ -320,9 +336,14 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
   };
 
   /** A card that slides off to clear the one notification on it. In a closed stack the next one then comes up. */
-  const card = (n: AppNotification, behind?: AppNotification[]) => (
-    // One that comes again after it was cleared is a new card; one that only says something new stays the same.
-    <SwipeAway key={cleared.filter((was) => was.startsWith(`${n.key} `)).length} onClear={() => clear([n], 'thrown')}>
+  const card = (n: AppNotification, behind: AppNotification[] = []) => (
+    <SwipeAway
+      // One that comes again after it was cleared is a new card; one that only says something new stays the same.
+      key={cleared.filter((was) => was.startsWith(`${n.key} `)).length}
+      stays={staysPut(n)}
+      beneath={behind.length > 0 && <View style={[styles.card, pane]}>{entry(behind[0], behind.slice(1))}</View>}
+      onClear={() => clear([n], 'thrown')}
+    >
       <Giving style={[styles.card, pane]}>{(press) => entry(n, behind, press)}</Giving>
     </SwipeAway>
   );
@@ -334,7 +355,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
     const app = top.packageName;
     if (rest.length === 0) return [{ key: top.key, node: card(top) }];
     return [
-      { key: top.key, node: card(top, rest) },
+      { key: top.key, node: card(top, rest), over: rest[0].key },
       {
         // The edges of the ones underneath.
         key: edgeOf(app),
@@ -434,7 +455,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
       : [
           { key: 'heading', node: heading },
           { key: 'call', node: <CallCard /> },
-          ...(nc.stack ? byApp(shown).flatMap(stacked) : shown.map((n) => ({ key: n.key, node: card(n) }))),
+          ...(nc.stack ? inPlace(byApp(shown), tops).flatMap(stacked) : shown.map((n) => ({ key: n.key, node: card(n) }))),
         ]),
     // Said only where clearing all leaves something behind.
     ...(!open && clearable.length > 0 && clearable.length < shown.length
@@ -462,7 +483,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
             onOpened={onOpened}
             clear={
               nc.clear === 'foot' && access &&
-              (undoes ? <UndoButton narrow ms={UNDO_MS} onUndo={undo} /> : clearable.length > 0 && <ClearButton kind="foot" count={clearable.length} look={pane} onClear={clearAll} />)
+              (undoes ? <UndoButton narrow ms={UNDO_MS} onUndo={undo} /> : had && <ClearButton kind="foot" count={clearable.length} look={pane} onClear={clearAll} />)
             }
           />
         </Arrives>
