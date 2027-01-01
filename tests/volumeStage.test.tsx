@@ -81,6 +81,32 @@ describe('on the screen', () => {
     expect(onChange.mock.lastCall![1]).toBeGreaterThan(0);
   });
 
+  test('a finger to the right makes it louder, one up or down does nothing', async () => {
+    const at = (x: number, y: number, t: number) => ({
+      nativeEvent: {},
+      touchHistory: {
+        numberActiveTouches: 1, indexOfSingleActiveTouch: 0, mostRecentTimeStamp: t,
+        touchBank: [{ touchActive: true, startPageX: 150, startPageY: 300, startTimeStamp: 1, currentPageX: x, currentPageY: y, currentTimeStamp: t, previousPageX: 150, previousPageY: 300, previousTimeStamp: t - 1 }],
+      },
+    });
+    const drag = async (x: number, y: number) => {
+      const on = bar('Media').props;
+      await act(async () => {
+        on.onResponderGrant(at(150, 300, 1));
+        on.onResponderMove(at(x, y, 9));
+        on.onResponderRelease(at(x, y, 12));
+      });
+    };
+    await drag(152, 200);
+    expect(onChange).not.toHaveBeenCalled();
+    await drag(190, 300);
+    expect(onChange.mock.lastCall![1]).toBeGreaterThan(0.6);
+    expect(onChange.mock.lastCall![1]).toBeLessThan(0.8);
+    // Far past the end: as loud as it goes.
+    await drag(900, 300);
+    expect(onChange.mock.lastCall![1]).toBe(1);
+  });
+
   test('it follows the phone’s own keys', async () => {
     await act(async () => tree.update(element([{ ...media, level: 12 }, ring, notification, alarm])));
     await press('Media', 'decrement');
@@ -97,7 +123,7 @@ describe('on the screen', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  test('a tap on the sign under a slider does the same', async () => {
+  test('a tap on the sign beside a slider does the same', async () => {
     const sign = tree.root.findAll((n) => n.props?.testID === 'Ring sign' && !!n.props.onPress)[0];
     await act(async () => sign.props.onPress());
     expect(onChange).toHaveBeenLastCalledWith(ring, 0);

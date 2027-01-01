@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Modal, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -14,14 +15,15 @@ import { Soft } from './Soft';
 import type { IconName } from './tiles';
 
 type Volume = PhoneState['volumes'][number];
-type Look = { name: string; sign: (part: number) => IconName };
+/** `says`: as it stands over the slider, in the iPhone's words. */
+type Look = { name: string; says: string; sign: (part: number) => IconName };
 
 const LOOKS: Record<Volume['name'], Look> = {
-  media: { name: 'Media', sign: (p) => (p <= 0 ? 'volume-mute' : p < 0.34 ? 'volume-low' : p < 0.67 ? 'volume-medium' : 'volume-high') },
-  ring: { name: 'Ring', sign: (p) => (p <= 0 ? 'musical-notes-outline' : 'musical-notes') },
-  notification: { name: 'Notification', sign: (p) => (p <= 0 ? 'notifications-off' : 'notifications') },
-  call: { name: 'Calls', sign: () => 'call' },
-  alarm: { name: 'Alarm', sign: () => 'alarm' },
+  media: { name: 'Media', says: 'Media', sign: (p) => (p <= 0 ? 'volume-mute' : p < 0.34 ? 'volume-low' : p < 0.67 ? 'volume-medium' : 'volume-high') },
+  ring: { name: 'Ring', says: 'Ringtone', sign: (p) => (p <= 0 ? 'musical-notes-outline' : 'musical-notes') },
+  notification: { name: 'Notification', says: 'Alerts and notifications', sign: (p) => (p <= 0 ? 'notifications-off' : 'notifications') },
+  call: { name: 'Calls', says: 'Calls', sign: () => 'call' },
+  alarm: { name: 'Alarm', says: 'Alarms and timers', sign: () => 'alarm' },
 };
 
 /** Four sliders. An app built before it could tell how loud calls are has the alarm in that place. */
@@ -39,9 +41,12 @@ export const stretch = (over: number) => Math.sign(over) * 0.1 * (1 - 1 / (Math.
 
 /** How far a finger may drift before it moves a slider. */
 const STILL = 4;
-/** The slider's groove, its knob, and how far the knob can go. */
-const GROOVE = 236;
-const KNOB = 26;
+/** The knob, and where the track begins and ends in the panel. */
+const KNOB = { width: 38, height: 24 };
+const LEFT = 60;
+const RIGHT = 24;
+/** One sound with its name over it. */
+const ROW = 78;
 
 const bouncy = () => ({ ...atPace({ stiffness: 190, damping: 21 }), mass: 1, ...RESTS_PART, useNativeDriver: true }) as const;
 
@@ -53,7 +58,7 @@ class Bar {
   /** The sign's little jump. */
   readonly beat = new Animated.Value(0);
   part: number;
-  height = 1;
+  way = 1;
   touched = false;
   /** How loud it was before it was switched off with a tap. */
   private kept: number;
@@ -82,9 +87,9 @@ class Bar {
         this.spring(this.press, 1);
       },
       onPanResponderMove: (_, g) => {
-        if (!this.moved && Math.abs(g.dy) < STILL) return;
+        if (!this.moved && Math.abs(g.dx) < STILL) return;
         this.moved = true;
-        const to = this.from - g.dy / this.height;
+        const to = this.from + g.dx / this.way;
         this.set(clamp(to), true);
         const over = to - this.part;
         if (over || this.pulled) this.pull.setValue(reduceMotion() ? 0 : stretch(over));
@@ -146,7 +151,7 @@ class Bar {
 
   /** How far its knob goes, in dp. */
   stands(way: number) {
-    this.height = way;
+    this.way = way;
   }
 
   /** What the phone says now, and what is done with what the finger says. */
@@ -174,16 +179,37 @@ class Bar {
 
 export type Place = { x: number; y: number; width: number; height: number };
 
-/** One slider of the mixer: how loud in percent, the groove with its knob, and the sign, which switches the sound off and on. */
-function Fader({ bar, look, tall }: { bar: Bar; look: Look; tall: number }) {
+/**
+ * Clear glass over what is behind it: lit from the upper left, with the light coming out again at the lower right, as the
+ * iPhone's. `strong`: of a small thing, whose edge alone tells of the glass.
+ */
+const Glass = ({ round, strong }: { round: number; strong?: boolean }) => (
+  <>
+    <View pointerEvents="none" style={[styles.pane, { borderRadius: round }]}>
+      <LinearGradient
+        colors={['rgba(255,255,255,0.24)', 'rgba(255,255,255,0.12)', 'rgba(255,255,255,0.19)']}
+        locations={[0, 0.42, 1]}
+        start={{ x: 0.2, y: 0 }}
+        end={{ x: 0.8, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+    </View>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, strong ? styles.rimStrong : styles.rim, { borderRadius: round }]} />
+  </>
+);
+
+/** One sound: its name, the sign, which switches it off and on, and the slider. Under the finger the knob is a drop of clear glass. */
+function Slider({ bar, look, wide, tall }: { bar: Bar; look: Look; wide: number; tall: number }) {
   const [sign, setSign] = useState(() => look.sign(bar.part));
-  const [percent, setPercent] = useState(() => Math.round(bar.part * 100));
-  const way = tall - KNOB;
+  // For a screen reader: in steps of five, so that the row isn't drawn anew with every hundredth.
+  const [percent, setPercent] = useState(() => Math.round(bar.part * 20) * 5);
+  const track = wide - LEFT - RIGHT;
+  const way = track - KNOB.width;
   useEffect(() => {
     bar.stands(way);
     const id = bar.level.addListener(({ value }) => {
       setSign(look.sign(clamp(value) < 0.005 ? 0 : value));
-      setPercent(Math.round(clamp(value) * 100));
+      setPercent(Math.round(clamp(value) * 20) * 5);
     });
     return () => bar.level.removeListener(id);
   }, [bar, look, way]);
@@ -191,19 +217,21 @@ function Fader({ bar, look, tall }: { bar: Bar; look: Look; tall: number }) {
     const { press, pull, level, beat } = bar;
     const along = (none: number, full: number) => level.interpolate({ inputRange: [0, 1], outputRange: [none, full], extrapolate: 'clamp' });
     return {
-      fill: { transform: [{ translateY: along(tall - KNOB / 2, KNOB / 2) }] },
+      fill: { transform: [{ translateX: along(KNOB.width / 2 - track, -KNOB.width / 2) }] },
       knob: {
         transform: [
-          { translateY: Animated.add(along(way, 0), pull.interpolate({ inputRange: [-0.1, 0.1], outputRange: [7, -7] })) },
-          { scale: press.interpolate({ inputRange: [0, 1], outputRange: [1, 1.14] }) },
+          { translateX: Animated.add(along(0, way), pull.interpolate({ inputRange: [-0.1, 0.1], outputRange: [-8, 8] })) },
+          { scale: press.interpolate({ inputRange: [0, 1], outputRange: [1, 1.42] }) },
         ],
       },
+      white: { opacity: press.interpolate({ inputRange: [0, 0.7], outputRange: [1, 0], extrapolate: 'clamp' }) },
+      clear: { opacity: press.interpolate({ inputRange: [0, 0.5], outputRange: [0, 1], extrapolate: 'clamp' }) },
       sign: { transform: [{ scale: beat.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.9, 1, 1.16] }) }] },
     };
   });
   return (
-    <View style={styles.fader}>
-      <Text importantForAccessibility="no" accessibilityElementsHidden maxFontSizeMultiplier={1.1} style={styles.percent}>{`${percent}%`}</Text>
+    <View style={{ height: tall }}>
+      <Text importantForAccessibility="no" accessibilityElementsHidden numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.name, { top: Math.round(tall * 0.1) }]}>{look.says}</Text>
       <View
         accessible
         accessibilityRole="adjustable"
@@ -216,17 +244,17 @@ function Fader({ bar, look, tall }: { bar: Bar; look: Look; tall: number }) {
           bar.onEnd();
         }}
         {...bar.handlers}
-        style={[styles.column, { height: tall + 20 }]}
+        style={styles.touch}
       >
-        <View pointerEvents="none" style={{ width: 60, height: tall }}>
-          {[0, 1, 2, 3, 4].map((i) => (
-            <View key={i} style={[styles.mark, { top: KNOB / 2 + (way * i) / 4 }]} />
-          ))}
-          <View style={[styles.groove, { height: tall }]}>
-            <Animated.View style={[styles.full, { height: tall }, moves.fill]} />
+        <View pointerEvents="none" style={{ width: track, height: KNOB.height }}>
+          <View style={styles.track}>
+            <Animated.View style={[styles.full, { width: track }, moves.fill]} />
           </View>
           <Animated.View style={[styles.knob, moves.knob]}>
-            <View style={styles.line} />
+            <Animated.View style={[StyleSheet.absoluteFill, moves.clear]}>
+              <Glass round={KNOB.height / 2} strong />
+            </Animated.View>
+            <Animated.View style={[StyleSheet.absoluteFill, styles.white, moves.white]} />
           </Animated.View>
         </View>
       </View>
@@ -234,17 +262,15 @@ function Fader({ bar, look, tall }: { bar: Bar; look: Look; tall: number }) {
         accessible={false}
         importantForAccessibility="no-hide-descendants"
         testID={`${look.name} sign`}
-        hitSlop={{ top: 4, bottom: 8 }}
         onPress={() => {
           bar.toggle();
           bar.onEnd();
         }}
-        style={styles.under}
+        style={styles.sign}
       >
         <Animated.View style={moves.sign}>
-          <Ionicons name={sign} size={22} color="#FFFFFF" />
+          <Ionicons name={sign} size={20} color="#FFFFFF" />
         </Animated.View>
-        <Text numberOfLines={1} maxFontSizeMultiplier={1.05} style={styles.name}>{look.name}</Text>
       </Pressable>
     </View>
   );
@@ -256,7 +282,7 @@ const MODES: { name: string; sign: IconName }[] = [
   { name: 'Silent', sign: 'notifications-off' },
 ];
 
-/** Ring, Vibrate or Silent: the white part slides to the one that is chosen. */
+/** Ring, Vibrate or Silent: a lighter piece of glass slides to the one that is chosen. */
 function Modes({ at, wide, onPick }: { at: number; wide: number; onPick: (mode: number) => void }) {
   const one = (wide - 8) / MODES.length;
   const [slides] = useState(() => new Animated.Value(at));
@@ -267,12 +293,13 @@ function Modes({ at, wide, onPick }: { at: number; wide: number; onPick: (mode: 
     return () => move.stop();
   }, [at, slides]);
   return (
-    <View accessibilityRole="radiogroup" style={[styles.glass, styles.modes, { width: wide }]}>
+    <View accessibilityRole="radiogroup" style={[styles.modes, { width: wide }]}>
+      <Glass round={25} />
       <Animated.View style={[styles.chosen, { width: one, transform: [{ translateX: Animated.multiply(slides, one) }] }]} />
       {MODES.map((m, i) => (
         <Pressable key={m.name} accessibilityRole="radio" accessibilityLabel={m.name} accessibilityState={{ checked: i === at }} onPress={() => i !== at && onPick(i)} style={styles.mode}>
-          <Ionicons name={m.sign} size={17} color={i === at ? '#15161B' : '#FFFFFF'} />
-          <Text numberOfLines={1} maxFontSizeMultiplier={1.1} style={[styles.modeName, i === at && styles.dark]}>{m.name}</Text>
+          <Ionicons name={m.sign} size={17} color="#FFFFFF" />
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.1} style={styles.modeName}>{m.name}</Text>
         </Pressable>
       ))}
     </View>
@@ -282,14 +309,14 @@ function Modes({ at, wide, onPick }: { at: number; wide: number; onPick: (mode: 
 /** What the sound comes out of, where a Bluetooth device is joined. */
 const Device = ({ name }: { name?: string | null }) => (
   <View style={styles.device}>
-    <Ionicons name={canPlay(name) ? 'bluetooth' : 'phone-portrait-outline'} size={15} color="rgba(255,255,255,0.8)" />
-    <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.told}>{`Playing on ${canPlay(name) ? name : 'this phone'}`}</Text>
+    <Ionicons name={canPlay(name) ? 'bluetooth' : 'phone-portrait-outline'} size={17} color="#FFFFFF" />
+    <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.told}>{`Playing on ${canPlay(name) ? name : 'this phone'}`}</Text>
   </View>
 );
 
 /**
- * Every loudness of the phone on one page, over the centre's own glass: a mixer with a slider for each (the owner chose it out of
- * four looks, 1 January: the bars with waves and coloured light looked cheap). It comes out of the volume bar that was held.
+ * Every loudness of the phone on one page of clear glass, a slider for each, as on the iPhone's Sounds page (the owner, 1 January:
+ * "I need the Iphone IOS 27 Model bars", then look 3, "Glass knobs"). It comes out of the volume bar that was held.
  * `away`: how far it is there, by which the page under it goes.
  */
 export function VolumeStage({ volumes, from, away, device, ringer, onChange, onEnd, onRinger, onLeave, onSettings, onClose }: {
@@ -353,11 +380,13 @@ export function VolumeStage({ volumes, from, away, device, ringer, onChange, onE
   const across = width > height && height < 560;
   const wide = Math.min(360, width - 40);
   const beside = 268;
-  const tall = Math.round(Math.max(110, Math.min(GROOVE, across ? height - 40 - ROUND : height - 48 - HEAD - ROUND - FOOT)));
-  const space = Math.max(0, height - HEAD - ROUND - FOOT - tall);
-  const top = across ? 0 : Math.max(28, Math.round(space * 0.36));
+  const room = height - PAD - (across ? 32 : 40 + HEAD + FOOT);
+  const tall = Math.floor(Math.max(54, Math.min(ROW, room / bars.length)));
+  const panelTall = bars.length * tall + PAD;
+  const space = Math.max(0, height - HEAD - panelTall - FOOT);
+  const top = across ? 0 : Math.max(28, Math.round(space * 0.3));
   // It grows out of the place of the held bar.
-  const middle = { x: across ? width / 2 - beside / 2 - 12 : width / 2, y: across ? height / 2 : top + HEAD + (tall + ROUND) / 2 };
+  const middle = { x: across ? width / 2 - beside / 2 - 12 : width / 2, y: across ? height / 2 : top + HEAD + panelTall / 2 };
   const [drift] = useState(() => (from ? { x: (from.x + from.width / 2 - middle.x) * 0.3, y: (from.y + from.height / 2 - middle.y) * 0.3 } : { x: 0, y: 44 }));
   const [there] = useState(() => {
     const goes = (first: number) => come.interpolate({ inputRange: [0, 1], outputRange: [first, 0] });
@@ -375,23 +404,23 @@ export function VolumeStage({ volumes, from, away, device, ringer, onChange, onE
 
   const heading = (
     <Animated.View pointerEvents="none" style={[styles.head, { width: across ? beside : wide }, there.head]}>
-      <Text accessibilityRole="header" maxFontSizeMultiplier={1.2} style={styles.title}>Sound</Text>
       <Device name={device} />
     </Animated.View>
   );
   const panel: ReactNode = (
-    <Animated.View key={`${width}-${height}`} style={[styles.glass, styles.panel, { width: wide }, there.panel]}>
+    <Animated.View key={`${width}-${height}`} style={[styles.panel, { width: wide }, there.panel]}>
+      <Glass round={34} />
       {bars.map((bar) => (
-        <Fader key={bar.volume.name} bar={bar} look={LOOKS[bar.volume.name]} tall={tall} />
+        <Slider key={bar.volume.name} bar={bar} look={LOOKS[bar.volume.name]} wide={wide} tall={tall} />
       ))}
     </Animated.View>
   );
   const foot = (
     <Animated.View style={[styles.foot, there.foot]}>
       {ringer === undefined || !onRinger ? null : <Modes at={ringer} wide={across ? beside : wide} onPick={onRinger} />}
-      <Soft accessibilityRole="button" accessibilityLabel="Sound settings" onPress={() => leave(onSettings)} style={[styles.glass, styles.settings, { width: across ? beside : wide }]}>
+      <Soft accessibilityRole="button" accessibilityLabel="Sound settings" onPress={() => leave(onSettings)} style={styles.settings}>
+        <Glass round={22} />
         <Text maxFontSizeMultiplier={1.2} style={styles.settingsName}>Sound settings</Text>
-        <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.7)" />
       </Soft>
     </Animated.View>
   );
@@ -419,37 +448,44 @@ export function VolumeStage({ volumes, from, away, device, ringer, onChange, onE
   );
 }
 
-/** All of the panel but the groove, the heading with its space, and what stands under the panel. */
-const ROUND = 136;
-const HEAD = 76;
-const FOOT = 136;
+/** Above and below the sliders in the panel; what stands over the panel, and under it. */
+const PAD = 12;
+const HEAD = 44;
+const FOOT = 130;
 
 const styles = StyleSheet.create({
-  scrim: { backgroundColor: 'rgba(14,14,20,0.42)' },
-  glass: { backgroundColor: 'rgba(255,255,255,0.13)', borderWidth: StyleSheet.hairlineWidth * 2, borderColor: 'rgba(255,255,255,0.2)' },
+  scrim: { backgroundColor: 'rgba(14,14,20,0.36)' },
+  pane: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
+  rim: {
+    boxShadow:
+      'inset 1.2px 1.4px 1px -0.5px rgba(255,255,255,0.72), inset -1.2px -1.4px 1px -0.5px rgba(255,255,255,0.5), inset 0px 10px 16px -12px rgba(255,255,255,0.5), inset 0px -12px 18px -13px rgba(255,255,255,0.42)',
+  },
+  rimStrong: {
+    boxShadow:
+      'inset 0px 0px 0px 0.7px rgba(255,255,255,0.66), inset 0px 4px 5px -3.5px rgba(255,255,255,1), inset 0px -4px 5px -3.5px rgba(255,255,255,0.8), 0px 3px 10px rgba(0,0,0,0.26)',
+  },
   upright: { flex: 1, alignItems: 'center' },
   across: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 24 },
-  head: { height: HEAD, paddingLeft: 4 },
-  title: { color: '#FFFFFF', fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: -0.3 },
-  device: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 },
-  told: { flexShrink: 1, color: 'rgba(255,255,255,0.8)', fontSize: 14, lineHeight: 20 },
-  panel: { flexDirection: 'row', borderRadius: 32, paddingHorizontal: 7, paddingTop: 16, paddingBottom: 22 },
-  fader: { flex: 1, alignItems: 'center' },
-  percent: { color: '#FFFFFF', fontSize: 14, lineHeight: 20, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  column: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-  mark: { position: 'absolute', left: 8, width: 9, height: 1, backgroundColor: 'rgba(255,255,255,0.24)' },
-  groove: { position: 'absolute', left: 26, width: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.2)' },
-  full: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: '#FFFFFF' },
-  knob: { position: 'absolute', top: 0, left: 8, width: 44, height: KNOB, borderRadius: KNOB / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', boxShadow: '0px 2px 8px rgba(0,0,0,0.45)' },
-  line: { width: 16, height: 2, borderRadius: 1, backgroundColor: 'rgba(21,22,27,0.33)' },
-  under: { alignSelf: 'stretch', alignItems: 'center', gap: 4, paddingTop: 6 },
-  name: { color: 'rgba(255,255,255,0.9)', fontSize: 13, lineHeight: 18, fontWeight: '500', textAlign: 'center' },
-  foot: { alignItems: 'center', gap: 16, marginTop: 24 },
-  modes: { height: 48, borderRadius: 24, flexDirection: 'row', padding: 4 },
-  chosen: { position: 'absolute', top: 3, bottom: 3, left: 3, borderRadius: 20, backgroundColor: '#FFFFFF' },
+  head: { height: HEAD, alignItems: 'center' },
+  device: { flexDirection: 'row', alignItems: 'center', gap: 7, maxWidth: '100%' },
+  told: { flexShrink: 1, color: '#FFFFFF', fontSize: 15, lineHeight: 21, fontWeight: '600' },
+  panel: { paddingVertical: PAD / 2 },
+  name: { position: 'absolute', left: 22, right: 22, color: '#FFFFFF', fontSize: 14.5, lineHeight: 20, fontWeight: '600' },
+  // As tall as a finger, with the slider in its middle.
+  touch: { position: 'absolute', left: LEFT - 8, right: RIGHT - 14, bottom: 0, height: 44, paddingLeft: 8, justifyContent: 'center' },
+  track: { position: 'absolute', left: 0, right: 0, top: (KNOB.height - 6) / 2, height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.26)' },
+  full: { position: 'absolute', top: 0, bottom: 0, left: 0, backgroundColor: '#FFFFFF' },
+  knob: { position: 'absolute', top: 0, left: 0, ...KNOB },
+  white: { borderRadius: KNOB.height / 2, backgroundColor: '#FFFFFF', boxShadow: '0px 1px 6px rgba(0,0,0,0.34)' },
+  sign: { position: 'absolute', left: 8, bottom: 0, width: LEFT - 16, height: 44, alignItems: 'center', justifyContent: 'center' },
+  foot: { alignItems: 'center', gap: 18, marginTop: 20 },
+  modes: { height: 50, borderRadius: 25, flexDirection: 'row', padding: 4 },
+  chosen: {
+    position: 'absolute', top: 4, bottom: 4, left: 4, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.3)',
+    boxShadow: 'inset 0px 0px 0px 0.8px rgba(255,255,255,0.46), inset 0px 6px 8px -6px rgba(255,255,255,0.9), 0px 2px 8px rgba(0,0,0,0.18)',
+  },
   mode: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   modeName: { color: '#FFFFFF', fontSize: 14, lineHeight: 20, fontWeight: '600' },
-  dark: { color: '#15161B' },
-  settings: { height: 52, borderRadius: 26, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  settingsName: { color: '#FFFFFF', fontSize: 15, lineHeight: 21, fontWeight: '500' },
+  settings: { height: 44, borderRadius: 22, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center' },
+  settingsName: { color: '#FFFFFF', fontSize: 14.5, lineHeight: 20, fontWeight: '600' },
 });

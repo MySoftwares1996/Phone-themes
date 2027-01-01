@@ -13,7 +13,7 @@ Parked now: `film-1229.patch` (the owner's film of 1 Jan, 12:29 pm; the rest of 
 - **A reminder that sounds like an alarm says whose it is** (`Ringing.reminds`): the pill said "An alarm is ringing" with the clock's icon though a to-do app was heard. Its icon, words and buttons now; Stop takes its notification away, which ends the sound.
 - **The next wallpaper in a call of the theme's own Phone app** (`HomeWallpaper.ownCall`): what is still due is hung then too.
 
-Preview out, no answer yet: volume bars as on the iPhone (`preview/volume-iphone`; the owner, 1 Jan: "Not like this, I need the Iphone IOS 27 Model bars"). The Mixer (`VolumeStage.tsx`, the owner's "4. Mixer is fine") went out by air before that.
+**Sent by air on 1 Jan: the Sound page with glass knobs** (`VolumeStage.tsx`; `preview/volume-iphone`, look 3, the owner: "Not like this, I need the Iphone IOS 27 Model bars", then "3 Glass knobs"): a slider on its side for each sound in one pane of clear glass; held, the knob turns from white into a drop of clear glass. It took the place of the Mixer ("4. Mixer is fine"), which had gone out by air some minutes before. Four sounds, as in the preview; its switch "Alarm bar too" was off and is not built.
 
 Before: `recents-taps.patch` went into the APK of 1 Jan (second one of that day), with the three-button key in the Taskbar window, a group of messages that stays when its first one is cleared, and no time in the pill while the recorder counts down.
 
