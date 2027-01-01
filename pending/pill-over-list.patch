@@ -1,0 +1,13 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
+index 4c0af6e..c664a58 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
+@@ -1548,6 +1548,8 @@ internal object RecentApps : RecentsView.Owner {
+   /** This window lies over the phone's three buttons too: on the one for recent apps a tap is that button, pressed once more. */
+   override fun beside(x: Float, y: Float) {
+     val own = service
++    // The black pill with something in it, a call above all, lies over the list but hears no finger there: its card opens, as anywhere else.
++    OwnScreens.strip?.takeIf { it.press(x, y) }?.let { return it.tap(x) }
+     if (own != null && HomeEdge.onKey(own, x, y)) pressed(own) else leave()
+   }
+ 
