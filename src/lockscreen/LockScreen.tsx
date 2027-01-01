@@ -270,13 +270,17 @@ function Region({
   );
 }
 
-/** The little blue name on a part that can be tapped in the editor. */
-function Tag({ children }: { children: string }) {
-  return (
-    <View pointerEvents="none" style={styles.tag}>
-      <Text style={styles.tagText}>{children}</Text>
+/**
+ * The little blue name on a part that can be tapped in the editor. `above`: over the part, not on its edge: the small clock is
+ * hardly larger than its name, which broke in two there and hid the time.
+ */
+function Tag({ children, above }: { children: string; above?: boolean }) {
+  const tag = (
+    <View pointerEvents="none" style={[styles.tag, !above && styles.tagOn]}>
+      <Text numberOfLines={1} style={styles.tagText}>{children}</Text>
     </View>
   );
+  return above ? <View pointerEvents="none" style={styles.tagAbove}>{tag}</View> : tag;
 }
 
 /** The time in another city, written the phone's own way. */
@@ -1380,7 +1384,7 @@ function LockPage({
   // In the editor the date is a part of its own to tap, and is there to tap even while hidden.
   const dateLine = edit ? (
     <Pressable accessibilityRole="button" accessibilityLabel="Edit date" onPress={edit.onDate} style={[styles.dateEdit, together && config.date !== 'hidden' && styles.beside]}>
-      <Tag>Date</Tag>
+      <Tag above={config.style === 'small'}>Date</Tag>
       {config.date === 'hidden' ? <Text style={styles.countText}>DATE HIDDEN</Text> : infoLine}
     </Pressable>
   ) : (
@@ -1529,7 +1533,7 @@ function LockPage({
                   clock={
                     edit ? (
                       <Pressable accessibilityRole="button" accessibilityLabel="Font and colour" onPress={edit.onClock} style={[styles.clockEdit, together && styles.beside]}>
-                        <Tag>Clock</Tag>
+                        <Tag above={config.style === 'small'}>Clock</Tag>
                         {clock}
                       </Pressable>
                     ) : (
@@ -1698,7 +1702,9 @@ const styles = StyleSheet.create({
   dateEdit: { alignSelf: 'center', minWidth: 200, alignItems: 'center', marginVertical: 6, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.65)' },
   // Clock and date side by side, each in a frame no larger than itself.
   beside: { alignSelf: 'center', minWidth: 0, marginVertical: 0, paddingVertical: 10, paddingHorizontal: 10 },
-  tag: { position: 'absolute', top: -10, right: 10, zIndex: 1, backgroundColor: '#0A84FF', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 2 },
+  tag: { backgroundColor: '#0A84FF', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 2 },
+  tagOn: { position: 'absolute', top: -10, right: 10, zIndex: 1 },
+  tagAbove: { position: 'absolute', top: -24, left: -40, right: -40, zIndex: 1, alignItems: 'center' },
   tagText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
   clockEdit: { alignSelf: 'stretch', alignItems: 'center', borderRadius: 20, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.65)', backgroundColor: 'rgba(255,255,255,0.07)', paddingVertical: 8 },
   cornerAdd: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', backgroundColor: 'transparent' },

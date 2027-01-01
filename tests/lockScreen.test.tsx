@@ -1,5 +1,6 @@
 import { act, create } from 'react-test-renderer';
 import { createElement } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { shared as mockFake } from './helpers';
 
@@ -193,6 +194,26 @@ test('the editor saves each choice at once', async () => {
   await tap(tree, 'Right');
   await tap(tree, 'Calculator');
   expect(loadLock()).toMatchObject({ left: 'timer', right: 'calculator' });
+});
+
+test('on the small clock the names of its parts lie over their boxes, on one line', async () => {
+  const names = async (style: 'small' | 'big') => {
+    saveLock({ ...DEFAULT_LOCK, style });
+    const tree = await draw(createElement(LockEditor, { onClose: () => {} }));
+    return ['Date', 'Clock'].map((name) => {
+      // The one on the part itself: the button at the foot of the page is called "Clock" too, but is no tag.
+      const word = tree.root.findAll((n) => typeof n.type === 'string' && n.props.children === name && StyleSheet.flatten(n.props.style)?.fontSize === 13 && StyleSheet.flatten(n.props.style)?.fontWeight === '700')[0];
+      expect(word.props.numberOfLines).toBe(1);
+      for (let n = word.parent; n; n = n.parent) {
+        const at = StyleSheet.flatten(n.props.style);
+        if (at?.position === 'absolute') return { top: at.top, wider: (at.left ?? 0) < 0 };
+      }
+      return null;
+    });
+  };
+  // Its box is hardly larger than the name, which broke in two there and hid the time.
+  expect(await names('small')).toEqual([{ top: -24, wider: true }, { top: -24, wider: true }]);
+  expect(await names('big')).toEqual([{ top: -10, wider: false }, { top: -10, wider: false }]);
 });
 
 test('no more than five widgets: the others wait until one is taken off', async () => {
