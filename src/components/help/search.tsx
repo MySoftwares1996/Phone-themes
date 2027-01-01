@@ -62,6 +62,7 @@ const ENTRIES: (OwnSetting | Here)[] = [
   { title: 'Night routine', words: 'sleep bedtime do not disturb dim dark wake up', page: 'night', icon: 'moon', tint: TINTS.violet, where: HOME, needs: 'night' },
   { title: 'Work screen', words: 'office hours saturday', page: 'work', icon: 'briefcase', tint: TINTS.teal, where: HOME },
   { title: 'Widgets', words: 'add glass style dark photos', page: 'widgets', icon: 'grid', tint: TINTS.orange, where: THEME },
+  { title: 'Widget stack', words: 'smart stack several swipe right one first', page: 'widgets', icon: 'layers', tint: TINTS.violet, where: 'Widgets' },
   { title: 'Money card', words: 'bank spent spending expense budget limit rupees upi payments widget', page: 'money', icon: 'wallet', tint: TINTS.green, where: 'Widgets', needs: 'messages' },
   { title: 'Lock screen', words: 'clock font face date hindi telugu glass neon colour color wallpaper shuffle torch camera customize', page: 'lock', icon: 'lock-closed', tint: TINTS.violet, where: THEME, needs: 'lock' },
   { title: 'Clock style', words: 'font face large time customize', page: 'lock', icon: 'time', tint: TINTS.dark, where: LOCK, needs: 'lock' },

@@ -380,7 +380,10 @@ export function WidgetSettings({ onAdd }: { onAdd: () => void }) {
           />
         )}
       </Card>
-      <Footer>To move or remove a widget, touch and hold it on the home screen.</Footer>
+      <Card icons>
+        <KeptSwitch name="stackRight" title="Right one first" subtitle="A widget stack turns by itself: music while it plays, weather in the morning, your next event" icon="layers" tint={TINTS.violet} />
+      </Card>
+      <Footer>To move or remove a widget, touch and hold it on the home screen. “Stack” there puts several in one place: swipe up or down to turn them.</Footer>
     </>
   );
 }

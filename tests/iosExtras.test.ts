@@ -6,7 +6,7 @@ import { PANEL_CLEAR_MAX, readHomeOptions } from '../src/settings/homeOptions';
 const found = (query: string, has?: Parameters<typeof findSettings>[1]) => findSettings(query, has).map((e) => e.title);
 
 test('settings search needs every typed word', () => {
-  expect(found('bank')).toEqual(['Bank mode']);
+  expect(found('bank')).toEqual(['Bank mode', 'Money card']);
   expect(found('lock torch')).toEqual(['Lock screen']);
   expect(found('   ')).toEqual([]);
   expect(found('zzz')).toEqual([]);
@@ -14,7 +14,7 @@ test('settings search needs every typed word', () => {
 
 test('settings search puts what is called that before what only has to do with it', () => {
   expect(found('notification')).toEqual(['Lock screen notifications', 'Notification Center', 'Notification history', 'Notification icons']);
-  expect(found('wallpaper')).toEqual(['Wallpaper', 'Lock screen']);
+  expect(found('wallpaper')).toEqual(['Wallpaper', 'Live weather', 'Lock screen']);
   expect(found('battery')).toEqual(['Battery percentage', 'Battery size', 'Bluetooth battery', 'iPhone status bar', 'Charging', 'Phone check']);
 });
 

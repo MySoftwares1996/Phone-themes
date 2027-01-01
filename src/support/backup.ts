@@ -36,6 +36,7 @@ const KEYS: Record<string, Shape> = {
   recentsLocked: 'list',
   fastScreen: 'word',
   oneHandPull: 'word',
+  stackRight: 'word',
   liveWeather: 'word',
   moneyHide: 'word',
 };
@@ -71,6 +72,7 @@ const NAMES: Record<string, string> = {
   recentsLocked: 'recent apps',
   fastScreen: 'screen speed switch',
   oneHandPull: 'one-hand pull switch',
+  stackRight: 'widget stack switch',
   liveWeather: 'live weather switch',
   moneyHide: 'money card switch',
 };
@@ -115,7 +117,7 @@ export function makeBackup(now: Date): Backup {
   };
   Object.keys(KEYS).forEach(keep);
   const layout = layoutOf(data.homeWidgets);
-  for (const w of layout) {
+  for (const w of layout.flatMap((x) => [x, ...(x.stack ?? [])])) {
     const note = `note:${w.id}`;
     keep(note);
     if (w.type === 'photos' && data[note]) data[note] = JSON.stringify({ ...readTurns(json(data[note], {})), ids: [] });
@@ -210,7 +212,7 @@ export function applyBackup({ data, left = [] }: Backup) {
       write(key, JSON.stringify(next));
     } else write(key, data[key]);
   }
-  const photos = new Set(saved.filter((w) => w.type === 'photos').map((w) => `note:${w.id}`));
+  const photos = new Set(saved.flatMap((w) => [w, ...(w.stack ?? [])]).filter((w) => w.type === 'photos').map((w) => `note:${w.id}`));
   for (const key of Object.keys(data)) {
     if (!NOTE.test(key)) continue;
     // Those that this phone still has are shown again.

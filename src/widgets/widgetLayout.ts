@@ -42,6 +42,8 @@ export type PlacedWidget = {
   label?: string;
   /** Another app's widget in the Clear style: how its words are kept readable; unset turns dark words light. */
   words?: 'panel' | 'app';
+  /** More widgets in the same place: a swipe up or down turns to them. */
+  stack?: PlacedWidget[];
 };
 
 export const WIDGET_INFO: Record<
@@ -345,7 +347,7 @@ function elsewhere(of: string, same: (w: PlacedWidget) => boolean) {
   return LAYOUTS.some((l) => {
     if (l === of) return false;
     try {
-      return (JSON.parse(LauncherKit?.getSetting(keyOf(l)) || '[]') as PlacedWidget[]).some(same);
+      return (JSON.parse(LauncherKit?.getSetting(keyOf(l)) || '[]') as PlacedWidget[]).some((w) => same(w) || !!w.stack?.some(same));
     } catch {
       return false;
     }
@@ -378,7 +380,7 @@ export function useWidgetLayout(of = '') {
 
   /** For good: what was written in it goes, and another app's widget gives its id back to Android. */
   const forget = useCallback((w: PlacedWidget) => {
-    if (!elsewhere(of, (x) => x.id === w.id)) LauncherKit?.setSetting(`note:${w.id}`, '');
+    for (const one of [w, ...(w.stack ?? [])]) if (!elsewhere(of, (x) => x.id === one.id)) LauncherKit?.setSetting(`note:${one.id}`, '');
     if (w.hostId != null && !elsewhere(of, (x) => x.hostId === w.hostId)) LauncherKit?.removeHostedWidget(w.hostId);
   }, [of]);
 

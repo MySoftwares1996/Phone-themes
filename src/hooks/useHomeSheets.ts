@@ -16,6 +16,7 @@ import { reach } from '../reach';
 import { readAhead, showRecents } from '../recents';
 import { pullDown } from '../systemPanels';
 import { isWidgetEditing } from '../widgets/editState';
+import { stackHeld } from '../widgets/stackTouch';
 
 /** How far (fraction of screen height) or fast a swipe must go to open. */
 const DISTANCE = 0.1;
@@ -202,7 +203,7 @@ class HomeGestures {
       // Capture phase: wins even when the swipe starts on an app icon.
       // The direction is decided here: PanResponder resets dx/dy to 0 at grant.
       onMoveShouldSetPanResponderCapture: (_, g) => {
-        if (isWidgetEditing() || popupOpen() || drawer.isOpen || !isVertical(g)) return false;
+        if (isWidgetEditing() || stackHeld() || popupOpen() || drawer.isOpen || !isVertical(g)) return false;
         // g.x0 is only filled in at grant (it is 0 here), so the start point
         // is worked out from where the finger is now minus how far it moved.
         const startX = g.moveX - g.dx;

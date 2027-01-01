@@ -6,6 +6,8 @@ import { PopIn } from '../design/PopIn';
 import { Popup, popupOpen } from '../design/Popup';
 import { WIDGET_STYLES } from '../settings/homeOptions';
 import { useLauncherSettings } from '../settings/LauncherSettings';
+import { canStack, MOST, stackable, withStack } from './stack';
+import { Stacked } from './Stacked';
 import { type ComponentProps, type ReactNode, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -430,7 +432,7 @@ function EditableWidget({
       {...(editing ? drag.body : undefined)}
     >
       <Animated.View pointerEvents={through} style={{ width, height, transform: [{ scale }, { rotate: dragging ? '0deg' : rotate }] }}>
-        <WidgetView
+        <Stacked
           widget={widget}
           width={width}
           height={height}
@@ -494,10 +496,45 @@ function EditableWidget({
 
 // ---------- Widget menu (size, move, remove) ----------
 
+/** What shares the widget's place: a tap puts one in or takes it out. */
+function StackChoices({ widget, onStack }: { widget: PlacedWidget; onStack: (type: WidgetType) => void }) {
+  const inside = [widget.type, ...(widget.stack ?? []).map((s) => s.type)];
+  const full = inside.length >= MOST;
+  // Those in the place first, in their order.
+  const [order] = useState(() => [...inside.slice(1), ...stackable(widget.size).filter((t) => !inside.includes(t))]);
+  return (
+    <View style={styles.stack}>
+      <Text style={ui.item}>Stack</Text>
+      <Text style={ui.body}>{inside.length > 1 ? 'Swipe the widget up or down to turn to the others.' : 'Put more widgets in this place, and swipe to turn to them.'}</Text>
+      <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} style={styles.stackRow} contentContainerStyle={styles.stackList}>
+        {order.map((t) => {
+          const on = inside.includes(t);
+          const { name, icon, color } = WIDGET_INFO[t];
+          return (
+            <Pressable key={t} accessibilityRole="checkbox" accessibilityLabel={`${name} in this place`} accessibilityState={{ checked: on, disabled: full && !on }} disabled={full && !on} onPress={() => onStack(t)} style={[styles.stackItem, full && !on && ui.segmentOff]}>
+              <View style={[styles.stackSign, { backgroundColor: on ? color : ink.a(0.08) }]}>
+                <Ionicons name={icon as IconName} size={20} color={on ? TEXT : ink.text} />
+                {on && (
+                  <View style={styles.stackTick}>
+                    <Ionicons name="checkmark" size={11} color={TEXT} />
+                  </View>
+                )}
+              </View>
+              <Text numberOfLines={1} style={ui.label}>
+                {name}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
 const STYLE_LABEL = { glass: 'Glass', solid: 'Solid', clear: 'Clear' };
 
 /** About how tall the menu of a widget is. */
-const MENU_TALL = 300;
+const MENU_TALL = 420;
 
 function WidgetMenu({
   widget,
@@ -509,8 +546,11 @@ function WidgetMenu({
   onRemove,
   onArrange,
   onWords,
+  onStack,
   onClose,
 }: {
+  /** One more widget into this one's place, or out of it. */
+  onStack: (type: WidgetType) => void;
   onWords: (words: PlacedWidget['words']) => void;
   /** Into edit mode, to drag widgets about; missing when already there. */
   onArrange?: () => void;
@@ -587,6 +627,7 @@ function WidgetMenu({
             </>
           )}
           {widget.type === 'worldclock' && <CityChoices />}
+          {canStack(widget) && <StackChoices widget={widget} onStack={onStack} />}
           {line(
             'Style',
             <Segmented<(typeof WIDGET_STYLES)[number]>
@@ -966,25 +1007,46 @@ export const WidgetsPage = memo(function WidgetsPage({
       clearTimeout(timer);
       if (undone.current === removed.w.id) return;
       forget(removed.w);
-      if (removed.w.type === 'photos') tidyWidgetPhotos(removed.w.id);
+      for (const w of [removed.w, ...(removed.w.stack ?? [])]) if (w.type === 'photos') tidyWidgetPhotos(w.id);
     };
   }, [removed, forget]);
 
+  /** One more widget into the place of `w`, or out of it; one with something written in it asks first. */
+  const turnStack = (w: PlacedWidget, type: WidgetType) => {
+    const out = w.stack?.find((s) => s.type === type);
+    const turn = () => {
+      layout.change((list) => list.map((x) => (x.id === w.id ? withStack(x, type, `w${Date.now().toString(36)}`) : x)));
+      if (!out) return;
+      if (holdsWriting(out.id)) setDeleted((ids) => [...ids, out.id]);
+      forget(out);
+      if (type === 'photos') tidyWidgetPhotos(out.id);
+    };
+    if (!out || !holdsWriting(out.id)) return turn();
+    setMenuFor(null);
+    askToConfirm({
+      title: `Take ${WIDGET_INFO[type].name} out of the stack?`,
+      body: type === 'photos' ? 'Your photos stay in the gallery.' : 'What you wrote in it will be deleted.',
+      action: 'Take out',
+      onYes: turn,
+    });
+  };
+
   /** Takes a widget off; one with something written in it asks first, as that goes with it. */
   const removeWidget = (w: PlacedWidget) => {
+    const written = [w, ...(w.stack ?? [])].some((x) => holdsWriting(x.id));
     const remove = () => {
       // What was written in it, or another app's widget, is gone with it: Cancel cannot bring those back.
-      if (holdsWriting(w.id) || w.hostId != null) setDeleted((ids) => [...ids, w.id]);
+      if (written || w.hostId != null) setDeleted((ids) => [...ids, w.id]);
       undone.current = null;
       setRemoved({ w, at: layout.widgets.indexOf(w) });
       layout.remove(w.id);
       setMenuFor(null);
     };
-    if (!holdsWriting(w.id)) return remove();
+    if (!written) return remove();
     setMenuFor(null);
     askToConfirm({
-      title: `Remove the ${WIDGET_INFO[w.type].name} widget?`,
-      body: w.type === 'photos' ? 'Your photos stay in the gallery.' : 'What you wrote in it will be deleted.',
+      title: w.stack?.length ? 'Remove all widgets in this place?' : `Remove the ${WIDGET_INFO[w.type].name} widget?`,
+      body: w.type === 'photos' && !w.stack?.length ? 'Your photos stay in the gallery.' : 'What you wrote in it will be deleted.',
       action: 'Remove',
       onYes: remove,
     });
@@ -1003,7 +1065,7 @@ export const WidgetsPage = memo(function WidgetsPage({
     setRemoved(null);
     // Another app's widget added since gives its place back to Android.
     for (const w of layout.widgets) if (w.hostId != null && !before.some((b) => b.id === w.id)) LauncherKit?.removeHostedWidget(w.hostId);
-    layout.change(() => before.filter((w) => !deleted.includes(w.id)));
+    layout.change(() => before.filter((w) => !deleted.includes(w.id)).map((w) => (w.stack?.some((s) => deleted.includes(s.id)) ? { ...w, stack: w.stack.filter((s) => !deleted.includes(s.id)) } : w)));
     setEditing(false);
   };
 
@@ -1195,6 +1257,7 @@ export const WidgetsPage = memo(function WidgetsPage({
           onMove={(by) => layout.move(menuWidget.id, by)}
           onRemove={() => removeWidget(menuWidget)}
           onWords={(words) => layout.setWords(menuWidget.id, words)}
+          onStack={(type) => turnStack(menuWidget, type)}
           onArrange={
             editing
               ? undefined
@@ -1303,6 +1366,12 @@ const styles = StyleSheet.create({
   menuName: { width: 62 },
   menuActions: { flexDirection: 'row', justifyContent: 'space-between' },
   menuAction: { flex: 1, alignItems: 'center', gap: 6 },
+  stack: { gap: 2 },
+  stackRow: { marginHorizontal: -16, marginTop: 8 },
+  stackList: { paddingHorizontal: 12, gap: 2 },
+  stackItem: { width: 72, alignItems: 'center', gap: 5 },
+  stackSign: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  stackTick: { position: 'absolute', right: -3, top: -3, width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: '#30B352' },
   menuCircle: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
 
 
