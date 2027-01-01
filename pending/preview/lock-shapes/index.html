@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Lock screen notification shapes</title>
+<meta name="claude:search" content="A touchable preview of a phone lock screen with glass notification cards. Tap a number to see the same notifications in another shape: round ends, soft cards, round icons, one panel, large cards, or as they are now. Three wallpapers to try each shape on.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Shrikhand&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14100f);--ink:light-dark(#1d1413,#f6eeec);--soft:light-dark(#6a5a57,#b9a9a5);--red:#b3322d;--line:light-dark(#e6dad7,#3a2d2a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1040px;margin:auto;padding:20px 16px 110px;display:grid;gap:24px}
+h1{font:800 clamp(30px,8vw,46px)/1.05 Figtree,system-ui,sans-serif;margin:0}
+h2{font:800 22px/1.2 Figtree,system-ui,sans-serif;margin:0 0 6px}
+p{margin:0;max-width:60ch}.soft{color:var(--soft)}
+.top{display:grid;gap:10px}
+.show{display:grid;gap:22px;justify-items:center}
+#frame{position:relative;border-radius:44px;overflow:hidden;box-shadow:0 0 0 7px #0c0a0a,0 24px 60px rgba(0,0,0,.28)}
+#phone{width:360px;height:791px;position:relative;transform-origin:0 0;color:#fff;font:600 15px/1.25 Figtree,system-ui,sans-serif;overflow:hidden;text-shadow:0 1px 3px rgba(0,0,0,.35);user-select:none}
+#wall,#wall svg{position:absolute;inset:0;width:100%;height:100%}
+.glass{background:rgba(38,20,30,.26);-webkit-backdrop-filter:blur(13px) saturate(1.25);backdrop-filter:blur(13px) saturate(1.25);position:relative}
+.glass::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;border:1.2px solid rgba(255,255,255,.62);border-right-color:rgba(255,255,255,.4);border-bottom-color:rgba(255,255,255,.72)}
+.at{position:absolute}.bar{left:16px;right:14px;top:14px;display:flex;justify-content:space-between;font-size:14px}
+#clock{left:0;right:0;top:74px;text-align:center;font:400 66px/1 Shrikhand,Figtree,serif;font-style:normal;color:rgba(228,238,236,.82);-webkit-text-stroke:1px rgba(255,255,255,.8)}
+#date{left:0;right:0;top:148px;text-align:center;font-size:16px}
+#head{top:183px;display:flex;justify-content:space-between;align-items:center;height:36px}
+.chip{display:flex;align-items:center;gap:6px;padding:0 14px;height:34px;border-radius:17px;font-size:14px}
+#list{top:222px}
+.card{display:flex;align-items:center;text-align:left}
+.card svg,.card i{flex:none}
+.say{flex:1}.say b{display:flex;gap:8px;justify-content:space-between;font-weight:600}.say b span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.say b span+span{font-weight:400;font-size:13px;opacity:.92;white-space:nowrap}.say small{display:block;font-size:13.5px;font-weight:400;opacity:.95;margin-top:1px}
+.edge{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.point::after{display:none}
+.round{width:56px;height:56px;border-radius:28px;display:grid;place-items:center;bottom:24px}
+#up{left:0;right:0;bottom:20px;text-align:center;font-size:14px}
+.ends{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:12px}
+.ends button{all:unset;cursor:pointer;align-self:start;border-radius:16px;overflow:hidden;border:2px solid var(--line);display:block}
+.ends button[aria-pressed=true]{border-color:var(--red)}
+.ends .bit{height:104px;position:relative;overflow:hidden;background:linear-gradient(160deg,#7f948c,#a8433b)}
+.ends .bit>div{position:absolute;left:14px;transform-origin:0 50%;top:50%;color:#fff}
+.ends button>span{display:block;padding:8px 12px 10px;font-weight:600;line-height:1.25}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:8px 12px calc(8px + env(safe-area-inset-bottom));display:flex;gap:6px;justify-content:center;z-index:5}
+nav button,.walls button{font:600 16px Figtree,system-ui,sans-serif;min-height:44px;min-width:44px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+nav button[aria-pressed=true],.walls button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+button:focus-visible{outline:3px solid #4a90e2;outline-offset:2px}
+.walls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.words{display:grid;gap:14px;align-content:start;width:100%}
+#what{min-height:96px}
+@media(min-width:820px){.show{grid-template-columns:auto 1fr;gap:44px;justify-items:start;align-items:start}.walls{justify-content:flex-start}.ends{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style></head><body><main>
+<div class="top"><h1>Lock screen notification shapes</h1>
+<p>Tap a number below. The phone shows the same notifications in that shape. Nothing in your app has changed yet.</p></div>
+<div class="show"><div id="frame"><div id="phone" role="img" aria-label="Lock screen with notifications in the chosen shape"></div></div>
+<div class="words"><div id="what" aria-live="polite"><h2></h2><p></p></div>
+<div class="walls" id="walls" role="group" aria-label="Wallpaper"></div>
+<div class="ends" id="ends" role="group" aria-label="The left end of each shape, close up"></div>
+<p class="soft">The apps and words on the phone are samples.</p></div></div>
+</main><nav id="nav" role="group" aria-label="Shape"></nav>
+<script>{
+const S=[
+{n:'Now',t:'Now: pointed ends',p:'The corners are rounder than the card is high, so each end comes to a point. That is the fault in your picture.',h:55,r:'32px / 27.5px',pad:14,ic:36,ir:9,gap:12,m:15,v:7},
+{n:'1',t:'1: clean round ends',p:'The same card as today, with true half-circle ends. The app sign moves a little to the right, so it no longer touches the curve.',h:56,r:'28px',pad:19,ic:34,ir:9,gap:12,m:15,v:7},
+{n:'2',t:'2: soft cards, as on iPhone',p:'My pick. Soft corners, and the corner of the app sign follows the corner of the card, with the same space on every side.',h:60,r:'22px',pad:11,ic:38,ir:11,gap:12,m:14,v:6},
+{n:'3',t:'3: round ends, round app signs',p:'Half-circle ends with a round app sign set exactly into them. The space round the sign is the same everywhere.',h:56,r:'28px',pad:8,ic:40,ir:20,gap:12,m:15,v:7},
+{n:'4',t:'4: one glass panel',p:'All notifications on one pane with thin lines between them. Calm, and it fits the most.',h:56,r:'0',pad:14,ic:36,ir:10,gap:12,m:14,v:7,one:26},
+{n:'5',t:'5: large cards',p:'Larger signs and words, easier to read from afar. Two fewer fit on the screen.',h:72,r:'26px',pad:13,ic:46,ir:13,gap:13,m:14,v:5,big:1}];
+const N=[['Messages','1 notification','1m ago','#34c759','M12 4c5 0 9 3 9 7s-4 7-9 7c-1 0-2 0-3-.4L5 20l1-3.600C4 15 3 13 3 11c0-4 4-7 9-7z'],
+['Photos','2 notifications','17m ago','#f5f5f7','F'],['Phone','1 notification','18m ago','#30b94d','M6 3l3 5-2 2c1 3 4 6 7 7l2-2 5 3c0 2-2 3-4 3C10 21 3 14 3 7c0-2 1-4 3-4z'],
+['Calendar','1 notification','18m ago','#ff3b30','M5 5h14v3H5zM5 10h14v9H5z'],['Mail','3 notifications','25m ago','#0a84ff','M3 6h18l-9 7zM3 8.500l9 7 9-7V18H3z'],
+['Music','1 notification','36m ago','#fa2d55','M9 5l10-2v12a3 3 0 1 1-2-2.800V7l-6 1.200V17a3 3 0 1 1-2-2.800z'],['Notes','1 notification','36m ago','#ffb300','M5 3h14v18H5zM8 8h8v1.500H8zM8 12h8v1.500H8z'],['Clock','1 notification','1h ago','#1c1c1e','M12 3a9 9 0 1 0 .01 0zM11.200 7h1.600v5l3.500 2-.8 1.400-4.300-2.500z']];
+const sign=(a,s,r)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" style="border-radius:${r}px;background:${a[3]}">${a[4]=='F'?['#fbbc04','#ea4335','#4285f4','#34a853'].map((c,i)=>`<path d="M12 12V5.500a3.250 3.250 0 0 1 0 6.500z" fill="${c}" transform="rotate(${i*90} 12 12) translate(0 -.6)"/>`).join(''):`<g transform="translate(4.300 4.300) scale(.64)"><path fill="#fff" fill-rule="evenodd" d="${a[4]}"/></g>`}</svg>`;
+const words=(a,b)=>`<div class="say"><b style="${b?'font-size:16.500px':''}"><span>${a[0]} · ${a[1]}</span><span>${a[2]}</span></b><small style="${b?'font-size:15px;margin-top:3px':''}">Unlock to see ${a[1][0]=='1'?'it':'them'}</small></div>`;
+const arc=w=>`M32 0H${w-32}A32 32 0 0 1 ${w-.32} 27.500A32 32 0 0 1 ${w-32} 55H32A32 32 0 0 1 .32 27.500A32 32 0 0 1 32 0Z`;
+const card=(s,a,i,w=330)=>`<div class="card ${s.one?'':'glass'} ${s.n=='Now'?'point':''}" style="height:${s.h}px;padding:0 ${s.pad+(s.one||s.n=='2'||s.big?3:5)}px 0 ${s.pad}px;gap:${s.gap}px;border-radius:${s.one?0:s.r};${s.one&&i?'box-shadow:inset 0 1px rgba(255,255,255,.22)':''}">${sign(a,s.ic,s.ir)}${words(a,s.big)}${s.n=='Now'?`<svg class="edge" viewBox="0 0 ${w} 55"><path d="${arc(w)}" fill="none" stroke="rgba(255,255,255,.72)" stroke-width="1.300"/></svg>`:''}</div>`;
+const W=[['Garden',`<defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="#c5ced0"/><stop offset=".4" stop-color="#9fb0ab"/><stop offset=".56" stop-color="#c25049"/><stop offset="1" stop-color="#8c2a2a"/></linearGradient></defs><rect width="360" height="791" fill="url(#g)"/>`,(r)=>{let o='';for(let i=0;i<230;i++){const x=r()*360,y=r()*r()*330,l=x>110&&x<215&&y>60;if(!l)o+=`<ellipse cx="${x}" cy="${y}" rx="${6+r()*12}" ry="${3+r()*5}" fill="${['#33483a','#4a6045','#6d7c4a','#26382f'][i%4]}" transform="rotate(${r()*180} ${x} ${y})"/>`}return o+'<path d="M0 470C90 420 260 420 360 455V500C240 470 110 470 0 505z" fill="#5d6d70" opacity=".8"/><path d="M0 620C120 590 250 590 360 615" stroke="#e58a80" stroke-width="5" opacity=".5" fill="none"/><path d="M0 700C130 670 260 672 360 690" stroke="#f0b0a6" stroke-width="2" opacity=".5" fill="none"/>'}],
+['Bright',`<defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="#8fc7ee"/><stop offset=".5" stop-color="#f4dfc0"/><stop offset="1" stop-color="#e7b98a"/></linearGradient></defs><rect width="360" height="791" fill="url(#g)"/>`,()=>'<circle cx="270" cy="330" r="46" fill="#fff3cf"/><path d="M0 470C80 420 150 440 220 470S330 500 360 470V791H0z" fill="#d99a62"/><path d="M0 560C100 510 200 560 360 530V791H0z" fill="#c47f4b"/><path d="M0 680C130 620 230 690 360 640V791H0z" fill="#a8643a"/>'],
+['Night',`<defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="#0c1230"/><stop offset="1" stop-color="#31245a"/></linearGradient></defs><rect width="360" height="791" fill="url(#g)"/>`,(r)=>{let o='';for(let i=0;i<90;i++)o+=`<circle cx="${r()*360}" cy="${r()*560}" r="${.4+r()}" fill="#fff" opacity="${.3+r()*.6}"/>`;return o+'<path d="M0 560l70-90 60 70 80-120 90 130 60-60V791H0z" fill="#1b1740"/><path d="M0 650l90-70 90 80 80-70 100 80V791H0z" fill="#120f2c"/>'}]];
+const rnd=()=>{let s=7;return()=>(s=(s*16807)%2147483647)/2147483647};
+let at=2,wall=0;const $=i=>document.getElementById(i);
+const draw=()=>{const s=S[at],L=`left:${s.m}px;right:${s.m}px`,now=at==0,rows=N.slice(0,s.v).map((a,i)=>card(s,a,i)).join('');
+$('phone').innerHTML=`<div id="wall"><svg viewBox="0 0 360 791" preserveAspectRatio="none">${W[wall][1]+W[wall][2](rnd())}</svg></div>
+<div class="at bar"><span>8:41</span><span>5G&nbsp; 67%</span></div><div class="at" id="clock">8:41</div><div class="at" id="date">Fri, 1 Jan &nbsp; Partly cloudy 23°</div>
+<div class="at" id="head" style="${L}"><span style="padding-left:${now?6:4}px">Notifications · 8</span><span class="chip glass" style="${now?'margin-right:6px':''}">Clear all &nbsp;✕</span></div>
+<div class="at" id="list" style="${L}"><div style="display:grid;gap:${s.one?0:8}px;${s.one?`border-radius:${s.one}px;overflow:hidden`:''}" class="${s.one?'glass':''}">${rows}</div>
+<div style="display:flex;justify-content:flex-end;margin-top:9px${now?';margin-right:6px':''}"><span class="chip glass">${8-s.v} more &nbsp;⌄</span></div></div>
+<div class="at round glass" style="left:40px"><svg width="26" height="26" viewBox="0 0 24 24"><path fill="#fff" d="M15 2l7 7-3 2-6-6zM12 6l6 6-3 1-7 8a2 2 0 0 1-3 0l-2-2a2 2 0 0 1 0-3l8-7z"/></svg></div>
+<div class="at round glass" style="right:40px"><svg width="26" height="26" viewBox="0 0 24 24"><path fill="#fff" fill-rule="evenodd" d="M8 5l1.500-2h5L16 5h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM12 8a4.500 4.500 0 1 0 .01 0z"/></svg></div>
+<div class="at" id="up">Swipe up to unlock</div>`;
+document.querySelector('#what h2').textContent=s.t;document.querySelector('#what p').textContent=s.p;
+for(const b of document.querySelectorAll('[data-i]'))b.setAttribute('aria-pressed',b.dataset.i==at);
+for(const b of document.querySelectorAll('[data-w]'))b.setAttribute('aria-pressed',b.dataset.w==wall)};
+$('nav').innerHTML=S.map((s,i)=>`<button data-i="${i}" id="look-${i}">${s.n}</button>`).join('');
+$('walls').innerHTML=W.map((w,i)=>`<button data-w="${i}" id="wall-${i}">${w[0]}</button>`).join('');
+$('ends').innerHTML=S.map((s,i)=>`<button data-i="${i}" id="end-${i}"><div class="bit"><div style="width:360px;margin-top:${-s.h/2}px;transform:scale(1.25)">${s.one?`<div class="glass" style="border-radius:${s.one}px;overflow:hidden;margin-top:0">${card(s,N[0],0)}${card(s,N[2],1)}</div>`:card(s,N[0],0,360)}</div></div><span>${s.t}</span></button>`).join('');
+document.addEventListener('click',e=>{const b=e.target.closest('[data-i],[data-w]');if(!b)return;if(b.dataset.i)at=+b.dataset.i;else wall=+b.dataset.w;draw();if(b.id.startsWith('end-'))$('frame').scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
+const fit=()=>{const k=Math.min(1,(document.querySelector('main').clientWidth-46)/360);$('phone').style.transform=`scale(${k})`;$('frame').style.width=360*k+'px';$('frame').style.height=791*k+'px'};
+addEventListener('resize',fit);fit();draw();
+}</script></body></html>
