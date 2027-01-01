@@ -1,0 +1,49 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+index 1c85d26..06f7218 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
+@@ -42,7 +42,9 @@ import android.view.accessibility.AccessibilityWindowInfo
+ import android.view.inspector.WindowInspector
+ import androidx.annotation.RequiresApi
+ import java.lang.ref.WeakReference
++import java.util.concurrent.CountDownLatch
+ import java.util.concurrent.Executors
++import java.util.concurrent.TimeUnit
+ import kotlin.math.abs
+ import kotlin.math.ceil
+ import kotlin.math.sqrt
+@@ -1131,14 +1133,22 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+   @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+   private fun lay(rows: Bitmap, over: List<Pair<View, Float>>, from: Rect): Boolean {
+     val canvas = Canvas(rows)
+-    var all = true
+     for ((v, dim) in over) {
+       if (dim > 0) canvas.drawColor(Color.argb((255 * dim).toInt(), 0, 0, 0))
+       val its = Bitmap.createBitmap(rows.width, rows.height, Bitmap.Config.ARGB_8888)
+       val ask = PixelCopy.Request.Builder.ofWindow(v).setSourceRect(from).setDestinationBitmap(its).build()
+-      PixelCopy.request(ask, { it.run() }) { if (it.status == PixelCopy.SUCCESS) canvas.drawBitmap(its, 0f, 0f, null) else all = false }
++      // Android only takes the wish and goes on, the picture comes a moment later. Not waited for, the light page behind a dark
++      // sheet was taken for what is seen now and then, and the words of the bar turned dark on it.
++      val came = CountDownLatch(1)
++      var good = false
++      PixelCopy.request(ask, { it.run() }) {
++        good = it.status == PixelCopy.SUCCESS
++        came.countDown()
++      }
++      if (!came.await(LAY_MS, TimeUnit.MILLISECONDS) || !good) return false
++      canvas.drawBitmap(its, 0f, 0f, null)
+     }
+-    return all
++    return true
+   }
+ 
+   // ---- The centres: still what is behind them, blurred, under their own tint ----
+@@ -1802,6 +1812,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+     /** A bar that a swipe brought back stays about four seconds. */
+     private const val BACK_MS = 5000L
+     private const val PAGE_GAP_MS = 90L
++    /** So long the picture of a sheet over the page is waited for; later than that it is looked again. */
++    private const val LAY_MS = 700L
+     private const val GAZE_MS = 180L
+     /** What a centre lies over is looked at no more often than this. */
+     private const val REAR_MS = 900L
