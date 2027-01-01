@@ -19,9 +19,11 @@ import { addPhotos, hang, hangAlone, hangApart, hangPhoto, hangSeveral, joinPhot
 import { CHOICES, nameOf, Tile } from '../../wallpaper/tiles';
 import { changeTurns, isPhoto, PACE_NAMES, PACES, useUnlocks, type Turns } from '../../wallpaper/turns';
 import { WALLPAPERS } from '../../wallpaper/wallpapers';
+import { useWeather } from '../../widgets/useWidgetData';
 import { Segments } from '../Segments';
 import { askChoice } from './choice';
 import { HomeMini } from './minis';
+import { KeptSwitch } from './service';
 import { ACCENT, Card, DIM, Heading, INK, Row, SwitchRow, TINTS } from './ui';
 
 const WHERE = ['both', 'home', 'lock'] as const;
@@ -51,6 +53,8 @@ export function WallpaperSettings() {
   const hasLock = !!LauncherKit?.supportsLockScreen?.();
   const [where, setWhere] = useState<Where>(hasLock ? 'both' : 'home');
   const now = useMinute();
+  // Asked for the place only when it is switched on here.
+  const weather = useWeather(false);
   useUnlocks();
   const { cell, tile } = gridOf(useWindowDimensions().width);
   const home = backdropOf(settings, now);
@@ -200,6 +204,7 @@ export function WallpaperSettings() {
         </View>
       </View>
       <Card icons>
+        <KeptSwitch name="liveWeather" title="Live weather" subtitle="Soft rain, clouds or sun on the home screen, as it is outside" icon="rainy" tint={TINTS.cyan} onTurned={(on) => on && weather.request()} />
         {!!LauncherKit?.setPhoneWallpaper && (
           <SwitchRow title="Also the phone’s wallpaper" subtitle="Seen on the way home. May change the phone’s colours" icon="phone-portrait" tint={TINTS.blue} value={settings.phoneWallpaper} onValueChange={(phoneWallpaper) => update({ phoneWallpaper })} />
         )}

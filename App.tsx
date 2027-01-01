@@ -45,6 +45,7 @@ import { tellPhoneWallpaper } from './src/wallpaper/phone';
 import { hideRecentsForHome, showRecentsForPhone, tellRecentsGround, useRecentsOpen } from './src/recents';
 import { setRecentsInPlace } from './src/recentsInPlace';
 import { runBackLayer, useBackLayer } from './src/backStack';
+import { LiveWeather } from './src/wallpaper/LiveWeather';
 import { reach, useReachGoes, useReachOpen } from './src/reach';
 import { front } from './src/dialer/native';
 import { front as messagesInFront } from './src/messages/native';
@@ -270,6 +271,7 @@ function HomeScreen() {
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, stepped.wallpaper]}>
           <Animated.View style={[StyleSheet.absoluteFill, stepBack.wallpaper]}>
             <HomeBackdrop picture={picture} photo={photo} soft />
+            <LiveWeather seen={widgetsShown && !helpOpen && !searchOpen && !panel && !recentsOpen} sheet={drawerController} />
           </Animated.View>
         </Animated.View>
         {/* Touch and hold on the empty space around the Search button and the bottom icons opens Settings too. */}

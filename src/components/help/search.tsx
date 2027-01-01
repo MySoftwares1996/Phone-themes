@@ -42,6 +42,7 @@ const MOVEMENT = 'Movement and touch';
 const ENTRIES: (OwnSetting | Here)[] = [
   { title: 'Wallpaper', words: 'background photo picture day night festival phone colours colors several multiple change slideshow', page: 'wallpaper', icon: 'image', tint: TINTS.cyan, where: THEME },
   { title: 'Themes', words: 'theme settings look screens', page: 'theme', icon: 'color-palette', tint: TINTS.purple },
+  { title: 'Live weather', words: 'rain clouds sun snow stars animated wallpaper moving', page: 'wallpaper', icon: 'rainy', tint: TINTS.cyan, where: 'Wallpaper' },
   { title: 'Ready themes', words: 'colours colors style look one tap', page: 'themes', icon: 'color-palette', tint: TINTS.purple, where: THEME },
   { title: 'Light or dark', words: 'appearance mode automatic', here: () => <LightOrDark /> },
   { title: 'Movement and touch', words: 'animation smooth soft slow fast speed quick', page: 'movement', icon: 'sparkles', tint: TINTS.pink, where: THEME },
