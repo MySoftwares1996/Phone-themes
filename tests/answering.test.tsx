@@ -1,12 +1,13 @@
 // Between "Answer" and the call the network may take seconds, in which the phone goes on saying that it rings: the page tells of the answer.
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-const mockPhone = { hears: {} as Record<string, (v: unknown) => void>, answers: 0, fails: false };
+const mockPhone = { hears: {} as Record<string, (v: unknown) => void>, answers: 0, fails: false, front: null as string | null };
 const mockRings = { state: 2, number: '5550001', name: 'Asha', simLabel: null, connectTimeMs: 0 };
 jest.mock('../src/dialer/native', () => ({
   CALL_STATE: { RINGING: 2, ACTIVE: 4 },
   ROUTE: {},
   quiet: () => {},
+  front: () => mockPhone.front,
   onFront: () => () => {},
   onNative: (event: string, hear: (v: unknown) => void) => void (mockPhone.hears[event] = hear),
   Native: {
@@ -29,7 +30,7 @@ const mockStyle = { call_style: 0 };
 const mockPref = (name: string) => (name === 'call_style' ? mockStyle.call_style : 0);
 jest.mock('../src/dialer/prefs', () => ({ usePrefs: () => ({ get: (name: string) => mockPref(name) }), getPref: (name: string) => mockPref(name) }));
 
-import { answerCall, useCallState } from '../src/dialer/calls';
+import { answerCall, callCovers, useCallState } from '../src/dialer/calls';
 import { Ringing } from '../src/dialer/incall/Ringing';
 
 const Page = () => {
@@ -58,7 +59,7 @@ test('an answer is told of at once, and can be given again when it did not conne
   expect(mockPhone.answers).toBe(1);
   expect(words(tree)).toContain('Connecting…');
   expect(words(tree)).not.toContain('Incoming call');
-  await act(async () => jest.advanceTimersByTime(6100));
+  await act(async () => jest.advanceTimersByTime(15_100));
   expect(words(tree)).toContain('Incoming call');
   await act(async () => tree.unmount());
 });
@@ -88,5 +89,17 @@ test('the button that accepts goes the same way', async () => {
   await act(async () => press().props.onPress());
   expect(words(tree)).toContain('Connecting…');
   expect(press().props.disabled).toBe(true);
+  await act(async () => tree.unmount());
+});
+
+test('what lies under the call’s page asks the phone for nothing meanwhile', async () => {
+  const tree = await rings();
+  expect(callCovers()).toBe(true);
+  await phone('callState', { ...mockRings, state: 4 });
+  mockPhone.front = 'incall';
+  expect(callCovers()).toBe(true);
+  // In the pill, and the page of something else in front.
+  mockPhone.front = null;
+  expect(callCovers()).toBe(false);
   await act(async () => tree.unmount());
 });

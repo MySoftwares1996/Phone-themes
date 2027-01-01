@@ -88,6 +88,68 @@ index 16e185a..6213ba3 100644
          }
      }
  }
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt
+index 6d685ea..7ec2eb6 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/ControlCenterModule.kt
+@@ -35,8 +35,16 @@ import expo.modules.kotlin.Promise
+ import expo.modules.kotlin.exception.Exceptions
+ import expo.modules.kotlin.modules.Module
+ import expo.modules.kotlin.modules.ModuleDefinition
++import java.util.concurrent.Callable
++import java.util.concurrent.Executors
++import java.util.concurrent.Future
++import java.util.concurrent.TimeUnit
++import java.util.concurrent.TimeoutException
+ import kotlin.math.roundToInt
+ 
++/** So long the app waits for the phone's state at the most. */
++private const val WAITS_MS = 200L
++
+ /**
+  * The Control Center inside the launcher: the changes a normal app is allowed to make, the phone's state, and the
+  * history, rules and reminders. What Android keeps to itself is opened in Android's own Settings, never imitated.
+@@ -61,6 +69,21 @@ class ControlCenterModule : Module() {
+ 
+   private fun torchCamera(): String? = torchId
+ 
++  private val asks = Executors.newSingleThreadExecutor { Thread(it, "pt-state") }
++  /** The question that is out. A change made meanwhile needs a new one. */
++  private var asked: Future<Map<String, Any?>>? = null
++  @Volatile private var known: Map<String, Any?>? = null
++
++  /**
++   * The phone's state, or what it was last where the phone does not answer at once. While a call rings or connects, its sound and
++   * its telephone part may take seconds for an answer, and all of the app waited with it: "Answer" did nothing meanwhile.
++   */
++  private fun soon(): Map<String, Any?> {
++    val run = asked?.takeIf { !it.isDone } ?: asks.submit(Callable { state().also { known = it } }).also { asked = it }
++    val before = known ?: return run.get()
++    return try { run.get(WAITS_MS, TimeUnit.MILLISECONDS) } catch (e: TimeoutException) { known ?: before }
++  }
++
+   override fun definition() = ModuleDefinition {
+     Name("ControlCenter")
+ 
+@@ -76,13 +99,16 @@ class ControlCenterModule : Module() {
+     }
+ 
+     OnDestroy {
++      asks.shutdown()
+       torchCallback?.let { runCatching { camera.unregisterTorchCallback(it) } }
+     }
+ 
+-    Function("getState") { state() }
++    Function("getState") { soon() }
++    /** Whether the torch is lit: Android has told it, nothing has to be asked. */
++    Function("torchLit") { torchOn }
+ 
+     /** "ok", "needs_write", "needs_dnd", "dnd_elsewhere" or "failed": it says truthfully whether it happened. */
+-    Function("set") { name: String, value: Double -> set(name, value) }
++    Function("set") { name: String, value: Double -> set(name, value).also { asked = null } }
+ 
+     Function("openPage") { page: String -> open(pages(page)) }
+ 
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
 index e46d67e..8b40130 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
@@ -331,6 +393,26 @@ index 0f58f0f..29f269d 100644
    private var callAsleep = false
    private fun isCall(activity: Activity) = activity.javaClass.simpleName == "InCallActivity"
  
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentsView.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentsView.kt
+index 6478c96..506e664 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentsView.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentsView.kt
+@@ -731,10 +731,12 @@ internal class RecentsView(context: Context, private val owner: Owner, private v
+           if (onPill) { onPill = false; press.go(1f) }
+           way = if (abs(dy) > abs(dx) * 1.15f && held != null && placeOf(held!!).second < 0.6f && picking == null) Way.CARD else Way.ROW
+           if (way == Way.CARD) owner.nears()
+-          // From where it is now: no jump by the way the finger had to go first.
+-          downX = x
+-          downY = y
++          // No jump by the way the finger had to go first. What is beyond that was a quick pull that a busy phone told of in one
++          // step: it counts, or a card pulled down to be unlocked stayed locked.
++          downX += dx.coerceIn(-SLOP, SLOP)
++          downY += dy.coerceIn(-SLOP, SLOP)
+           from = scroll.x
++          if (way == Way.CARD) pull(held!!, y - downY) else row(x - downX)
+         } else if (way == Way.ROW) row(x - downX)
+         else if (way == Way.CARD) held?.let { pull(it, y - downY) }
+       }
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt
 index f253678..10dac99 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt
@@ -344,3 +426,22 @@ index f253678..10dac99 100644
      private const val CALL_GOES_ON = 2
      private const val BANNER_MS = 5000L
      private const val OVER_MS = 3000L
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusReadings.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusReadings.kt
+index 3a589e4..6356918 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusReadings.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusReadings.kt
+@@ -87,8 +87,12 @@ class StatusReadings(private val context: Context, private val changed: (StatusN
+     override fun onReceive(c: Context?, intent: Intent?) {
+       if (intent?.action == Intent.ACTION_BATTERY_CHANGED) battery(intent)
+       if (intent?.action == Intent.ACTION_TIME_TICK) {
+-        // Another SIM carries the data from now on.
+-        if (sims() != watched) part("signal") { watchSignal() }
++        // Another SIM carries the data from now on. The part of the phone that is asked may be busy with a call: not on the thread
++        // that draws.
++        asks.execute {
++          val here = sims()
++          main.post { if (here != watched && undo.isNotEmpty()) part("signal") { watchSignal() } }
++        }
+         if (!typeWatched) mobileType()
+         if (now.device > -2) device()
+       }

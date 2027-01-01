@@ -77,6 +77,7 @@ import { WallpaperInk } from './ink';
 import { LockBackdrop, LockFront, useHang, wallpaperOf } from './LockWallpaper';
 import { GlassOver, GlassPlate, useLiquid } from './LiquidGlass';
 import { clockSizeWith, clockWidthWith, LockClock, LockDate, Together, type ClockLook } from './LockClock';
+import { callCovers } from '../dialer/calls';
 import { front } from '../dialer/native';
 import { focusPicture, useFocus } from '../focus';
 import { front as messagesInFront } from '../messages/native';
@@ -128,7 +129,7 @@ const tap = () => feel('tap');
 
 function readTorch() {
   try {
-    return !!controlCenter?.getState().torch;
+    return controlCenter?.torchLit?.() ?? !!controlCenter?.getState().torch;
   } catch {
     return false;
   }
@@ -1175,8 +1176,9 @@ function LockPage({
   useEffect(() => {
     if (!hasTorch) return;
     // Android sends the app no word when the torch changes (from Control Center, say): it is looked at now and then.
-    const id = setInterval(() => AppState.currentState !== 'background' && setTorch(readTorch()), 3000);
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && setTorch(readTorch()));
+    const look = () => AppState.currentState !== 'background' && !callCovers() && setTorch(readTorch());
+    const id = setInterval(look, 3000);
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && look());
     return () => {
       clearInterval(id);
       sub.remove();

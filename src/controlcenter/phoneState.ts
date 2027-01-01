@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
+import { callCovers } from '../dialer/calls';
 import { controlCenter, type PhoneState } from './native';
 import { turning } from './row';
 
@@ -38,7 +39,7 @@ export function readPhone() {
 
 function subscribe(hear: () => void) {
   heard.add(hear);
-  timer ??= setInterval(() => AppState.currentState !== 'background' && !turning.now && readPhone(), 1000);
+  timer ??= setInterval(() => AppState.currentState !== 'background' && !turning.now && !callCovers() && readPhone(), 1000);
   // What is on show was read the last time: right after the first picture it is read again. All of it asked of the phone
   // before that picture, a centre came later by as long as the phone took to answer.
   if (heard.size === 1) {

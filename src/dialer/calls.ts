@@ -1,5 +1,5 @@
 import {useEffect, useState, useSyncExternalStore} from 'react';
-import {AudioState, CALL_STATE, CallUi, EndedCall, Native, onNative, quiet} from './native';
+import {AudioState, CALL_STATE, CallUi, EndedCall, front, Native, onNative, quiet} from './native';
 
 /** When this recording began. Kept outside the screens, which Android may draw afresh during a call. */
 let recordingBegan = 0;
@@ -77,7 +77,7 @@ const subscribe = (changed: () => void) => {
 const now = () => heard;
 
 /** So long an answer may take to connect, as in a poor network, before it can be given once more. */
-const CONNECTS_MS = 6000;
+const CONNECTS_MS = 15_000;
 let waits: ReturnType<typeof setTimeout> | undefined;
 
 /** Answers the call that rings. */
@@ -97,6 +97,15 @@ export async function answerCall() {
 export const callIsOn = () => {
   listen();
   return heard.ui !== null;
+};
+
+/**
+ * Whether the call's page lies over everything else, or is about to. What is under it asks the phone for nothing then that may
+ * take long: the whole app waits for the answer, "Answer" and "End" as well.
+ */
+export const callCovers = () => {
+  listen();
+  return heard.ui?.state === CALL_STATE.RINGING || front() === 'incall';
 };
 
 /** Live call / audio / ended / recording state mirrored from the native CallManager. `sure`: the phone has answered since this screen is there. */

@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { LauncherKit } from '../modules/launcher-kit';
 import { controlCenter } from './controlcenter/native';
 import { whenCalm } from './design/calm';
+import { callCovers } from './dialer/calls';
 import { noted } from './support/errorLog';
 
 /** What was connected at the last look. */
@@ -38,14 +39,15 @@ export function useEarphones(active: boolean) {
     let looks = 0;
     // The name comes only with everything else the phone knows, which takes it long enough for a movement to stumble. Most
     // looks ask for the earphones' battery alone.
+    const away = () => AppState.currentState !== 'active' || callCovers();
     const glance = () => {
-      if (AppState.currentState !== 'active') return;
+      if (away()) return;
       const now = LauncherKit?.getBudsBattery?.();
       if (now !== battery || ++looks >= WHOLE) look();
       battery = now;
     };
     const look = () => {
-      if (AppState.currentState !== 'active') return;
+      if (away()) return;
       looks = 0;
       try {
         const { bluetooth, bluetoothName, bluetoothBattery } = controlCenter!.getState();

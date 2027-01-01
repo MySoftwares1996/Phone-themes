@@ -83,6 +83,8 @@ export type SetResult = 'ok' | 'needs_write' | 'needs_dnd' | 'dnd_elsewhere' | '
 
 type ControlCenterModule = {
   getState(): PhoneState;
+  /** Whether the torch is lit, without asking the phone for all the rest (APKs since 1 January 2027, evening). */
+  torchLit?(): boolean;
   set(name: string, value: number): SetResult;
   openPage(page: string): boolean;
   notificationAction(key: string, index: number, reply: string): boolean;

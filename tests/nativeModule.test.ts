@@ -24,7 +24,8 @@ const native = functions(launcherKotlin);
 // Native code that waits in pending/ for the next APK. The app knows its functions already.
 const parked = readdirSync(join(root, 'pending')).filter((f) => f.endsWith('.patch')).map((f) => readFileSync(join(root, 'pending', f), 'utf8')).join('\n');
 const parkedFor = (part: string) => parked.split(/^diff --git /m).filter((d) => d.split('\n')[0].includes(part)).join('\n').replace(/^[^+].*$/gm, '');
-const waiting = functions(parkedFor('modules/launcher-kit/')).filter((name) => !functions(kotlin).includes(name));
+const waitingControl = functions(parkedFor('ControlCenterModule.kt')).filter((name) => !functions(controlKotlin).includes(name));
+const waiting = functions(parkedFor('modules/launcher-kit/')).filter((name) => !functions(kotlin).includes(name) && !waitingControl.includes(name));
 
 test('the app declares exactly the functions the Android code has', () => {
   expect(native.length).toBeGreaterThan(20);
@@ -42,8 +43,9 @@ test('the phone’s log is read for the problem report and for nothing else', ()
 });
 
 test('what waits for the next APK is declared as something that can be missing', () => {
-  const maybe = all(declared, /^ {2}(\w+)\?\(/gm);
-  expect(waiting.filter((name) => !maybe.includes(name))).toEqual([]);
+  const maybe = (list: string) => all(list, /^ {2}(\w+)\?\(/gm);
+  expect(waiting.filter((name) => !maybe(declared).includes(name))).toEqual([]);
+  expect(waitingControl.filter((name) => !maybe(controlDeclared).includes(name))).toEqual([]);
 });
 
 test('so is what waits for the keyboard', () => {
@@ -55,7 +57,7 @@ test('so is what waits for the keyboard', () => {
 test('the Control Center declares exactly the functions its Android code has', () => {
   const native = functions(controlKotlin);
   expect(native.length).toBeGreaterThan(10);
-  expect(all(controlDeclared, /^ {2}(\w+)\(/gm)).toEqual(native);
+  expect(all(controlDeclared, /^ {2}(\w+)\??\(/gm).filter((name) => !waitingControl.includes(name))).toEqual(native);
 });
 
 test('every screen or service in the manifest exists in the Android code', () => {
