@@ -872,6 +872,9 @@ internal object RecentApps : RecentsView.Owner {
     main.postDelayed(makeReady, after)
   }
 
+  /** The battery or the minute is another one, and with it what a widget says: an old number was seen for a moment as the picture lay there. */
+  fun goesOn() { if (atHome()) rests(1500) }
+
   /** The App Library or Search lies over the home screen: no picture of that is "the home screen". */
   private var covered = false
   fun covered(yes: Boolean) {

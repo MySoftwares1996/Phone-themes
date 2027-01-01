@@ -1,6 +1,7 @@
 package expo.modules.launcherkit
 
 import android.app.Notification
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
@@ -10,6 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.AlarmClock
+import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import kotlin.math.abs
@@ -30,6 +32,9 @@ internal object Ringing {
   private const val TOGETHER_MS = 5000L
   private const val STILL_MS = 2500L
   private val CLOCK = Regex("clock|alarm|timer", RegexOption.IGNORE_CASE)
+  private val REMINDER = Regex("remind|todo|to_do|task|calendar|habit|routine|medic", RegexOption.IGNORE_CASE)
+  private val REMINDS = setOf(Notification.CATEGORY_REMINDER, Notification.CATEGORY_EVENT, Notification.CATEGORY_ALARM)
+  private val TALK = setOf(Notification.CATEGORY_CALL, Notification.CATEGORY_TRANSPORT, Notification.CATEGORY_MESSAGE, Notification.CATEGORY_EMAIL, Notification.CATEGORY_SOCIAL)
   val ENDS = Regex("\\b(dismiss|stop|silence|turn off|i.?m up)\\b", RegexOption.IGNORE_CASE)
 
   private val main = Handler(Looper.getMainLooper())
@@ -108,6 +113,22 @@ internal object Ringing {
       (!sbn.isClearable && (n.fullScreenIntent != null || CLOCK.containsMatchIn(sbn.packageName)))
   }
 
+  /**
+   * A reminder that sounds as an alarm: the channel of its notification says so, or the kind of it does. Without this the pill only
+   * said "An alarm is ringing" with the clock's icon, though a to-do app was heard (the owner's film of 1 January, 12:29 pm).
+   */
+  private fun reminds(sbn: StatusBarNotification): Boolean {
+    if (!on || abs(sbn.postTime - began) >= TOGETHER_MS || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+    val n = sbn.notification
+    val service = NotificationCenterService.instance ?: return false
+    if (sbn.packageName == service.packageName || n.category in TALK) return false
+    val rank = NotificationListenerService.Ranking()
+    val known = runCatching { service.currentRanking.getRanking(sbn.key, rank) }.getOrDefault(false)
+    // One that makes no sound by itself: its app may play one on its own, which only tells once nothing else has come.
+    if (known && rank.importance >= NotificationManager.IMPORTANCE_DEFAULT && rank.channel?.audioAttributes?.usage == AudioAttributes.USAGE_ALARM && rank.channel?.sound != null) return true
+    return alone && (n.category in REMINDS || REMINDER.containsMatchIn(sbn.packageName))
+  }
+
   private fun ends(n: Notification) = n.actions.orEmpty().any { it.title != null && ENDS.containsMatchIn(it.title) }
 
   /** The notification of what rings now. */
@@ -120,6 +141,7 @@ internal object Ringing {
     // It may only shake the phone: then it says so itself, with a screen of its own and a button that ends it.
     if (alarm && screen && !sbn.isClearable && ends(n)) return true
     if (!on) return false
+    if (reminds(sbn)) return true
     // One that still counts down is another one.
     if (n.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN) && n.`when` > System.currentTimeMillis() + 1000) return false
     if (n.flags and Notification.FLAG_INSISTENT != 0 || (screen && isAlarm(sbn))) return true

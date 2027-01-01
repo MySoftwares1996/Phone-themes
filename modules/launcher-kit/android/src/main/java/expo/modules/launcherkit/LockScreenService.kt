@@ -59,6 +59,7 @@ class LockScreenService : AccessibilityService() {
           runCatching { strip?.unlocked() }
           HomeEdge.soon()
         }
+        Intent.ACTION_TIME_TICK -> RecentApps.goesOn()
         Intent.ACTION_POWER_CONNECTED -> { runCatching { beside?.power(true) }; charging.show(true) }
         Intent.ACTION_POWER_DISCONNECTED -> { runCatching { beside?.power(false) }; charging.show(false) }
       }
@@ -143,6 +144,7 @@ class LockScreenService : AccessibilityService() {
     }.isSuccess
     if (!watching) watching = runCatching {
       val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+      filter.addAction(Intent.ACTION_TIME_TICK)
       filter.addAction(Intent.ACTION_POWER_CONNECTED)
       filter.addAction(Intent.ACTION_POWER_DISCONNECTED)
       filter.addAction(Intent.ACTION_SCREEN_ON)

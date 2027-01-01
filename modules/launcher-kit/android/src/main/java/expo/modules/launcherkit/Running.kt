@@ -348,7 +348,7 @@ internal class Running(private val context: Context, private val told: Told) {
     a.colour = if (recording) AppIcons.onBlack(RED) else if (rings) GREEN else colourOf(app, n)
     if (a.steps > 0 && a.who == null) a.who = n.smallIcon?.loadDrawable(context)?.takeIf { AppIcons.look(it).kind == AppIcons.Kind.SHAPE }?.let { Pic(AppIcons.silhouette(it, (17 * density).toInt())) }
     a.keys = if (recording && channel == "screen-recording") listOf(Act.Key("Stop", true) { ScreenRecordService.stop(context) })
-    else if (rings) ringKeys(n) else if (alarm) alarmKeys(n) else keysOf(n, call).ifEmpty { if (ongoing && recorder(sbn.packageName)) recorderKeys(sbn, a) else emptyList() }
+    else if (rings) ringKeys(n) else if (alarm) alarmKeys(sbn) else keysOf(n, call).ifEmpty { if (ongoing && recorder(sbn.packageName)) recorderKeys(sbn, a) else emptyList() }
     // A tap on the launcher's own recording stops it: only its button may.
     a.open = if (recording) null else ({ open(n, Copies.idOf(context, sbn.packageName, sbn.user)) })
     a.leads = n.contentIntent == null || Build.VERSION.SDK_INT < 31 || n.contentIntent.isActivity
@@ -519,10 +519,13 @@ internal class Running(private val context: Context, private val told: Told) {
   }
 
   /** Snooze, and at the end the one that stops it, red. */
-  private fun alarmKeys(n: Notification): List<Act.Key> {
-    val all = n.actions.orEmpty().filter { !it.title.isNullOrBlank() && it.actionIntent != null && it.remoteInputs.isNullOrEmpty() }
+  private fun alarmKeys(sbn: StatusBarNotification): List<Act.Key> {
+    val all = sbn.notification.actions.orEmpty().filter { !it.title.isNullOrBlank() && it.actionIntent != null && it.remoteInputs.isNullOrEmpty() }
     val end = all.firstOrNull { Ringing.ENDS.containsMatchIn(it.title) }
-    return all.filter { it !== end }.take(2).map { key(it.title.toString(), false, it.actionIntent) } + listOfNotNull(end?.let { key(it.title.toString(), true, it.actionIntent) })
+    val stop = end?.let { key(it.title.toString(), true, it.actionIntent) }
+      // A reminder sounds as long as its notification is there.
+      ?: if (sbn.isClearable) Act.Key("Stop", true) { NotificationCenterService.dismiss(sbn.key) } else null
+    return all.filter { it !== end }.take(2).map { key(it.title.toString(), false, it.actionIntent) } + listOfNotNull(stop)
   }
 
   /** An alarm sounds, and no notification says whose it is. */

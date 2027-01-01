@@ -50,6 +50,13 @@ internal object CallFlight {
   const val NIGHT = 0xFF061A33.toInt()
   /** So long after a page has come, or gone, the phone's own movement of it is over, whatever it was asked for. */
   private const val SETTLED = 460L
+  /**
+   * Home sooner than this after the call screen: it is on its way still, and goes on into the pill. Later, the phone has closed it in its
+   * own way already, or something else was in between (recent apps), and it would go a second time (the owner's film of 1 January, 12:29 pm).
+   */
+  private const val AT_ONCE = 240L
+  /** The sky of the page goes on: so often the picture of it is made anew, while it is in front. */
+  private const val ANEW = 5000L
   /** The caller's picture on the page, by the name it has in JavaScript. */
   private const val FACE = "call-face"
   /** What stands under the name there: how long the call has lasted. */
@@ -165,7 +172,11 @@ internal object CallFlight {
   private val early = Runnable {
     val screen = OwnScreens.front ?: return@Runnable
     val whole = screen.window?.peekDecorView() ?: return@Runnable
-    if (!over(screen) || busy || Build.VERSION.SDK_INT < 26 || whole.width <= 0 || whole.height < whole.width || !drawn(screen)) return@Runnable
+    if (!over(screen)) return@Runnable
+    next()
+    if (busy || Build.VERSION.SDK_INT < 26 || whole.width <= 0 || whole.height < whole.width || !drawn(screen)) return@Runnable
+    // At the ear the screen is off, and nobody will swipe.
+    if (screen.getSystemService(PowerManager::class.java)?.isInteractive != true) return@Runnable
     val line = lineOf(whole)
     runCatching {
       val copy = Bitmap.createBitmap(whole.width, whole.height, Bitmap.Config.ARGB_8888)
@@ -177,6 +188,7 @@ internal object CallFlight {
       }, main)
     }
   }
+  private fun next() { main.postDelayed(early, ANEW) }
   /** The call screen has come, or shows something else from now on. */
   fun changes() {
     main.removeCallbacks(early)
@@ -459,7 +471,7 @@ internal object CallFlight {
   private fun flies() {
     val now = SystemClock.uptimeMillis()
     val picture = shot ?: return
-    if (leftOne == null || now - leftAt > 700 || now - homeAt > 700 || busy || !may()) return
+    if (leftOne == null || homeAt - leftAt > AT_ONCE || now - leftAt > 700 || now - homeAt > 700 || busy || !may()) return
     leftOne = null
     shot = null
     goes()

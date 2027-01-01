@@ -77,10 +77,14 @@ object HomeWallpaper {
     }, STILL, SystemClock.uptimeMillis() + STILL_MS)
   }
 
-  /** Lit, unlocked, no call, and this launcher is the home screen. */
+  /** Lit, unlocked, no other app's call, and this launcher is the home screen. */
   private fun mayHangLit(context: Context) =
     context.getSystemService(PowerManager::class.java)?.isInteractive == true &&
-      context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked != true && !LockScreenActivity.inCall(context) && isHome(context)
+      context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked != true && (!LockScreenActivity.inCall(context) || ownCall(context)) && isHome(context)
+
+  /** A call in the theme's own Phone app: another wallpaper leaves its page as it is, and without one the picture before was seen on each way home from it. */
+  private fun ownCall(context: Context) =
+    runCatching { context.getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage == context.packageName }.getOrDefault(false)
 
   private fun due(context: Context): String? =
     prefs(context).getString("key", null)?.takeIf { it.isNotEmpty() && it != prefs(context).getString("set", null) && refusals < MOST_REFUSALS }
@@ -112,9 +116,9 @@ object HomeWallpaper {
     main.postAtTime({ if (mayHang(context)) worker.execute { hang(context); done() } else done() }, HANGS, SystemClock.uptimeMillis() + SETTLED_MS)
   }
 
-  /** The screen is still off, nobody is on the phone, and this is the phone's home screen. */
+  /** The screen is still off, no other app has a call, and this is the phone's home screen. */
   private fun mayHang(context: Context) =
-    context.getSystemService(PowerManager::class.java)?.isInteractive == false && !LockScreenActivity.inCall(context) && isHome(context)
+    context.getSystemService(PowerManager::class.java)?.isInteractive == false && (!LockScreenActivity.inCall(context) || ownCall(context)) && isHome(context)
 
   private fun isHome(context: Context) = runCatching {
     context.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == context.packageName

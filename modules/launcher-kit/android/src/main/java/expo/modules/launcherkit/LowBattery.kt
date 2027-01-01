@@ -20,6 +20,7 @@ class LowBattery(private val service: LockScreenService) : BroadcastReceiver() {
   private val main = Handler(Looper.getMainLooper())
   private val rule = LowRule()
   private val over = Runnable { put(0) }
+  private var last = -1
 
   override fun onReceive(c: Context?, intent: Intent?) {
     intent ?: return
@@ -27,6 +28,8 @@ class LowBattery(private val service: LockScreenService) : BroadcastReceiver() {
     val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
     if (level < 0 || scale <= 0) return
     val percent = level * 100 / scale
+    if (percent != last) RecentApps.goesOn()
+    last = percent
     when (rule.see(percent, intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0)) {
       LowRule.Say.NOW -> {
         since = SystemClock.elapsedRealtime()
