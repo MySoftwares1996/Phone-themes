@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { themed } from '../pixel/md';
 import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
-import { Animated, Linking, PermissionsAndroid, Pressable, type StyleProp, ToastAndroid, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Animated, AppState, Linking, PermissionsAndroid, Pressable, type StyleProp, ToastAndroid, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -246,6 +246,9 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
     }, hoped.id === 'record' ? RECORD_MS : HOPED_MS);
     return () => clearTimeout(timer);
   }, [cc, hoped]);
+  // The code scanner is waited for only while this page is on show.
+  const [scanner] = useState(() => new Later());
+  useEffect(() => () => scanner.off(), [scanner, shown]);
   const [row] = useState(() => given ?? new SwipeRow(1, false));
   const [ask, setAsk] = useState<Ask | null>(null);
   const [message, setMessage] = useState('');
@@ -504,12 +507,28 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
       }
       case 'timer':
         return void act('timer', 5, () => setMessage('A 5 minute timer has started in the clock app.'));
-      case 'scanQr':
-        return void cc.scanCodeAsync().then((text) => text && setSheet({ kind: 'scanned', text }), (e) => {
-          noted('controls')(e);
-          // Google's scanner won't run here: the phone's own camera reads codes too.
+      case 'scanQr': {
+        let opened = false;
+        const camera = () => {
+          scanner.off();
+          if (opened) return;
+          opened = true;
+          // The phone's own camera reads codes too.
           if (act('camera') === 'ok') setMessage('Point the camera at the code.');
-        });
+        };
+        // Where Google's services are switched off its scanner says nothing, ever. Once its page is in front, this one is not.
+        scanner.in(NO_SCANNER_MS, () => AppState.currentState === 'active' && camera());
+        return void cc.scanCodeAsync().then(
+          (text) => {
+            scanner.off();
+            if (text) setSheet({ kind: 'scanned', text });
+          },
+          (e) => {
+            noted('controls')(e);
+            camera();
+          },
+        );
+      }
       case 'makeQr':
       case 'clipboard':
       case 'note':
@@ -1038,10 +1057,24 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   );
 }
 
+/** Something to be done in a while, unless it is called off. */
+class Later {
+  private timer?: ReturnType<typeof setTimeout>;
+  in(ms: number, what: () => void) {
+    this.off();
+    this.timer = setTimeout(what, ms);
+  }
+  off() {
+    clearTimeout(this.timer);
+  }
+}
+
 /** So much later than the centre the pages beside it are made, in ms. */
 const BESIDE_MS = 600;
 /** How long a press may take in the phone's own quick settings before the page tells what the phone says again. */
 const HOPED_MS = 6000;
+/** Google's code scanner stands in front by then, on a slow phone too. */
+const NO_SCANNER_MS = 6000;
 /** The phone's recorder may count down first, and there is a second way to it. */
 const RECORD_MS = 12000;
 /** Android has a small pop-up with the switch in it for these. */

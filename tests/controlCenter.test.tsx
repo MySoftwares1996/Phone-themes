@@ -212,6 +212,43 @@ test('silent is skipped until it is allowed, and Wi-Fi is switched through quick
   expect(mockCalls).toContainEqual(['page', 'wifi']);
 });
 
+test('Scan QR on a phone where Google’s scanner never answers: the camera, once; never over the scanner’s own page', async () => {
+  const cc = jest.requireMock('../src/controlcenter/native').controlCenter;
+  const before = cc.scanCodeAsync;
+  const was = AppState.currentState;
+  const cameras = () => mockCalls.filter((c) => c[1] === 'camera').length;
+  let fails: (e: Error) => void = () => {};
+  cc.scanCodeAsync = () => new Promise((_, no) => void (fails = no));
+  for (const [state, times] of [['background', 0], ['active', 1]] as const) {
+    AppState.currentState = state;
+    mockCalls.length = 0;
+    await open();
+    await press('Scan QR');
+    await settle(4000);
+    expect(cameras()).toBe(0);
+    await settle(4000);
+    expect(cameras()).toBe(times);
+    act(() => r!.unmount());
+  }
+  // Left before it was given up: nothing opens over what the person went on to.
+  mockCalls.length = 0;
+  await open();
+  await press('Scan QR');
+  act(() => r!.unmount());
+  await settle(8000);
+  expect(cameras()).toBe(0);
+  // Told at once that it cannot: the camera at once, and no second time.
+  await open();
+  await press('Scan QR');
+  await act(async () => fails(new Error('no scanner')));
+  expect(cameras()).toBe(1);
+  expect(shows('Point the camera at the code.')).toBe(true);
+  await settle(8000);
+  expect(cameras()).toBe(1);
+  cc.scanCodeAsync = before;
+  AppState.currentState = was;
+});
+
 test('Screen record starts at a press and is lit at once; pressed again it stops', async () => {
   const cc = jest.requireMock('../src/controlcenter/native').controlCenter;
   const before = cc.getState;
