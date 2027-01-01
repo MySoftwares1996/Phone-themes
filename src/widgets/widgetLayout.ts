@@ -19,6 +19,7 @@ export type WidgetType =
   | 'countdown'
   | 'steps'
   | 'shortcuts'
+  | 'money'
   | 'android';
 export type WidgetSize = 'small' | 'medium' | 'large';
 /** Height chosen by hand, on top of the width (Half or Full): shorter, 1.5 times, or twice as tall. Unset is Normal. */
@@ -158,6 +159,13 @@ export const WIDGET_INFO: Record<
     color: '#30D158',
     sizes: ['small', 'medium'],
   },
+  money: {
+    name: 'Money',
+    description: 'What you spent this month, from your bank messages.',
+    icon: 'wallet',
+    color: '#30D158',
+    sizes: ['small', 'medium'],
+  },
   shortcuts: {
     name: 'App icons',
     description: 'Apps you added to the home screen.',
@@ -185,7 +193,7 @@ const STEP_FACTOR: Record<HeightStep, number> = { short: 0.6, tall: 1.5, double:
 export function stepsFor(type: WidgetType): HeightStep[] {
   // A row of icons is as tall as an icon and its name.
   if (type === 'shortcuts') return [];
-  return type === 'clock' || type === 'battery' || type === 'steps' || type === 'weight' || type === 'worldclock'
+  return type === 'clock' || type === 'battery' || type === 'steps' || type === 'weight' || type === 'worldclock' || type === 'money'
     ? ['short', 'tall']
     : ['short', 'tall', 'double'];
 }

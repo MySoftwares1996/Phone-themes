@@ -12,6 +12,7 @@ import { PhotosWidget } from './parts/photos';
 import { StepsWidget } from './parts/steps';
 import { CountdownWidget } from './parts/countdown';
 import { ShortcutsWidget } from './parts/shortcuts';
+import { MoneyWidget } from './parts/money';
 
 /** Drawn again only when something about it changes, not with each step of the page round it. */
 export const WidgetView = memo(function WidgetView(props: WidgetProps) {
@@ -57,6 +58,8 @@ function Widget(props: WidgetProps) {
       return <StepsWidget {...props} />;
     case 'shortcuts':
       return <ShortcutsWidget {...props} />;
+    case 'money':
+      return <MoneyWidget {...props} />;
     case 'android':
       return <HostedWidget {...props} />;
   }

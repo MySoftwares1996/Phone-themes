@@ -23,6 +23,7 @@ import { BlockedApps, HiddenWords, NotificationSettings } from './help/alerts';
 import { SearchBox } from './help/AppList';
 import { DialerPart, DialerSettings } from './help/dialer';
 import { ChargingSettings } from './help/charging';
+import { MoneySettings } from './help/money';
 import { ChoiceSheet } from './help/choice';
 import { EasyPlace, EasySettings, easyTitle } from './help/easy';
 import { NightSettings } from './help/night';
@@ -110,6 +111,7 @@ const PAGES: Record<SettingsPage, Page> = {
   short: { title: (at) => (at ? 'Short word' : 'New short word'), draw: (at) => <ShortWord at={at} /> },
   keyboard: { title: 'Keyboard', draw: () => <KeyboardSettings /> },
   messages: { title: 'Messages', draw: () => <MessageSettings /> },
+  money: { title: 'Money card', draw: () => <MoneySettings /> },
   charging: { title: 'Charging', draw: () => <ChargingSettings /> },
   check: { title: 'Phone check', draw: () => <SetupCheck /> },
   save: { title: 'Save and restore', draw: () => <SaveRestore /> },

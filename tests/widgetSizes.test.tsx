@@ -31,6 +31,11 @@ jest.mock('../src/widgets/personalData', () => {
   return { ...real, useStored: (_key: string, fallback: unknown) => [mockSays.stored ?? fallback, () => {}] };
 });
 
+jest.mock('../src/money/money', () => ({
+  useMoney: () => ({ state: 'reading', list: [], spent: 0, came: 0, today: 0, ...mockSays.money }),
+  useMoneySettings: () => ({ first: 1, limit: 0, hide: false, ...mockSays.moneySet }),
+}));
+
 import { GAP, heightFactor, ICON_ROW, MIN_UNIT, stepsFor, WIDGET_INFO, type HeightStep, type PlacedWidget, type WidgetType } from '../src/widgets/widgetLayout';
 import { WidgetView } from '../src/widgets/widgets';
 
@@ -76,6 +81,10 @@ const CASES: [string, WidgetType, Record<string, any>][] = [
   ['steps, not allowed', 'steps', { steps: { needsPermission: true } }],
   ['steps', 'steps', { steps: { count: 6234 } }],
   ['shortcuts', 'shortcuts', {}],
+  ['money, not allowed', 'money', { money: { state: 'ask' } }],
+  ['money', 'money', { money: { state: 'there', spent: 123456, came: 150000, today: 4320 } }],
+  ['money with a limit', 'money', { money: { state: 'there', spent: 46200, came: 50000, today: 320 }, moneySet: { limit: 50000 } }],
+  ['money, hidden', 'money', { money: { state: 'there', spent: 46200, came: 50000, today: 320 }, moneySet: { hide: true, limit: 20000 } }],
 ];
 
 /** From the smallest a small widget gets (while widgets are moved) to the largest. */

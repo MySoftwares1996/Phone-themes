@@ -12,6 +12,7 @@ import { space } from '../../design/tokens';
 import { hasDialer } from '../../dialer/native';
 import { useInstalledApps } from '../../hooks/useInstalledApps';
 import { launchIntent } from '../../launch';
+import { hasMessages } from '../../messages/native';
 import { hasNight, readNight } from '../../night';
 import { themed } from '../../pixel/md';
 import { hiddenRecents, lockedRecents, OWN_APPS, toggleHiddenRecent, toggleLocked } from '../../recents';
@@ -362,6 +363,7 @@ export function WidgetSettings({ onAdd }: { onAdd: () => void }) {
       </View>
       <Card icons>
         <Row title="Add widgets" icon="add" tint={TINTS.green} onPress={onAdd} chevron />
+        {hasMessages && <Go page="money" title="Money card" subtitle="What you spent this month" icon="wallet" tint={TINTS.green} />}
       </Card>
       <Card>
         <Choice title="Widget style" options={WIDGET_STYLES} value={settings.widgetStyle} name={(s) => STYLES[s]} onChange={(widgetStyle) => update({ widgetStyle })} />
