@@ -110,12 +110,18 @@ def hold_on(what,then=None,most=40,tries=3):
         g=wait(then,18)
         if g: return g
     raise LookupError(f'{what} held does not lead to {then}')
-def scroll_to(what,turns=10,y0=600,y1=250,top=90,foot=700):
-    """Moves the page up until that is on it, clear of its edges."""
+def scroll_to(what,turns=18,y0=600,y1=250,top=90,foot=700):
+    """Moves the page until that is on it, clear of its edges: down to its foot, and from there up again (it may stand above)."""
+    way=1; was=None
     for k in range(turns):
-        n=find(what)
+        ns=names(); n=find(what,ns)
         if n and top<n.y<foot: return n
-        drag(180,y0,180,y1,500,200); time.sleep(.9)
+        if n: way=1 if n.y>=foot else -1
+        now=sorted((x.name,x.t//20) for x in ns if x.name)
+        if not n and now==was:
+            if way<0: break
+            way=-1
+        was=now; drag(180,y0 if way>0 else y1,180,y1 if way>0 else y0,500,200); time.sleep(.9)
     return find(what)
 def go_to(*way,most=40):
     """Rows of the pages of Settings one after another, wherever they stand on the page."""

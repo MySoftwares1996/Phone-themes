@@ -31,6 +31,7 @@ PAGES['n']=[('Movement and touch',[],['Tap the back twice']),
       ('Screen time',[],[]),('Messages',[],['Unknown senders apart','Delete codes after a day','Delivered sign']),
       ('Keyboard',['Light or dark','Size','Vibration'],['Comma and full stop','Numbers on the top row','Next words','Fix typing mistakes','Slide to type','Capital letters by itself','Two spaces make a full stop','Sound','Large letter over the finger','Learn my words','Copied words']),
       ('Keyboard>Short words',[],[]),('Charging',[],['Charging clock'])]
+PAGES['m']=[('Movement and touch',[],['Tap the back twice']),('Home screen',[],['Earphones card']),('iPhone status bar',[],['Fill the empty space']),('Focus>Work',['Wallpaper'],[]),('Keyboard',[],['Comma and full stop','Numbers on the top row','Next words','Fix typing mistakes','Copied words']),('Keyboard>Short words',[],[])]
 PAGES['y']=[('Control Center',[],['Volume keys']),('Widgets',[],[])]
 def first(top=True):
     """Settings on its first page, at its top."""

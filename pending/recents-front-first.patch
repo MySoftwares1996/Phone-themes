@@ -1,51 +1,137 @@
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
-index 17b85d2..0e9c33f 100644
+index 17b85d2..9265519 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentApps.kt
-@@ -835,7 +835,8 @@ internal object RecentApps : RecentsView.Owner {
+@@ -3,8 +3,10 @@ package expo.modules.launcherkit
+ import android.app.Activity
+ import android.app.ActivityOptions
+ import android.app.KeyguardManager
++import android.content.ComponentName
+ import android.content.Context
+ import android.content.Intent
++import android.content.pm.PackageManager
+ import android.content.res.Configuration
+ import android.graphics.Bitmap
+ import android.graphics.BitmapFactory
+@@ -810,6 +812,8 @@ internal object RecentApps : RecentsView.Owner {
+   /** The newest apps, read while the phone rests. */
+   @Volatile private var kept: List<Recent>? = null
+   @Volatile private var keptAt = 0L
++  /** The app that was in front when [kept] was asked for: no list for another one. */
++  @Volatile private var keptFor: String? = null
+   /** The home screen as it was when it last rested. */
+   private var ahead: Bitmap? = null
+   /** Since then another app may have come to the front: [kept] says nothing of that one. */
+@@ -835,7 +839,8 @@ internal object RecentApps : RecentsView.Owner {
    private val makeReady = Runnable {
      val own = LockScreenService.instance ?: return@Runnable
      if (state != State.AWAY || !RecentsOverride.isOn(own) || !works(own) || locked(own) || !tune(own).optBoolean("ready", true)) return@Runnable
 -    worker.execute { runCatching { RecentList.read(own, 4) }.getOrNull()?.let { kept = it; keptAt = SystemClock.uptimeMillis() } }
 +    val front = leading()
-+    worker.execute { runCatching { RecentList.read(own, 4, front) }.getOrNull()?.let { kept = it; keptAt = SystemClock.uptimeMillis() } }
++    worker.execute { runCatching { RecentList.read(own, 4, front) }.getOrNull()?.let { kept = it; keptFor = front; keptAt = SystemClock.uptimeMillis() } }
      val screen = OwnScreens.front?.takeIf { atHome() && it.hasWindowFocus() }
      val page = screen?.window?.peekDecorView()
      if (screen == null || page == null) { ahead = null; return@Runnable }
-@@ -843,9 +844,15 @@ internal object RecentApps : RecentsView.Owner {
+@@ -843,6 +848,17 @@ internal object RecentApps : RecentsView.Owner {
      copy(screen, { small -> homeKept = small }) { if (atHome()) ahead = it }
    }
  
-+  /** The app that came to the front last, by the bar's word: no keyboard, and nothing of the phone's own launcher. */
++  /**
++   * The app whose page came to the front last, by Android's word of its windows. That comes before Android notes that the app is
++   * used: on a slow phone the list would begin with the one before, and a tap in the middle would open that. Null: not known, or home.
++   */
 +  private var led: String? = null
-+  /** That one, unless home has come since: Android notes its use only a while later, and the list would begin with the one before. */
-+  private fun leading(): String? = led?.takeIf { homeNow() == null }?.let(Copies::inFront)
++  private fun leading(): String? = Copies.inFront(led)
++  /** [name]: the class that came. A bubble or a pop-up of another app says the name of no page: then Android's record has the say. */
++  private fun leads(own: Context, from: String, name: String) {
++    if (from != led) led = from.takeIf { runCatching { own.packageManager.getActivityInfo(ComponentName(from, name), PackageManager.MATCH_DISABLED_COMPONENTS) }.isSuccess }
++  }
 +
    /** Another app may be in front now: it is the first of the list then. */
    private fun stirs() {
      stirred = SystemClock.uptimeMillis()
-+    led = OwnScreens.front?.let(OwnApps::of) ?: OwnScreens.strip?.takeIf { it.working }?.inFront ?: last
-     rests(1100)
-   }
- 
-@@ -1288,7 +1295,8 @@ internal object RecentApps : RecentsView.Owner {
+@@ -1282,26 +1298,27 @@ internal object RecentApps : RecentsView.Owner {
+     opened = began
+     beneath = !home
+     fromHome = home
++    val front = if (home) null else leading()
+     Log.w(TAG, "recents: ${if (home) "asked for on the home screen" else "over the phone's own list"}; ${HomeEdge.says(own)}")
+     if (home) OwnScreens.strip?.curtain(true) else {
+       recalls(own, at)
        // At once over the phone's own cards, which are in the same places. The bar comes above it after that first picture.
        main.postDelayed({ if (at == turn && isUp) OwnScreens.strip?.curtain(true) }, 50)
        v.hides()
 -      fresh?.let { apps ->
-+      // Begins it with another one, that would lie under the finger.
-+      fresh?.takeIf { it.firstOrNull()?.name == (leading() ?: it.firstOrNull()?.name) }?.let { apps ->
++      fresh?.takeIf { keptFor == front }?.let { apps ->
          state = State.OPEN
          list = apps
          v.list(apps, rise = false)
-@@ -1300,8 +1308,9 @@ internal object RecentApps : RecentsView.Owner {
+         touchable(true)
+         worker.execute {
+-          val all = runCatching { RecentList.read(own) }.getOrDefault(apps)
++          val all = runCatching { RecentList.read(own, front = front) }.getOrDefault(apps)
+           main.post { if (at == turn && state == State.OPEN) v.more(all) }
+         }
          return true
        }
      }
-+    val front = if (home) null else leading()
      worker.execute {
 -      val few = runCatching { RecentList.read(own, 4) }.getOrDefault(emptyList())
 +      val few = runCatching { RecentList.read(own, 4, front) }.getOrDefault(emptyList())
        main.post {
          if (at != turn || state != State.PEEK) return@post
          state = State.OPEN
+@@ -1309,7 +1326,7 @@ internal object RecentApps : RecentsView.Owner {
+         v.list(few, rise = true)
+         touchable(true)
+       }
+-      val all = runCatching { RecentList.read(own) }.getOrDefault(few)
++      val all = runCatching { RecentList.read(own, front = front) }.getOrDefault(few)
+       main.post { if (at == turn && state == State.OPEN) v.more(all) }
+     }
+     return true
+@@ -1543,8 +1560,10 @@ internal object RecentApps : RecentsView.Owner {
+       homeCame = SystemClock.uptimeMillis()
+       homeHad = screen.hasWindowFocus()
+       HomeEdge.on(screen)
++      led = null
+       rests()
+     } else {
++      led = OwnApps.of(screen)
+       stirs()
+       if (state == State.PEEK && signed) nothing.run()
+     }
+@@ -1785,9 +1804,10 @@ internal object RecentApps : RecentsView.Owner {
+   private var last: String? = null
+ 
+   /** Another window came to the front, says Android. */
+-  fun window(from: String, own: LockScreenService) {
++  fun window(from: String, name: String, own: LockScreenService) {
+     if (from != own.packageName && from != "android" && from != "com.android.systemui" && !isPhones(from, own) && (Copies.has(from) || own.packageManager.getLaunchIntentForPackage(from) != null)) {
+       last = from
++      leads(own, from, name)
+       Copies.came(own, from)
+     }
+     if (!atHome() && !isUp && from != "com.android.systemui" && !isPhones(from, own)) stirs()
+@@ -1880,6 +1900,8 @@ internal object RecentApps : RecentsView.Owner {
+ 
+   override fun closed(apps: List<Recent>) {
+     kept = null
++    // Not put first again: it is closed.
++    if (apps.any { it.name == leading() }) led = null
+     val own = service ?: return
+     val v = view
+     val all = v != null && v.cards.none { !it.gone && it.app !in apps }
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentsOverride.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentsOverride.kt
+index b90c4e7..4032e0a 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentsOverride.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/RecentsOverride.kt
+@@ -315,7 +315,7 @@ object RecentsOverride {
+     // Phones name this window differently: the problem report shows what was seen, if it is not caught.
+     // Under the launcher's own tag, which the report keeps apart from the phone's noise.
+     if (from.contains("launcher") || from.contains("recents")) Log.w("PhoneThemes", "recents: window $from $window")
+-    if (!window.contains("recents", ignoreCase = true)) return RecentApps.window(from, context)
++    if (!window.contains("recents", ignoreCase = true)) return RecentApps.window(from, window, context)
+     PhoneList.name = from
+     if (!isOn(context)) return
+     if (context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return

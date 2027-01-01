@@ -3,6 +3,7 @@ t_grab.py part…; "kind=…" before the parts says what the launcher hears of t
 word of the phone's), old (as on Android 11 to 13). Every picture of a gesture is compared with one of the phone's own list."""
 from t_rec import *
 import t_rec
+from eyes import names
 GR=None; KIND='all'; OUT=f'{S}/snap/grab-{SER[-4:]}.txt'; OWN=f'{S}/snap/own-{SER[-4:]}.png'
 KINDS={'all':{},'ears':dict(listen=True),'deaf':dict(strip=False,apps=False),'mute':dict(strip=False,apps=False,sign=False),'old':dict(take=False,listen=False,appsFrom=30)}
 # patience: a window that takes 0.1 to 0.4 s on a real phone took 13 to 32 s here (seen in the log): as many times longer all of the launcher's own waits have to be.
@@ -129,6 +130,22 @@ def quick_():
     for k in range(2):
         note(f'tapped at once {k+1}'); rests(X,H-3,X,560,220); time.sleep(1.5); lift(); until(lambda: ours() and ' cards ' in sh("logcat -d -s PhoneThemes | grep 'recents:' | tail -5"),40,.2); tap(X,MID); r=film(b,f'at once {k+1}',n=4); judge(f'a card tapped as soon as it is there {k+1}',r,'pillbox')
     note('Close all at once'); rests(X,H-3,X,560,220); time.sleep(1.5); lift(); until(lambda: ours() and ' cards ' in sh("logcat -d -s PhoneThemes | grep 'recents:' | tail -5"),40,.2); tap(X,PILL); r=film(b,'Close all',n=6); judge('Close all at once',r,'home'); used(); leave(); b.save()
+def middle(most=40):
+    """The name of the card in the middle, by what the list tells of itself."""
+    until(lambda: ours(),most,1); cut=lambda n: max(0,min(n.r/3,X+CW/2)-max(n.l/3,X-CW/2))*(n.t/3<MID<n.b/3)
+    def one():
+        h=[n for n in names() if n.name and cut(n)>CW*.6 and n.r/3-n.l/3<W*.95]; return h[-1].name if h else None
+    return until(one,30,1)
+def first_():
+    """The card in the middle is the app that was left just now: after another one, a moment after it came, and never one that was closed."""
+    A,B_,C='com.android.settings/.Settings','com.example.pillbox/.Front','com.google.android.documentsui/com.android.documentsui.LauncherActivity'; say={A:'Settings',B_:'Pill Box',C:'Files'}
+    b=Sheet(f'grab-{KIND}-first',9); leave(); press()
+    def go(a,gap,l):
+        sh(f'cmd activity start-activity -n {a} >/dev/null'); front(a.split('/')[0],60); time.sleep(gap); note(l); rests(X,H-3,X,560,260); until(ours,60,1); time.sleep(1); lift(); m=middle(); im=look(); b.add(im,f'{l}: {m}'); ok=bool(m) and say[a] in m; says(ok,f'{KIND}: first card, {l}',f'want {say[a]}, there {m}'); ok or said('recents',8); return m
+    go(A,20,'Settings'); leave(); go(B_,6,'Pill Box after Settings'); tap(X,MID); front('pillbox'); time.sleep(3)
+    go(A,0,'Settings, a moment after it came'); leave(); go(B_,0,'Pill Box, a moment after it came'); go(C,3,'Files, out of the list')
+    # Closed: never the first again.
+    drag(X,MID,X,40,260); time.sleep(4); leave(); press(); until(ours,60,1); time.sleep(4); m=middle(); b.add(look(),f'closed: {m}'); says(bool(m) and 'Files' not in m,f'{KIND}: a closed app is not the first card again',f'there {m}'); leave(); b.save(); KEYS[0].stdin.close(); KEYS[0]=None
 def centre_():
     b=Sheet(f'grab-{KIND}-centre',9); leave()
     for side,x in (('notes',66),('controls',294)): move(x,200,500,x,3); up(); until(lambda: 'PanelActivity' in top(),40); time.sleep(5); b.add(look(),side); hold_(b,f'out of the centre ({side})'); leave()
@@ -178,7 +195,7 @@ def key_():
         for k in range(3):
             go(); note('key, '+name); sh('logcat -b events -c'); press(); r=film(b,'key '+name); judge(f'the recents key, {name}',r,'ours',void=False); leave()
             if not VOID[0]: break
-    b.save(); KEYS[0].stdin.close()
+    b.save(); KEYS[0].stdin.close(); KEYS[0]=None
 if __name__=='__main__':
     for p in sys.argv[1:]:
         print('==',p,flush=True)
