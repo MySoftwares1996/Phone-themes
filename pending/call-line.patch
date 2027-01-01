@@ -1,0 +1,151 @@
+diff --git a/modules/dialer/android/src/main/java/com/mysoftwares/dialer/bridge/DialerModule.kt b/modules/dialer/android/src/main/java/com/mysoftwares/dialer/bridge/DialerModule.kt
+index 77e4ab2..a44791c 100644
+--- a/modules/dialer/android/src/main/java/com/mysoftwares/dialer/bridge/DialerModule.kt
++++ b/modules/dialer/android/src/main/java/com/mysoftwares/dialer/bridge/DialerModule.kt
+@@ -6,6 +6,8 @@ import com.mysoftwares.dialer.call.DigestWorker
+ import com.mysoftwares.dialer.diag.CrashLog
+ import com.mysoftwares.dialer.recording.RecordingRetention
+ import expo.modules.kotlin.exception.Exceptions
++import expo.modules.kotlin.functions.BaseAsyncFunctionComponent
++import expo.modules.kotlin.functions.Queues
+ import expo.modules.kotlin.modules.Module
+ import expo.modules.kotlin.modules.ModuleDefinition
+ import expo.modules.kotlin.Promise as ExpoPromise
+@@ -29,6 +31,12 @@ class DialerModule : Module() {
+         }
+     }
+ 
++    /**
++     * What is asked or ordered in a call goes straight to the main thread, where Telecom's calls live. All other functions of all
++     * modules wait for each other in one line: a call was answered minutes after the slide, as the app's log was being read there.
++     */
++    private fun BaseAsyncFunctionComponent.inCall() { runOnQueue(Queues.MAIN) }
++
+     override fun definition() = ModuleDefinition {
+         Name("Dialer")
+ 
+@@ -77,28 +85,28 @@ class DialerModule : Module() {
+         AsyncFunction("placeCall") { number: String, simId: String?, promise: ExpoPromise -> bridge.placeCall(number, simId, promise.bridged()) }
+         AsyncFunction("placeVoicemail") { promise: ExpoPromise -> bridge.placeVoicemail(promise.bridged()) }
+         AsyncFunction("isEmergencyNumber") { number: String, promise: ExpoPromise -> bridge.isEmergencyNumber(number, promise.bridged()) }
+-        AsyncFunction("getCallState") { promise: ExpoPromise -> bridge.getCallState(promise.bridged()) }
+-        AsyncFunction("getCallAudio") { promise: ExpoPromise -> bridge.getCallAudio(promise.bridged()) }
+-        AsyncFunction("getEnded") { promise: ExpoPromise -> bridge.getEnded(promise.bridged()) }
+-        AsyncFunction("answer") { promise: ExpoPromise -> bridge.answer(promise.bridged()) }
+-        AsyncFunction("hangUp") { promise: ExpoPromise -> bridge.hangUp(promise.bridged()) }
+-        AsyncFunction("rejectWithMessage") { text: String, promise: ExpoPromise -> bridge.rejectWithMessage(text, promise.bridged()) }
+-        AsyncFunction("toggleHold") { promise: ExpoPromise -> bridge.toggleHold(promise.bridged()) }
+-        AsyncFunction("merge") { promise: ExpoPromise -> bridge.merge(promise.bridged()) }
+-        AsyncFunction("swap") { promise: ExpoPromise -> bridge.swap(promise.bridged()) }
+-        AsyncFunction("setMuted") { muted: Boolean, promise: ExpoPromise -> bridge.setMuted(muted, promise.bridged()) }
+-        AsyncFunction("setRoute") { route: Int, promise: ExpoPromise -> bridge.setRoute(route, promise.bridged()) }
+-        AsyncFunction("sendDtmf") { digit: String, promise: ExpoPromise -> bridge.sendDtmf(digit, promise.bridged()) }
+-        AsyncFunction("splitParticipant") { key: Int, promise: ExpoPromise -> bridge.splitParticipant(key, promise.bridged()) }
+-        AsyncFunction("dropParticipant") { key: Int, promise: ExpoPromise -> bridge.dropParticipant(key, promise.bridged()) }
++        AsyncFunction("getCallState") { promise: ExpoPromise -> bridge.getCallState(promise.bridged()) }.inCall()
++        AsyncFunction("getCallAudio") { promise: ExpoPromise -> bridge.getCallAudio(promise.bridged()) }.inCall()
++        AsyncFunction("getEnded") { promise: ExpoPromise -> bridge.getEnded(promise.bridged()) }.inCall()
++        AsyncFunction("answer") { promise: ExpoPromise -> bridge.answer(promise.bridged()) }.inCall()
++        AsyncFunction("hangUp") { promise: ExpoPromise -> bridge.hangUp(promise.bridged()) }.inCall()
++        AsyncFunction("rejectWithMessage") { text: String, promise: ExpoPromise -> bridge.rejectWithMessage(text, promise.bridged()) }.inCall()
++        AsyncFunction("toggleHold") { promise: ExpoPromise -> bridge.toggleHold(promise.bridged()) }.inCall()
++        AsyncFunction("merge") { promise: ExpoPromise -> bridge.merge(promise.bridged()) }.inCall()
++        AsyncFunction("swap") { promise: ExpoPromise -> bridge.swap(promise.bridged()) }.inCall()
++        AsyncFunction("setMuted") { muted: Boolean, promise: ExpoPromise -> bridge.setMuted(muted, promise.bridged()) }.inCall()
++        AsyncFunction("setRoute") { route: Int, promise: ExpoPromise -> bridge.setRoute(route, promise.bridged()) }.inCall()
++        AsyncFunction("sendDtmf") { digit: String, promise: ExpoPromise -> bridge.sendDtmf(digit, promise.bridged()) }.inCall()
++        AsyncFunction("splitParticipant") { key: Int, promise: ExpoPromise -> bridge.splitParticipant(key, promise.bridged()) }.inCall()
++        AsyncFunction("dropParticipant") { key: Int, promise: ExpoPromise -> bridge.dropParticipant(key, promise.bridged()) }.inCall()
+         AsyncFunction("authenticate") { title: String, promise: ExpoPromise -> bridge.authenticate(title, promise.bridged()) }
+-        AsyncFunction("clearEnded") { promise: ExpoPromise -> bridge.clearEnded(promise.bridged()) }
++        AsyncFunction("clearEnded") { promise: ExpoPromise -> bridge.clearEnded(promise.bridged()) }.inCall()
+         AsyncFunction("startRecording") { label: String, promise: ExpoPromise -> bridge.startRecording(label, promise.bridged()) }
+         AsyncFunction("stopRecording") { promise: ExpoPromise -> bridge.stopRecording(promise.bridged()) }
+-        AsyncFunction("isRecording") { promise: ExpoPromise -> bridge.isRecording(promise.bridged()) }
+-        AsyncFunction("openInCall") { promise: ExpoPromise -> bridge.openInCall(promise.bridged()) }
+-        AsyncFunction("openKeypad") { promise: ExpoPromise -> bridge.openKeypad(promise.bridged()) }
+-        AsyncFunction("closeInCall") { promise: ExpoPromise -> bridge.closeInCall(promise.bridged()) }
++        AsyncFunction("isRecording") { promise: ExpoPromise -> bridge.isRecording(promise.bridged()) }.inCall()
++        AsyncFunction("openInCall") { promise: ExpoPromise -> bridge.openInCall(promise.bridged()) }.inCall()
++        AsyncFunction("openKeypad") { promise: ExpoPromise -> bridge.openKeypad(promise.bridged()) }.inCall()
++        AsyncFunction("closeInCall") { promise: ExpoPromise -> bridge.closeInCall(promise.bridged()) }.inCall()
+         AsyncFunction("isDefaultDialer") { promise: ExpoPromise -> bridge.isDefaultDialer(promise.bridged()) }
+         AsyncFunction("requestDefaultDialer") { promise: ExpoPromise -> bridge.requestDefaultDialer(promise.bridged()) }
+         AsyncFunction("sendSms") { number: String, promise: ExpoPromise -> bridge.sendSms(number, promise.bridged()) }
+diff --git a/modules/dialer/android/src/main/java/com/mysoftwares/dialer/call/InCallActivity.kt b/modules/dialer/android/src/main/java/com/mysoftwares/dialer/call/InCallActivity.kt
+index 16e185a..6213ba3 100644
+--- a/modules/dialer/android/src/main/java/com/mysoftwares/dialer/call/InCallActivity.kt
++++ b/modules/dialer/android/src/main/java/com/mysoftwares/dialer/call/InCallActivity.kt
+@@ -149,9 +149,9 @@ class InCallActivity : ReactActivity() {
+         const val EXTRA_ANSWER = "answer"
+         @Volatile private var open: java.lang.ref.WeakReference<InCallActivity>? = null
+ 
+-        /** Close the call screen only (never whatever other activity happens to be in front). */
++        /** Close the call screen only (never whatever other activity happens to be in front), and never under a call that came meanwhile. */
+         fun finishIfOpen() {
+-            open?.get()?.let { a -> a.runOnUiThread { if (!a.isFinishing) a.finish() } }
++            open?.get()?.let { a -> a.runOnUiThread { if (!a.isFinishing && CallManager.ui.value == null) a.finish() } }
+         }
+     }
+ }
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+index e46d67e..569a778 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LauncherKitModule.kt
+@@ -34,6 +34,10 @@ import expo.modules.kotlin.exception.Exceptions
+ import expo.modules.kotlin.modules.Module
+ import expo.modules.kotlin.modules.ModuleDefinition
+ import java.io.ByteArrayOutputStream
++import java.util.concurrent.Executors
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.asCoroutineDispatcher
+ 
+ private const val REQUEST_HOME_ROLE = 4711
+ private const val REQUEST_WIDGET_BIND = 4714
+@@ -203,6 +207,9 @@ class LauncherKitModule : Module() {
+     }
+   }
+ 
++  /** What takes long to read has a line of its own: every other order to the phone would wait behind it. */
++  private val reading = CoroutineScope(SupervisorJob() + Executors.newSingleThreadExecutor().asCoroutineDispatcher())
++
+   override fun definition() = ModuleDefinition {
+     Name("LauncherKit")
+ 
+@@ -296,7 +303,7 @@ class LauncherKitModule : Module() {
+       Unit
+     }
+     // The time in each app on the last days, today last. Empty without "Usage access".
+-    AsyncFunction("getScreenTimeAsync") { days: Int -> ScreenTime.read(context, days.coerceIn(1, 7)) }
++    AsyncFunction("getScreenTimeAsync") { days: Int -> ScreenTime.read(context, days.coerceIn(1, 7)) }.runOnQueue(reading)
+     // A page of this app's own Settings, from a centre.
+     Function("openOwnPage") { page: String ->
+       runCatching {
+@@ -611,7 +618,7 @@ class LauncherKitModule : Module() {
+       } catch (e: Exception) {
+         null
+       }
+-    }
++    }.runOnQueue(reading)
+ 
+     /** The launcher's last crash (time and what failed), or null. */
+     Function("getLastProblem") {
+@@ -636,7 +643,7 @@ class LauncherKitModule : Module() {
+     /** A widget's picture for the gallery, as a data URI (null when it has none). */
+     AsyncFunction("getWidgetPreviewAsync") { provider: String ->
+       WidgetHost.preview(context, provider)
+-    }
++    }.runOnQueue(reading)
+ 
+     /**
+      * Puts a widget from another app on the home screen: asks Android once for permission to show that app's
+@@ -941,7 +948,7 @@ class LauncherKitModule : Module() {
+       (own + Copies.all(context)).map { (id, page) ->
+         mapOf("packageName" to id, "label" to page.label.toString())
+       }.sortedWith(compareBy({ (it["label"] as String).lowercase() }, { "@" in (it["packageName"] as String) }))
+-    }
++    }.runOnQueue(reading)
+ 
+     /** Opens a cloned or work app ("<package>@<profile serial>") in its own profile. */
+     Function("launchProfileApp") { id: String ->
