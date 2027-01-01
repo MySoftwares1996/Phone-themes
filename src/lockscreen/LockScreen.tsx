@@ -1193,6 +1193,19 @@ function LockPage({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const note = useMemo(() => noteLines(), [minute]);
 
+  // What the phone tells of itself takes it a moment: once a minute and as the page comes, not with each picture of the page.
+  const asksPhone = config.widgets.some((w) => w === 'storage' || w === 'sound' || w === 'network');
+  const [phone, setPhone] = useState(() => (asksPhone ? readPhone() : null));
+  useEffect(() => {
+    if (!asksPhone) return;
+    const look = () => AppState.currentState !== 'background' && !callCovers() && setPhone(readPhone());
+    const id = setTimeout(look, 0);
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && look());
+    return () => {
+      clearTimeout(id);
+      sub.remove();
+    };
+  }, [asksPhone, minute]);
   const music = useNowPlaying(config.media);
   // Music or notifications waiting: the Tall clock makes room for them, as there is not space for both.
   const busy = !preview && ((config.media && worthACard(music.playing)) || (config.privacy !== 'none' && items.length > 0));
@@ -1381,7 +1394,7 @@ function LockPage({
         : { title: 'Calendar', detail: next.state.kind === 'needs-permission' ? 'Allow it on the home screen' : 'Loading…' },
     note,
     names: config.names,
-    phone: config.widgets.some((w) => w === 'storage' || w === 'sound' || w === 'network') ? readPhone() : null,
+    phone,
   };
   // In the editor the date is a part of its own to tap, and is there to tap even while hidden.
   const dateLine = edit ? (
@@ -1432,7 +1445,7 @@ function LockPage({
       case 'torch':
         try {
           if (controlCenter) {
-            const next = !controlCenter.getState().torch;
+            const next = !readTorch();
             if (controlCenter.set('torch', next ? 1 : 0) === 'ok') setTorch(next);
           } else {
             setTorch(!!LauncherKit?.toggleTorch());
