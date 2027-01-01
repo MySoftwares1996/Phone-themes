@@ -1,13 +1,25 @@
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
-index 19afa8a..2260926 100644
+index 19afa8a..0410213 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/QuickTap.kt
-@@ -202,6 +202,8 @@ object QuickTap {
+@@ -96,7 +96,7 @@ object QuickTap {
+   private const val MOST_WAITING = 4
+   /** Android has given its picture of the screen by then, or the window's own is taken. */
+   private const val ANSWER_MS = 3000L
+-  /** So long after its last step a press is taken for lost. A busy phone may need long for all of them. */
++  /** So long after its last step a press is taken for lost, and longer on a very slow phone (`patience`). A busy phone may need long for all of them. */
+   private const val LOST_MS = 8000L
+   /** So long at most one look goes through the panel piece by piece: well before the press is taken for lost. */
+   private const val READ_MS = 5000L
+@@ -202,8 +202,10 @@ object QuickTap {
        Log.w(TAG, "Quick tap: given up")
        // Android's panel is not left standing in front of the theme's.
        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching { service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE) }
 +      // Said, unless the switch was pressed already or whoever asked says it: the button would only seem to do nothing.
 +      if (" pressed" !in steps && told == null) runCatching { Toast.makeText(service, "Your phone didn’t answer in time. Please try again.", Toast.LENGTH_LONG).show() }
        end(service)
-     }, LOST, SystemClock.uptimeMillis() + most)
+-    }, LOST, SystemClock.uptimeMillis() + most)
++    }, LOST, SystemClock.uptimeMillis() + (most * RecentList.tune(service).optDouble("patience", 1.0)).toLong())
    }
+ 
+   /** One page along in Android's panel, over the switches and well below its sliders. */
