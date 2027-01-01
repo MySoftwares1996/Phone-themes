@@ -56,6 +56,12 @@ describe('an empty group header', () => {
     expect(keys([blank('b', { postTime: at + 60_000 }), note('a')])).toEqual(['b', 'a']);
     expect(keys([blank('b'), note('a', { packageName: 'mail', appName: 'Mail' })])).toEqual(['b', 'a']);
   });
+  it('never takes an alarm that rings, or one with buttons, for a header', () => {
+    const ring = blank('ring', { rings: true, clearable: false, actions: [{ index: 0, title: 'Stop', reply: false }] });
+    expect(keys([ring, note('a')])).toEqual(['ring', 'a']);
+    expect(withoutHeaders([ring, note('a')])[0].text).toBe('Ringing');
+    expect(keys([{ ...ring, rings: false }, note('a')])).toEqual(['ring', 'a']);
+  });
   it('leaves a real message with the same words alone', () => {
     expect(keys([note('a'), note('b', { title: 'Ravi', text: 'Tap to open' })])).toEqual(['a', 'b']);
   });
