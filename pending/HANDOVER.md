@@ -81,7 +81,7 @@ when nothing here is open any more. Branch with all work: `claude/bold-mendel-84
 - **Screen record** presses the phone's own recorder in the quick settings (owner, 30 Dec: never Android's "share your screen"); while
   that one runs already it says so.
 - **Air update of 30 Dec, 8:04 am** (commit `0701ec9`): the phone's own recent apps no
-  longer stay in front (`src/phoneRecents.ts`). Neither was tried on a phone (owner's wish).
+  longer stay in front (`src/phoneRecents.ts`, taken out on 1 Jan: the APK does it itself since). Neither was tried on a phone (owner's wish).
 - **The next APK** was asked for by the owner on 30 Dec, 8:30 am, with everything that was parked (see `pending/README.md`).
 - **New in its JavaScript:** the letters of the status bar
   are always those of the screen that is on show (`BarWords`); clearing notifications and the swipes of both centres go

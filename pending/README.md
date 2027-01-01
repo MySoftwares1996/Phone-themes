@@ -5,8 +5,9 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 The owner, 31 Dec: "If any apk is required include next build itself." The APK is still started only when the owner says so.
 
-**`call-line.patch`** (1 Jan, ~4:30 pm IST; written, not compiled yet; for the next APK, which the owner has not asked for yet): found by the call tests on the virtual phones.
+**`calls.patch`** (1 Jan, ~4:55 pm IST; for the next APK, which the owner has not asked for yet): found by the call tests on the virtual phones.
 
+- **On vibrate or silent the lock screen no longer comes over a call that rings** (`LockScreenActivity.rings`, `NotificationCenterService.ownCallLeft` and `callRings`, `OwnScreens.callSeen`). The lock screen knew of a call that rings only by the sound (`AudioManager.MODE_RINGTONE`), and Android does not set that when nothing is to be heard: the theme's lock screen was put back over the page with Answer and Decline, and the call stood only in the pill. Now the notification of the call says it. A call whose page was left while it rings is in the pill of the theme's lock screen, and the phone's own does not show. The charging ring, the charging clock and the time limits of apps keep out of a silent call too (`inCall`).
 - **Answer, End and all else of a call wait for nobody** (`DialerModule.inCall`): all functions of all modules stand in one line (`expo.modules.AsyncFunctionQueue`); what a call needs goes straight to the main thread.
 - **An order to close the call page that comes late never closes it under a new call** (`InCallActivity.finishIfOpen`).
 - **Long reading has a line of its own** (`LauncherKitModule.reading`): the app's log, the list of apps, their icons, Screen time, pictures of widgets.

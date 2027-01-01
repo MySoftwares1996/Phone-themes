@@ -158,3 +158,189 @@ index e46d67e..8b40130 100644
  
      /**
       * Package names of the phone's default apps for the dock, or null where
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt
+index 7d52643..eda2832 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/LockScreenActivity.kt
+@@ -147,7 +147,7 @@ class LockScreenActivity : ReactActivity() {
+     // or was sent to the pill.
+     val awake = getSystemService(PowerManager::class.java)?.isInteractive == true
+     val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+-    if ((awake && !locked) || rings(this)) leave(softly = false)
++    if ((awake && !locked) || hidesCall(this)) leave(softly = false)
+   }
+ 
+   override fun onPause() {
+@@ -392,7 +392,7 @@ class LockScreenActivity : ReactActivity() {
+       // Not locked at all, or no more: there is nothing to watch over.
+       if (awake && !locked) guards = false
+       // Somebody is calling: that comes first, whoever shows it.
+-      return awake && locked && current?.resumed != true && current?.unlocking != true && !rings(app)
++      return awake && locked && current?.resumed != true && current?.unlocking != true && !rings(app) && !OwnScreens.callSeen
+     }
+ 
+     private fun comesBack(app: Context, service: LockScreenService, front: String?) {
+@@ -417,24 +417,33 @@ class LockScreenActivity : ReactActivity() {
+       open(service)
+     }
+ 
+-    /** Somebody is calling, and it has not been answered yet. */
+-    private fun rings(context: Context) = context.getSystemService(AudioManager::class.java)?.mode == AudioManager.MODE_RINGTONE
++    /**
++     * Somebody is calling, and it has not been answered yet. The sound tells of it only where the phone rings aloud: on vibrate and
++     * on silent this screen came over the page of the call. The theme's own call says it itself, and is in the pill once its page was left.
++     */
++    private fun rings(context: Context) = NotificationCenterService.ownCallLeft?.let { left -> !left || OwnScreens.callScreen } ?: aloud(context)
++
++    private fun aloud(context: Context) = context.getSystemService(AudioManager::class.java)?.mode == AudioManager.MODE_RINGTONE
++
++    /** The page of a call that rings lies behind this screen. The theme's own, if it is only on its way, comes over it by itself. */
++    private fun hidesCall(context: Context) = if (NotificationCenterService.ownCallLeft != null) OwnScreens.callScreen else aloud(context)
+ 
+     fun inCall(context: Context): Boolean {
+       val mode = context.getSystemService(AudioManager::class.java)?.mode
+-      return mode == AudioManager.MODE_RINGTONE || mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
++      return mode == AudioManager.MODE_RINGTONE || mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION || NotificationCenterService.callRings
+     }
+ 
+     /** Switched on in the launcher's Settings. */
+     private fun enabled(context: Context): Boolean =
+       context.getSharedPreferences("launcher_kit", Context.MODE_PRIVATE).getString("setting:lockScreenOn", null) == "on"
+ 
+-    /** A call of the theme's phone app is going on, and its screen was left: it is in the pill. */
++    /** A call of the theme's phone app rings or goes on, and its screen was left: it is in the pill. */
+     private fun callLeft(): Boolean = runCatching {
+       val call = NotificationCenterService.instance?.let { service ->
+         service.activeNotifications.firstOrNull { it.packageName == service.packageName && it.notification.category == Notification.CATEGORY_CALL && it.isOngoing }
+       } ?: return false
+-      !call.notification.extras.getBoolean("pt.ringing") && !OwnScreens.callScreen
++      val x = call.notification.extras
++      (!x.getBoolean("pt.ringing") || x.getBoolean("pt.left")) && !OwnScreens.callScreen
+     }.getOrDefault(false)
+ 
+     /**
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
+index e4ada44..bda8e4e 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/NotificationCenterService.kt
+@@ -10,6 +10,7 @@ import android.media.MediaMetadata
+ import android.media.session.MediaController
+ import android.media.session.MediaSessionManager
+ import android.media.session.PlaybackState
++import android.os.SystemClock
+ import android.provider.Settings
+ import android.service.notification.NotificationListenerService
+ import android.service.notification.StatusBarNotification
+@@ -26,7 +27,8 @@ class NotificationCenterService : NotificationListenerService() {
+     CrashLog.install(this)
+     instance = this
+     // What is already showing; anything saved before is skipped.
+-    runCatching { activeNotifications }.getOrNull()?.forEach { ControlCenterStore.posted(this, it) }
++    noCalls()
++    runCatching { activeNotifications }.getOrNull()?.forEach { ControlCenterStore.posted(this, it); calls(it) }
+     Ringing.watch(this)
+     // Those that were hidden for a day by a swipe, before this version.
+     Ringing.bringBack()
+@@ -37,6 +39,7 @@ class NotificationCenterService : NotificationListenerService() {
+ 
+   override fun onListenerDisconnected() {
+     if (instance === this) instance = null
++    noCalls()
+     Ringing.leave()
+     version++
+     Running.current?.read()
+@@ -53,6 +56,7 @@ class NotificationCenterService : NotificationListenerService() {
+   }
+ 
+   override fun onNotificationPosted(sbn: StatusBarNotification?) {
++    if (sbn != null) calls(sbn)
+     // An alarm or call while the lock screen is up: open its full screen, not just a banner.
+     sbn?.notification?.fullScreenIntent?.let { LockScreenActivity.current?.fullScreenAlert(it) }
+     // The Control Center's history, when the user has turned it on.
+@@ -83,6 +87,7 @@ class NotificationCenterService : NotificationListenerService() {
+       sbn.packageName == runCatching { getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage }.getOrNull())
+ 
+   override fun onNotificationRemoved(sbn: StatusBarNotification?) {
++    if (sbn != null) noCall(sbn)
+     if (sbn != null) CallIsland.removed(this, sbn)
+     if (sbn != null) Running.current?.removed(sbn)
+     if (sbn != null) DrawnButtons.gone(sbn.key)
+@@ -91,6 +96,30 @@ class NotificationCenterService : NotificationListenerService() {
+     changed()
+   }
+ 
++  /** Takes note of a call that rings, or has just been answered. */
++  private fun calls(sbn: StatusBarNotification) {
++    val x = sbn.notification.extras
++    if (x.containsKey("pt.ringing") && sbn.packageName == packageName) {
++      ownCallLeft = if (x.getBoolean("pt.ringing")) x.getBoolean("pt.left") else null
++      return
++    }
++    val type = x.getInt("android.callType", 0)
++    // One that does not use Android's own look of a call says it by asking for the whole screen.
++    val rings = type == Running.CALL_RINGS ||
++      (type == 0 && sbn.notification.category == Notification.CATEGORY_CALL && sbn.notification.fullScreenIntent != null && sbn.isOngoing)
++    if (rings) ringing.putIfAbsent(sbn.key, SystemClock.elapsedRealtime()) else ringing.remove(sbn.key)
++  }
++
++  private fun noCall(sbn: StatusBarNotification) {
++    if (sbn.packageName == packageName && sbn.notification.extras.containsKey("pt.ringing")) ownCallLeft = null
++    ringing.remove(sbn.key)
++  }
++
++  private fun noCalls() {
++    ownCallLeft = null
++    ringing.clear()
++  }
++
+   internal fun changed() {
+     for (l in listeners) {
+       try {
+@@ -105,6 +134,19 @@ class NotificationCenterService : NotificationListenerService() {
+     var instance: NotificationCenterService? = null
+       private set
+ 
++    /** A call of the theme's own phone app rings: whether its page was left for something else. Null: none rings. */
++    @Volatile
++    var ownCallLeft: Boolean? = null
++      private set
++
++    /** Since when the calls of other apps ring, by the keys of their notifications. */
++    private val ringing = java.util.concurrent.ConcurrentHashMap<String, Long>()
++    /** No call rings longer. An app that forgets its notification is no call. */
++    private const val MOST_RING_MS = 120_000L
++
++    /** Somebody is calling. The sound says so only where the phone rings aloud; this knows it on vibrate and on silent too. */
++    val callRings get() = ownCallLeft != null || ringing.values.any { SystemClock.elapsedRealtime() - it < MOST_RING_MS }
++
+     /** Bumped whenever a notification arrives or goes, so callers can skip unchanged reads. */
+     @Volatile
+     var version = 0
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
+index 0f58f0f..29f269d 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
+@@ -61,7 +61,9 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+    * The screen of a call is there, or was there when the phone went dark: Android puts it away then, and it is the first to be
+    * seen when that is woken.
+    */
+-  val callScreen: Boolean get() = callAsleep || up.any { it.get().let { own -> own != null && !own.isFinishing && isCall(own) } }
++  val callScreen: Boolean get() = callAsleep || callSeen
++  /** It can be seen now, or is just coming up: Android's list of the windows may not have it yet. */
++  val callSeen: Boolean get() = up.any { it.get().let { own -> own != null && !own.isFinishing && isCall(own) } }
+   private var callAsleep = false
+   private fun isCall(activity: Activity) = activity.javaClass.simpleName == "InCallActivity"
+ 
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt
+index f253678..10dac99 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/Running.kt
+@@ -876,7 +876,7 @@ internal class Running(private val context: Context, private val told: Told) {
+     private const val TAG = "PhoneThemes"
+     /** The apps that were in the pill so far: Settings lists them. */
+     const val SEEN = "setting:pillSeen"
+-    private const val CALL_RINGS = 1
++    const val CALL_RINGS = 1
+     private const val CALL_GOES_ON = 2
+     private const val BANNER_MS = 5000L
+     private const val OVER_MS = 3000L
