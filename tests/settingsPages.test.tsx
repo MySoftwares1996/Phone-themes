@@ -109,37 +109,38 @@ const settings = () => JSON.parse(mockFake.store.get('launcherSettings') ?? '{}'
 
 /** Every page there is, by the rows that lead to it, and the name at its top. */
 const PAGES: [string[], string][] = [
-  [['Wallpaper'], 'Wallpaper'],
+  [['Themes', 'Wallpaper'], 'Wallpaper'],
+  [['Themes', 'Ready themes'], 'Ready themes'],
+  [['Themes', 'Home screen'], 'Home screen'],
+  [['Themes', 'Home screen', 'Bottom icons'], 'Bottom icons'],
+  [['Themes', 'Home screen', 'Bottom icons', 'Second icon'], 'Second icon'],
+  [['Themes', 'Home screen', 'App drawer'], 'App drawer'],
+  [['Themes', 'Home screen', 'App drawer', 'Hidden apps'], 'Hidden apps'],
+  [['Themes', 'Home screen', 'Recent apps'], 'Recent apps'],
+  [['Themes', 'Home screen', 'Work screen'], 'Work screen'],
+  [['Themes', 'Widgets'], 'Widgets'],
+  [['Themes', 'Lock screen'], 'Lock screen'],
+  [['Themes', 'Lock screen', 'Notifications'], 'Notifications'],
+  [['Themes', 'Lock screen', 'Emergency card'], 'Emergency card'],
+  [['Themes', 'Notification Center'], 'Notification Center'],
+  [['Themes', 'Notification Center', 'Hide message words'], 'Hide message words'],
+  [['Themes', 'Notification Center', 'Blocked apps'], 'Blocked apps'],
+  [['Themes', 'Notification Center', 'Notification history'], 'Notification history'],
+  [['Themes', 'Notification Center', 'Notification history', 'Statistics'], 'Statistics'],
+  [['Themes', 'Notification Center', 'Notification history', 'Rules'], 'Rules'],
+  [['Themes', 'Notification Center', 'Notification history', 'Rules', 'New rule'], 'New rule'],
+  [['Themes', 'Notification Center', 'Notification history', 'History settings'], 'History settings'],
+  [['Themes', 'Notification Center', 'Reminders'], 'Reminders'],
+  [['Themes', 'Notification Center', 'Reminders', 'New reminder'], 'New reminder'],
+  [['Themes', 'Control Center'], 'Control Center'],
+  [['Themes', 'Control Center', 'Buttons'], 'Buttons'],
+  [['Themes', 'Focus'], 'Focus'],
+  [['Themes', 'Focus', 'Driving'], 'Driving'],
+  [['Themes', 'Screen time'], 'Screen time'],
+  [['Themes', 'Screen time', 'Limit another app'], 'Limit an app'],
   [['Themes'], 'Themes'],
-  [['Home screen'], 'Home screen'],
-  [['Home screen', 'Bottom icons'], 'Bottom icons'],
-  [['Home screen', 'Bottom icons', 'Second icon'], 'Second icon'],
-  [['Home screen', 'App drawer'], 'App drawer'],
-  [['Home screen', 'App drawer', 'Hidden apps'], 'Hidden apps'],
-  [['Home screen', 'Recent apps'], 'Recent apps'],
-  [['Home screen', 'Work screen'], 'Work screen'],
-  [['Widgets'], 'Widgets'],
-  [['Lock screen'], 'Lock screen'],
-  [['Lock screen', 'Notifications'], 'Notifications'],
-  [['Lock screen', 'Emergency card'], 'Emergency card'],
-  [['Notification Center'], 'Notification Center'],
-  [['Notification Center', 'Hide message words'], 'Hide message words'],
-  [['Notification Center', 'Blocked apps'], 'Blocked apps'],
-  [['Notification Center', 'Notification history'], 'Notification history'],
-  [['Notification Center', 'Notification history', 'Statistics'], 'Statistics'],
-  [['Notification Center', 'Notification history', 'Rules'], 'Rules'],
-  [['Notification Center', 'Notification history', 'Rules', 'New rule'], 'New rule'],
-  [['Notification Center', 'Notification history', 'History settings'], 'History settings'],
-  [['Notification Center', 'Reminders'], 'Reminders'],
-  [['Notification Center', 'Reminders', 'New reminder'], 'New reminder'],
-  [['Control Center'], 'Control Center'],
-  [['Control Center', 'Buttons'], 'Buttons'],
-  [['Focus'], 'Focus'],
-  [['Focus', 'Driving'], 'Driving'],
-  [['Screen time'], 'Screen time'],
-  [['Screen time', 'Limit another app'], 'Limit an app'],
-  [['Phone calls'], 'Phone calls'],
-  [['Charging'], 'Charging'],
+  [['Dialer'], 'Dialer'],
+  [['Themes', 'Charging'], 'Charging'],
   [['Phone check'], 'Phone check'],
   [['Save and restore'], 'Save and restore'],
   [['About and updates'], 'About and updates'],
@@ -156,7 +157,7 @@ test('the home screen choices are saved', async () => {
   await s.go('Home screen', 'Icon shape', 'Circle', 'Icon size', 'Large', 'Icon colour', 'One colour', 'Font', 'Classic', 'Search bar');
   await s.go('Work screen', 'Work screen', 'Saturday too', 'From', '8 AM', 'Back');
   await s.go('App drawer', 'Suggested apps', 'Layout', 'All apps', 'Rows on one screen', '5', 'Hidden apps', 'Notes', 'Back', 'Back', 'Back');
-  await s.go('Phone calls', 'Ask before calling');
+  await s.go('Dialer', 'Ask before calling');
   expect(settings()).toMatchObject({
     iconShape: 'circle', iconSize: 'large', themedIcons: true, font: 'classic', searchBar: false, workScreen: true, workSaturday: true, workFrom: 8,
     suggestions: true, drawerView: 'all', rows: 5, hidden: ['q'], askBeforeCalling: false,
@@ -459,4 +460,14 @@ test('the charging clock and the taps on the back', async () => {
   await s.go('Tap the back twice', 'Screenshot', 'How firm', 'Light');
   expect([kept('backTap'), kept('backTapForce')]).toEqual(['screenshot', 'soft']);
   expect(mockCalls.filter((c) => c === 'extras').length).toBeGreaterThanOrEqual(3);
+});
+
+test('the first page has one line for each app; all of the phone app’s own settings are under Dialer, and found by name', async () => {
+  for (const label of ['Themes', 'Dialer', 'Phone check', 'Save and restore', 'About and updates']) expect(s.named(label)).toBeTruthy();
+  for (const label of ['Wallpaper', 'Home screen', 'Focus', 'Phone calls']) expect(s.named(label)).toBeFalsy();
+  const { findSettings } = require('../src/components/help/search');
+  const where = (query: string) => findSettings(query).map((e: { title: string; where?: string }) => [e.title, e.where]);
+  expect(where('spam')).toEqual([['Calls', 'Dialer']]);
+  expect(where('wallpaper')[0]).toEqual(['Wallpaper', 'Themes']);
+  expect(where('block')).toContainEqual(['Blocked numbers', 'Dialer']);
 });

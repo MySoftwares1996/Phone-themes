@@ -26,17 +26,17 @@ describe('focus', () => {
   const base = {now: false, until: 0, scheduled: true, from: 22 * 60, to: 7 * 60};
   it('summarises the state', () => {
     expect(focusActive(base, at(23))).toBe(true);
-    expect(focusSummary(base, at(23))).toBe('Focus is on until 7:00 am.');
-    expect(focusSummary(base, at(12))).toBe('Focus is off. It starts at 10:00 pm.');
-    expect(focusSummary({...base, now: true}, at(12))).toBe('Focus is on until you turn it off.');
-    expect(focusSummary({...base, scheduled: false}, at(23))).toBe('Focus is off.');
+    expect(focusSummary(base, at(23))).toBe('Quiet time is on until 7:00 am.');
+    expect(focusSummary(base, at(12))).toBe('Quiet time is off. It starts at 10:00 pm.');
+    expect(focusSummary({...base, now: true}, at(12))).toBe('Quiet time is on until you turn it off.');
+    expect(focusSummary({...base, scheduled: false}, at(23))).toBe('Quiet time is off.');
   });
   it('a timed Focus Now runs out by itself', () => {
     const timed = {...base, scheduled: false, now: true, until: at(15, 20)};
     expect(focusActive(timed, at(14, 30))).toBe(true);
-    expect(focusSummary(timed, at(14, 30))).toBe('Focus is on until 3:20 pm.');
+    expect(focusSummary(timed, at(14, 30))).toBe('Quiet time is on until 3:20 pm.');
     expect(focusActive(timed, at(15, 20))).toBe(false);
-    expect(focusSummary(timed, at(16))).toBe('Focus is off.');
+    expect(focusSummary(timed, at(16))).toBe('Quiet time is off.');
   });
   it('finds the next morning', () => {
     expect(nextOccurrence(7 * 60, at(23))).toBe(new Date(2026, 11, 25, 7).getTime());

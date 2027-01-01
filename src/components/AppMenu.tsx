@@ -274,7 +274,7 @@ function Menu({ app, pinnedIn, held, onDone }: { app: InstalledApp; pinnedIn?: s
               label="Hide app"
               onPress={() => {
                 onDone();
-                ToastAndroid.show(settings.hiddenFolder ? 'Hidden. It is in the “Hidden” folder at the end of the app drawer.' : 'Hidden. Bring it back in Settings → Home screen → App drawer → Hidden apps.', ToastAndroid.LONG);
+                ToastAndroid.show(settings.hiddenFolder ? 'Hidden. It is in the “Hidden” folder at the end of the app drawer.' : 'Hidden. Bring it back in Settings → Themes → Home screen → App drawer → Hidden apps.', ToastAndroid.LONG);
                 update({ hidden: [...settings.hidden, app.packageName] });
               }}
             />

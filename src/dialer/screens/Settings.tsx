@@ -22,12 +22,12 @@ import {focusSummary, manualOn, nextOccurrence, stepTime, timeLabel} from '../lo
 export type SettingsPage = 'calls' | 'voice' | 'recordings' | 'blocked' | 'cleaner' | 'display' | 'about';
 export const PAGE_TITLES: Record<SettingsPage, string> = {
   calls: 'Calls',
-  voice: 'Voice Clarity',
+  voice: 'Voice clarity',
   recordings: 'Recordings',
-  blocked: 'Blocked Numbers',
-  cleaner: 'Clean Up Contacts',
-  display: 'Display & Sounds',
-  about: 'About',
+  blocked: 'Blocked numbers',
+  cleaner: 'Clean up contacts',
+  display: 'Display and sounds',
+  about: 'Backup and help',
 };
 
 /** A settings row with an iOS switch. */
@@ -36,6 +36,26 @@ function Toggle({label, hint, value, onChange}: {label: string; hint?: string; v
 }
 
 const scroll = {paddingTop: 4, paddingBottom: BAR_SPACE / 2};
+
+/** One page of the settings. Also in Settings of the home screen, under Dialer. */
+export function PageView({page}: {page: SettingsPage}) {
+  switch (page) {
+    case 'calls':
+      return <CallsPage />;
+    case 'voice':
+      return <VoicePage />;
+    case 'recordings':
+      return <RecordingsPage />;
+    case 'blocked':
+      return <BlockedScreen />;
+    case 'cleaner':
+      return <CleanerScreen />;
+    case 'display':
+      return <DisplayPage />;
+    case 'about':
+      return <AboutPage />;
+  }
+}
 
 export function SettingsScreen({page, onPage}: {page: SettingsPage | null; onPage: (p: SettingsPage) => void}) {
   const t = useTheme();
@@ -55,22 +75,7 @@ export function SettingsScreen({page, onPage}: {page: SettingsPage | null; onPag
     );
   }, [refresh]);
 
-  switch (page) {
-    case 'calls':
-      return <CallsPage />;
-    case 'voice':
-      return <VoicePage />;
-    case 'recordings':
-      return <RecordingsPage />;
-    case 'blocked':
-      return <BlockedScreen />;
-    case 'cleaner':
-      return <CleanerScreen />;
-    case 'display':
-      return <DisplayPage />;
-    case 'about':
-      return <AboutPage ver={ver} />;
-  }
+  if (page) return <PageView page={page} />;
 
   return (
     <ScrollView {...SOFT_SCROLL} contentContainerStyle={scroll}>
@@ -86,19 +91,19 @@ export function SettingsScreen({page, onPage}: {page: SettingsPage | null; onPag
       </Glass>
       {!isDefault ? (
         <Group footer="Needed to answer calls, record them and block numbers.">
-          <Cell icon="phoneFill" color={t.green} title="Make Dialer Your Phone App" titleColor={t.primary} onPress={async () => { await Native.requestDefaultDialer().catch(() => false); refresh(); }} />
+          <Cell icon="phoneFill" color={t.green} title="Make Dialer your phone app" titleColor={t.primary} onPress={async () => { await Native.requestDefaultDialer().catch(() => false); refresh(); }} />
         </Group>
       ) : null}
       <Group>
         <Cell icon="phoneFill" color={t.green} title="Calls" value={counts.sim ?? undefined} chevron onPress={() => onPage('calls')} />
-        <Cell icon="speaker" color={t.teal} title="Voice Clarity" chevron onPress={() => onPage('voice')} />
+        <Cell icon="speaker" color={t.teal} title="Voice clarity" chevron onPress={() => onPage('voice')} />
         <Cell icon="record" color={t.red} title="Recordings" value={counts.rec > 0 ? String(counts.rec) : undefined} chevron onPress={() => onPage('recordings')} />
-        <Cell icon="block" color={t.indigo} title="Blocked Numbers" value={counts.blocked > 0 ? String(counts.blocked) : undefined} chevron onPress={() => onPage('blocked')} />
-        <Cell icon="people" color={t.teal} title="Clean Up Contacts" chevron onPress={() => onPage('cleaner')} />
+        <Cell icon="block" color={t.indigo} title="Blocked numbers" value={counts.blocked > 0 ? String(counts.blocked) : undefined} chevron onPress={() => onPage('blocked')} />
+        <Cell icon="people" color={t.teal} title="Clean up contacts" chevron onPress={() => onPage('cleaner')} />
       </Group>
       <Group>
-        <Cell icon="sun" color={t.orange} title="Display & Sounds" chevron onPress={() => onPage('display')} />
-        <Cell icon="info" color={t.gray} title="About" chevron onPress={() => onPage('about')} />
+        <Cell icon="sun" color={t.orange} title="Display and sounds" chevron onPress={() => onPage('display')} />
+        <Cell icon="info" color={t.gray} title="Backup and help" chevron onPress={() => onPage('about')} />
       </Group>
     </ScrollView>
   );
@@ -116,17 +121,17 @@ function VoicePage() {
   return (
     <ScrollView {...SOFT_SCROLL} contentContainerStyle={scroll}>
       <Group footer="Bluetooth carries calls as low-quality mono, which sounds thin and muffled. With this on, a call starts on the phone's earpiece even when a Bluetooth device is connected. You can still switch to Bluetooth from the call screen.">
-        <Toggle label="Prefer Phone Over Bluetooth" value={get('prefer_earpiece')} onChange={v => set('prefer_earpiece', v)} />
+        <Toggle label="Prefer phone over Bluetooth" value={get('prefer_earpiece')} onChange={v => set('prefer_earpiece', v)} />
       </Group>
       <Group header="Phone settings that improve voice" footer="Android and the network decide how the other person sounds. These open the phone's own settings.">
-        <Cell icon="globe" color={t.green} title="Mobile Network (VoLTE, Wi-Fi Calling)" chevron onPress={() => Native.openSystemScreen('mobile')} />
-        <Cell icon="speaker" color={t.orange} title="Sound & Call Noise Reduction" chevron onPress={() => Native.openSystemScreen('sound')} />
-        <Cell icon="bluetooth" color={t.primary} title="Bluetooth Devices" chevron onPress={() => Native.openSystemScreen('bluetooth')} />
+        <Cell icon="globe" color={t.green} title="Mobile network (VoLTE, Wi-Fi Calling)" chevron onPress={() => Native.openSystemScreen('mobile')} />
+        <Cell icon="speaker" color={t.orange} title="Sound and call noise reduction" chevron onPress={() => Native.openSystemScreen('sound')} />
+        <Cell icon="bluetooth" color={t.primary} title="Bluetooth devices" chevron onPress={() => Native.openSystemScreen('bluetooth')} />
       </Group>
       <Group header="Tips">
         {tip('Turn on HD voice and VoLTE', 'In Mobile Network, enable VoLTE / HD Voice (and Wi-Fi Calling at home). Calls on 3G or weak signal sound robotic.')}
         {tip('Use the earpiece in quiet places', 'Speaker mode picks up echo. Tap Speaker or Audio on the call screen to see which output is active.')}
-        {tip('Check the log after a bad call', 'Settings › About › Diagnostics shows which audio output each call used.')}
+        {tip('Check the log after a bad call', 'Settings › Backup and help › Diagnostics shows which audio output each call used.')}
       </Group>
     </ScrollView>
   );
@@ -169,9 +174,9 @@ function FocusGroup() {
   };
   return (
     <>
-      <Group header="Focus" footer={`${focusSummary(settings, nowMs)} Others ring silently and still appear in Recents.`}>
+      <Group header="Quiet time" footer={`${focusSummary(settings, nowMs)} Others ring silently and still appear in Recents.`}>
         <Toggle
-          label="Focus Now"
+          label="Quiet now"
           hint="Only favourites ring"
           value={on}
           onChange={v => {
@@ -182,12 +187,12 @@ function FocusGroup() {
             }
           }}
         />
-        <Toggle label="Daily Schedule" value={get('focus_sched')} onChange={v => set('focus_sched', v)} />
+        <Toggle label="Every day" value={get('focus_sched')} onChange={v => set('focus_sched', v)} />
         {get('focus_sched') ? <TimeRow title="From" minutes={get('focus_from')} onChange={m => set('focus_from', m)} /> : null}
         {get('focus_sched') ? <TimeRow title="Until" minutes={get('focus_to')} onChange={m => set('focus_to', m)} /> : null}
-        <Toggle label="Let Urgent Callers Through" hint="A second call within 3 minutes rings" value={get('focus_repeat')} onChange={v => set('focus_repeat', v)} />
+        <Toggle label="Let urgent callers through" hint="A second call within 3 minutes rings" value={get('focus_repeat')} onChange={v => set('focus_repeat', v)} />
       </Group>
-      <Group header="Who can ring during Focus">
+      <Group header="Who can ring then">
         <View style={{padding: 12}}>
           <Segmented options={['Favourites only', 'All contacts']} selected={get('focus_allow') as number} onSelect={i => set('focus_allow', i)} />
         </View>
@@ -195,7 +200,7 @@ function FocusGroup() {
       <ActionSheet
         visible={choose}
         onClose={() => setChoose(false)}
-        title="Turn on Focus"
+        title="Turn on quiet time"
         message="Only favourites will ring. Others ring silently."
         actions={[
           {label: 'For 1 hour', icon: 'clock', onPress: () => start(Date.now() + 3600_000)},
@@ -219,16 +224,16 @@ function CallsPage() {
     <ScrollView {...SOFT_SCROLL} contentContainerStyle={scroll}>
       {sims.length > 1 ? (
         <Group header="Default SIM for calls">
-          <Cell title="Ask Every Time" onPress={() => set('default_sim', null)} right={!current ? <Icon name="check" size={20} color={t.primary} strokeWidth={2.6} /> : undefined} />
+          <Cell title="Ask every time" onPress={() => set('default_sim', null)} right={!current ? <Icon name="check" size={20} color={t.primary} strokeWidth={2.6} /> : undefined} />
           {sims.map((sim, i) => (
             <Cell key={sim.id} title={`SIM ${i + 1} · ${sim.label}`} onPress={() => set('default_sim', sim.id)} right={current === sim.id ? <Icon name="check" size={20} color={t.primary} strokeWidth={2.6} /> : undefined} />
           ))}
         </Group>
       ) : null}
       <Group header="Spam" footer="Telemarketer (140-series) and listed spam numbers are rejected before they ring and stay in Recents. Saved contacts are never blocked. Block more from a call's menu in Recents.">
-        <Toggle label="Block Promotional Calls" value={get('block_spam')} onChange={v => set('block_spam', v)} />
-        <Toggle label="Community Spam List" hint="Downloads a list of reported numbers about once a day. Your numbers are never sent anywhere." value={get('community_spam')} onChange={v => set('community_spam', v)} />
-        <Toggle label="Silence Unknown Callers" hint="Numbers that are not in your contacts ring silently." value={get('silence_unknown')} onChange={v => set('silence_unknown', v)} />
+        <Toggle label="Block promotional calls" value={get('block_spam')} onChange={v => set('block_spam', v)} />
+        <Toggle label="Community spam list" hint="Downloads a list of reported numbers about once a day. Your numbers are never sent anywhere." value={get('community_spam')} onChange={v => set('community_spam', v)} />
+        <Toggle label="Silence unknown callers" hint="Numbers that are not in your contacts ring silently." value={get('silence_unknown')} onChange={v => set('silence_unknown', v)} />
       </Group>
       <FocusGroup />
       <Group header="Incoming call screen" footer="Slide to answer needs a deliberate swipe, so a pocket touch can't answer. Buttons answer or decline with one tap.">
@@ -238,16 +243,16 @@ function CallsPage() {
       </Group>
       <Group header="When ringing">
         <Toggle label="Flash LED" value={get('flash_ring')} onChange={v => set('flash_ring', v)} />
-        <Toggle label="Flip to Silence" hint="Turn the phone face-down to silence a ringing call." value={get('flip_silence')} onChange={v => set('flip_silence', v)} />
-        <Toggle label="Announce Callers" hint="Reads the caller's name aloud." value={get('speak_caller')} onChange={v => set('speak_caller', v)} />
-        <Cell title="Ringtone & Vibration" chevron onPress={() => Native.openSoundSettings()} />
+        <Toggle label="Flip to silence" hint="Turn the phone face-down to silence a ringing call." value={get('flip_silence')} onChange={v => set('flip_silence', v)} />
+        <Toggle label="Announce callers" hint="Reads the caller's name aloud." value={get('speak_caller')} onChange={v => set('speak_caller', v)} />
+        <Cell title="Ringtone and vibration" chevron onPress={() => Native.openSoundSettings()} />
       </Group>
       <Group header="Missed calls" footer="Missed-call notifications get an In 15 min button. The summary arrives about 9 am and lists people you haven't called back.">
-        <Toggle label="Morning Summary" hint="Who you missed and haven't called back" value={get('missed_digest')} onChange={v => set('missed_digest', v)} />
-        <Toggle label="Hide Callers on Lock Screen" hint="Shows only Missed call until you unlock" value={get('hide_lock')} onChange={v => set('hide_lock', v)} />
+        <Toggle label="Morning summary" hint="Who you missed and haven't called back" value={get('missed_digest')} onChange={v => set('missed_digest', v)} />
+        <Toggle label="Hide callers on lock screen" hint="Shows only Missed call until you unlock" value={get('hide_lock')} onChange={v => set('hide_lock', v)} />
       </Group>
       <Group header="During calls">
-        <Toggle label="Keep Screen On" value={get('keep_screen')} onChange={v => set('keep_screen', v)} />
+        <Toggle label="Keep screen on" value={get('keep_screen')} onChange={v => set('keep_screen', v)} />
       </Group>
     </ScrollView>
   );
@@ -258,7 +263,7 @@ function RecordingsPage() {
   return (
     <ScrollView {...SOFT_SCROLL} contentContainerStyle={scroll}>
       <Group footer="Otherwise the reminder that the call is being recorded shows only the first time.">
-        <Toggle label="Ask Before Recording" value={get('ask_record')} onChange={v => set('ask_record', v)} />
+        <Toggle label="Ask before recording" value={get('ask_record')} onChange={v => set('ask_record', v)} />
       </Group>
       <RecordingsCard />
     </ScrollView>
@@ -275,8 +280,8 @@ function DisplayPage() {
         </View>
       </Group>
       <Group header="Keypad">
-        <Toggle label="Dial Tones" value={get('dial_tones')} onChange={v => set('dial_tones', v)} />
-        <Toggle label="Vibrate on Key Press" value={get('dial_vibrate')} onChange={v => set('dial_vibrate', v)} />
+        <Toggle label="Dial tones" value={get('dial_tones')} onChange={v => set('dial_tones', v)} />
+        <Toggle label="Vibrate on key press" value={get('dial_vibrate')} onChange={v => set('dial_vibrate', v)} />
       </Group>
       <Group header="Privacy" footer="Asks for your fingerprint, face or screen lock to open the app, and again after it has been away for 30 seconds. Incoming calls are never blocked.">
         <Toggle
@@ -290,20 +295,22 @@ function DisplayPage() {
         />
       </Group>
       <Group header="Call screen">
-        <Toggle label="Larger Buttons" value={get('big_buttons')} onChange={v => set('big_buttons', v)} />
+        <Toggle label="Larger buttons" value={get('big_buttons')} onChange={v => set('big_buttons', v)} />
       </Group>
     </ScrollView>
   );
 }
 
 /** Circular progress for the download. */
-function AboutPage({ver}: {ver: VersionInfo | null}) {
+function AboutPage() {
   const t = useTheme();
+  const [ver, setVer] = useState<VersionInfo | null>(null);
   const {recents, index} = useData();
   const [crash, setCrash] = useState<string | null>(null);
   const [activity, setActivity] = useState<string | null>(null);
   const [licences, setLicences] = useState(false);
   useEffect(() => {
+    Native.version().then(setVer).catch(quiet);
     Native.lastCrash().then(setCrash).catch(quiet);
     Native.activityLog().then(setActivity).catch(quiet);
   }, []);
@@ -344,25 +351,25 @@ function AboutPage({ver}: {ver: VersionInfo | null}) {
         <Text style={{color: t.sub, fontSize: 13.5, marginTop: 2}}>{ver ? `Version ${ver.name} · Android API ${ver.sdk}` : ' '}</Text>
       </View>
       <Group>
-        <Cell icon="share" color={t.green} title="Export Call History" subtitle="Share a spreadsheet (CSV) of your recent calls" onPress={exportCsv} />
-        <Cell icon="note" color={t.orange} title="Back Up Settings" subtitle="Save your settings and call notes to a file" onPress={backUp} />
-        <Cell icon="download" color={t.orange} title="Restore Settings" subtitle="From a backup file" onPress={restore} />
-        <Cell icon="note" color={t.gray} title="Copy Backup as Text" subtitle="Paste it into a note or chat instead" onPress={copyBackup} />
-        <Cell icon="download" color={t.gray} title="Restore from Copied Text" onPress={pasteBackup} />
-        <Cell icon="note" color={t.gray} title="Open-Source Licences" chevron onPress={() => setLicences(true)} />
-        <Cell icon="shield" color={t.indigo} title="Permissions & Battery" chevron onPress={() => Native.openAppSettings()} />
+        <Cell icon="share" color={t.green} title="Export call history" subtitle="Share a spreadsheet (CSV) of your recent calls" onPress={exportCsv} />
+        <Cell icon="note" color={t.orange} title="Back up settings" subtitle="Save your settings and call notes to a file" onPress={backUp} />
+        <Cell icon="download" color={t.orange} title="Restore settings" subtitle="From a backup file" onPress={restore} />
+        <Cell icon="note" color={t.gray} title="Copy backup as text" subtitle="Paste it into a note or chat instead" onPress={copyBackup} />
+        <Cell icon="download" color={t.gray} title="Restore from copied text" onPress={pasteBackup} />
+        <Cell icon="note" color={t.gray} title="Open-Source licences" chevron onPress={() => setLicences(true)} />
+        <Cell icon="shield" color={t.indigo} title="Permissions and battery" chevron onPress={() => Native.openAppSettings()} />
       </Group>
       <Group header="Crash report" footer={crash ? undefined : 'No crashes recorded.'}>
         {crash ? <Text style={{color: t.sub, fontSize: 12.5, padding: 14, fontFamily: 'monospace'}} numberOfLines={6}>{crash}</Text> : null}
-        {crash ? <Cell title="Share Report" titleColor={t.primary} onPress={() => Native.shareCrash()} /> : null}
+        {crash ? <Cell title="Share report" titleColor={t.primary} onPress={() => Native.shareCrash()} /> : null}
         {crash ? <Cell title="Clear" destructive onPress={async () => { await Native.clearCrash().catch(quiet); setCrash(null); }} /> : null}
       </Group>
       <Group header="Diagnostics" footer="Stays on this phone. Share it only if you want help with a problem. Nothing is uploaded.">
         <Text style={{color: t.sub, fontSize: 12.5, padding: 14, fontFamily: 'monospace'}} numberOfLines={8}>{activity ? activity.split('\n').slice(-8).join('\n') : 'Nothing recorded yet.'}</Text>
-        <Cell title="Share Activity Log" titleColor={t.primary} onPress={() => Native.shareActivityLog().then(ok => !ok && toast('Nothing to share yet'))} />
+        <Cell title="Share activity log" titleColor={t.primary} onPress={() => Native.shareActivityLog().then(ok => !ok && toast('Nothing to share yet'))} />
         <Cell title="Clear" destructive onPress={async () => { await Native.clearActivityLog().catch(quiet); setActivity(null); }} />
       </Group>
-      <Confirm visible={licences} title="Open-Source Licences" cancel="Close" onCancel={() => setLicences(false)}>
+      <Confirm visible={licences} title="Open-Source licences" cancel="Close" onCancel={() => setLicences(false)}>
         <Text style={{color: t.text, fontSize: 13.5, lineHeight: 19, textAlign: 'center'}}>
           {'React Native, React, Hermes · Expo · react-native-svg (MIT)\nAndroidX · Kotlin coroutines (Apache 2.0)'}
         </Text>

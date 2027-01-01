@@ -113,7 +113,7 @@ test('the four tabs and the settings pages draw', async () => {
   await press(tree, 'Settings');
   expect(textOf(tree)).toContain('Recordings');
   expect(textOf(tree)).not.toContain('Software Update');
-  for (const page of ['Calls', 'Voice Clarity', 'Recordings', 'Blocked Numbers', 'Clean Up Contacts', 'Display & Sounds', 'About']) {
+  for (const page of ['Calls', 'Voice clarity', 'Recordings', 'Blocked numbers', 'Clean up contacts', 'Display and sounds', 'Backup and help']) {
     await press(tree, page);
     expect([page, crashed(tree)]).toEqual([page, false]);
     await press(tree, 'Back');

@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react';
 
 /** Every page of Settings under the first one. */
 export type SettingsPage =
-  | 'wallpaper' | 'themes' | 'movement'
+  | 'theme' | 'wallpaper' | 'themes' | 'movement'
   | 'home' | 'dock' | 'dockApp' | 'drawer' | 'hidden' | 'recents' | 'work' | 'easy' | 'easyApp' | 'night'
   | 'widgets'
   | 'statusBar' | 'barRoom' | 'pill' | 'pillApps'
@@ -10,7 +10,8 @@ export type SettingsPage =
   | 'alerts' | 'words' | 'blocked' | 'history' | 'entry' | 'stats' | 'rules' | 'rule' | 'historyOptions' | 'reminders' | 'reminder'
   | 'control' | 'buttons'
   | 'focus' | 'focusMode' | 'screenTime' | 'limitApps'
-  | 'calls' | 'charging' | 'keyboard' | 'shorts' | 'short' | 'messages'
+  | 'dialer' | 'dialCalls' | 'dialVoice' | 'dialRecordings' | 'dialBlocked' | 'dialClean' | 'dialLook' | 'dialAbout'
+  | 'charging' | 'keyboard' | 'shorts' | 'short' | 'messages'
   | 'check' | 'save' | 'about';
 
 type Pages = {

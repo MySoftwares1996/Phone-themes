@@ -24,8 +24,14 @@ export function treeOf(r: ReactTestRenderer) {
   const named = (label: string) =>
     r.root.findAll((n) => typeof n.props?.onPress === 'function' && (n.props.accessibilityLabel === label || n.props.title === label)).at(-1) ??
     r.root.findAll((n) => typeof n.props?.onPress === 'function' && n.findAll((c) => c.props?.children === label).length > 0).at(-1);
+  const title = () => r.root.findAll((n: Node) => n.props?.accessibilityRole === 'header' && typeof n.type === 'string' && n.props.numberOfLines === 1).at(-1)?.props.children as string | undefined;
   const tap = async (label: string) => {
-    const hit = named(label);
+    let hit = named(label);
+    // What is for the look and the screens is one page further, under Themes.
+    if (!hit && !title() && named('Themes')) {
+      await act(async () => void (await named('Themes')!.props.onPress()));
+      hit = named(label);
+    }
     if (!hit) throw new Error(`Nothing to tap named "${label}"`);
     await act(async () => void (await hit.props.onPress()));
   };
@@ -45,7 +51,7 @@ export function treeOf(r: ReactTestRenderer) {
     type: (label: string, text: string) => act(async () => field(label).props.onChangeText(text)),
     shows: (text: string) => JSON.stringify(r.toJSON()).includes(text),
     /** The name at the top of the page in front. */
-    title: () => r.root.findAll((n: Node) => n.props?.accessibilityRole === 'header' && typeof n.type === 'string' && n.props.numberOfLines === 1).at(-1)?.props.children as string | undefined,
+    title,
   };
 }
 export type Tree = ReturnType<typeof treeOf>;

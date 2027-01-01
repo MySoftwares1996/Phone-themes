@@ -4,7 +4,7 @@ import { useLauncherSettings } from '../../settings/LauncherSettings';
 import { noted } from '../../support/errorLog';
 import { Card, Row, SwitchRow, TINTS } from './ui';
 
-/** Settings → Phone calls. */
+/** Settings → Dialer: whether the built-in phone app is used, and the question before a call. */
 export function CallSettings() {
   const { settings, update } = useLauncherSettings();
   return (

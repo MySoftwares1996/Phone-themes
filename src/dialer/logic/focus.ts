@@ -52,10 +52,10 @@ function clockOf(ms: number): string {
 
 /** One line telling the user where Focus stands. */
 export function focusSummary(s: FocusSettings, nowMs: number): string {
-  if (manualOn(s, nowMs)) return s.until === 0 ? 'Focus is on until you turn it off.' : `Focus is on until ${clockOf(s.until)}.`;
+  if (manualOn(s, nowMs)) return s.until === 0 ? 'Quiet time is on until you turn it off.' : `Quiet time is on until ${clockOf(s.until)}.`;
   const d = new Date(nowMs);
   const nowMin = d.getHours() * 60 + d.getMinutes();
-  if (s.scheduled && inWindow(s.from, s.to, nowMin)) return `Focus is on until ${timeLabel(s.to)}.`;
-  if (s.scheduled) return `Focus is off. It starts at ${timeLabel(s.from)}.`;
-  return 'Focus is off.';
+  if (s.scheduled && inWindow(s.from, s.to, nowMin)) return `Quiet time is on until ${timeLabel(s.to)}.`;
+  if (s.scheduled) return `Quiet time is off. It starts at ${timeLabel(s.from)}.`;
+  return 'Quiet time is off.';
 }

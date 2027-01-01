@@ -257,9 +257,8 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
   const music = shown.some((n) => !n.clearable) ? LauncherKit?.getNowPlaying?.() : null;
   const playing = music?.playing ? music.packageName : undefined;
   const clearable = shown.filter((n) => !isLive(n, playing));
-  // The button at the foot keeps its place until the page goes, once there was something to clear.
-  const [had, setHad] = useState(false);
-  if (clearable.length > 0 && !had) setHad(true);
+  // The button at the foot keeps its place until the page goes, once something was cleared.
+  const clears = clearable.length > 0 || cleared.length > 0;
   const heading = (
     <View style={styles.bar}>
       <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.heading}>Notification Center</Text>
@@ -483,7 +482,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
             onOpened={onOpened}
             clear={
               nc.clear === 'foot' && access &&
-              (undoes ? <UndoButton narrow ms={UNDO_MS} onUndo={undo} /> : had && <ClearButton kind="foot" count={clearable.length} look={pane} onClear={clearAll} />)
+              (undoes ? <UndoButton narrow ms={UNDO_MS} onUndo={undo} /> : clears && <ClearButton kind="foot" count={clearable.length} look={pane} onClear={clearAll} />)
             }
           />
         </Arrives>

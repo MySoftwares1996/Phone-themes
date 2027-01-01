@@ -99,7 +99,7 @@ test('a settings backup is named by the date here, not the date in London', asyn
   // Whatever time zone the test runs in: London's words for this moment are of the day before.
   jest.spyOn(Date.prototype, 'toISOString').mockReturnValue('2026-12-31T19:00:00.000Z');
   const tree = await draw(<DialerRoot />);
-  for (const label of ['Settings', 'About', 'Back Up Settings']) {
+  for (const label of ['Settings', 'Backup and help', 'Back up settings']) {
     await act(async () => find(tree, label).props.onPress({ nativeEvent: {} }));
     await settle();
   }

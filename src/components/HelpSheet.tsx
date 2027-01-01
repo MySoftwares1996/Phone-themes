@@ -21,7 +21,7 @@ import { editorAsked } from '../lockscreen/config';
 import { useLightScheme } from '../pixel/scheme';
 import { BlockedApps, HiddenWords, NotificationSettings } from './help/alerts';
 import { SearchBox } from './help/AppList';
-import { CallSettings } from './help/calls';
+import { DialerPart, DialerSettings } from './help/dialer';
 import { ChargingSettings } from './help/charging';
 import { ChoiceSheet } from './help/choice';
 import { EasyPlace, EasySettings, easyTitle } from './help/easy';
@@ -32,7 +32,7 @@ import { LimitApps, ScreenTimeSettings } from './help/screenTime';
 import { ShortWord, ShortWords } from './help/shorts';
 import { MessageSettings } from './help/messages';
 import { EmergencySettings } from './help/emergency';
-import { FirstPage } from './help/FirstPage';
+import { FirstPage, ThemePage } from './help/FirstPage';
 import { DockApp, DockSettings, dockTitle, DrawerSettings, HiddenApps, HomeSettings, RecentsSettings, WidgetSettings, WorkSettings } from './help/homeScreen';
 import { Level } from './help/Level';
 import { LockNotes, LockScreenSettings } from './help/lockScreen';
@@ -59,8 +59,9 @@ type Page = {
 
 /** Every page: its name and what is on it. */
 const PAGES: Record<SettingsPage, Page> = {
+  theme: { title: 'Themes', draw: () => <ThemePage /> },
   wallpaper: { title: 'Wallpaper', draw: () => <WallpaperSettings /> },
-  themes: { title: 'Themes', draw: () => <ThemeSettings /> },
+  themes: { title: 'Ready themes', draw: () => <ThemeSettings /> },
   movement: { title: 'Movement and touch', draw: () => <MovementSettings /> },
   home: { title: 'Home screen', draw: () => <HomeSettings /> },
   dock: { title: 'Bottom icons', draw: () => <DockSettings /> },
@@ -93,7 +94,14 @@ const PAGES: Record<SettingsPage, Page> = {
   reminder: { title: (at) => (at ? 'Reminder' : 'New reminder'), draw: (at) => <ReminderPage at={at} /> },
   control: { title: 'Control Center', draw: () => <ControlCenterPage /> },
   buttons: { title: 'Buttons', draw: () => <ButtonsPage /> },
-  calls: { title: 'Phone calls', draw: () => <CallSettings /> },
+  dialer: { title: 'Dialer', draw: () => <DialerSettings /> },
+  dialCalls: { title: 'Calls', draw: () => <DialerPart page="calls" />, list: true },
+  dialVoice: { title: 'Voice clarity', draw: () => <DialerPart page="voice" />, list: true },
+  dialRecordings: { title: 'Recordings', draw: () => <DialerPart page="recordings" />, list: true },
+  dialBlocked: { title: 'Blocked numbers', draw: () => <DialerPart page="blocked" />, list: true },
+  dialClean: { title: 'Clean up contacts', draw: () => <DialerPart page="cleaner" />, list: true },
+  dialLook: { title: 'Display and sounds', draw: () => <DialerPart page="display" />, list: true },
+  dialAbout: { title: 'Backup and help', draw: () => <DialerPart page="about" />, list: true },
   focus: { title: 'Focus', draw: () => <FocusSettings /> },
   focusMode: { title: focusTitle, draw: (at) => <FocusModePage at={at} /> },
   screenTime: { title: 'Screen time', draw: () => <ScreenTimeSettings /> },
