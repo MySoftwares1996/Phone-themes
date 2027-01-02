@@ -65,20 +65,23 @@ CR=crashes()
 bar=BAR
 say('bar',bar,'seed',seed); bad=0; n=0
 while time.time()-T<minutes*60:
-    what=act(); n+=1; ok=False
+    what=act(); n+=1; ok=False; d=None; a=b=[None]*4; stuck=True
     for k in range(9):
         time.sleep(1.6); g=grab(); t=top()
         if not g: continue
         if 'PanelActivity' in t: 
             if k==6: sh('input keyevent KEYCODE_BACK')
             continue
+        stuck=False
         d,a,b=off(g,bar)
         if d<=14: ok=True; break
     if not ok:
         # A picture that lies under the bar may truly change just there: only a band that stays counts.
         bad+=1
         if g and bad<=12: keep(g,f'{S}/snap/stress-{seed}-{n}.png',bar+260)
-        say(f'#{n} {what} -> {t.split("/")[-1][-28:]} OFF by {d}: bar {a[0]} {a[2]} page {b[0]} {b[2]}')
+        # A centre that never went is no wrong bar: said as what it is (2 Jan: "OFF by 5" was the step before's).
+        if stuck: say(f'#{n} {what} -> a centre stayed open, Back too did not close it')
+        else: say(f'#{n} {what} -> {t.split("/")[-1][-28:]} OFF by {d}: bar {a[0]} {a[2]} page {b[0]} {b[2]}')
         print(sh("logcat -d -s PhoneThemes | tail -6"),flush=True)
     elif n%8==0: say(f'#{n} fine so far, last {what}')
 gone=crashes()-CR
