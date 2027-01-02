@@ -7,7 +7,7 @@ The owner, 31 Dec: "If any apk is required include next build itself." The APK i
 
 **Nothing is parked now.**
 
-**Ready, waits for the owner's word to go out by air** (to the APK of 1 Jan, 9:26 pm):
+**Sent by air on 2 Jan, 8:37 am (IST)** (the owner: "Start air update"; run 53239632992, commit f9bc578; reaches the APK of 1 Jan, 9:26 pm only):
 
 - **The day and its date in one line above "Notification Center"** (the owner, 2 Jan, 8:25 am: "Add the date and day name above notification center line. / Preview first, / Direct implementation without testing.", then "2": taken as look 2 of the picture of 31 Dec, no clock but one small line with the day). `Today` in `src/controlcenter/Now.tsx`: "Saturday 2 January", in the phone's own language, turning at midnight; an open stack has the page to itself. JavaScript only. Computer checks only, as the owner wished: not tried on a phone.
 
