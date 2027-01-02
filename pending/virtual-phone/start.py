@@ -15,10 +15,16 @@ def battery():
     if not find('~^Home app'): first(); go_to('Phone check'); time.sleep(1)
     b.add(still(6),'after it'); says(not find('~^Battery saving, Your phone may'),'start/battery done is seen',[x.name for x in names() if 'attery' in x.name]); b.save()
 def lockcheck():
-    b=Sheet('s-lock',6); first(); go_to('Phone check'); time.sleep(1); b.add(still(6),'Phone check'); n=find('~^Lock screen'); print(n); r=n and n.can
-    if r: R.tap(n.x,n.y); time.sleep(3); b.add(still(8),'its step'); l=[x.name for x in names() if x.name]; print(top(),l[:16]); says('Lock screen' in l or any('ock screen' in x for x in l),'start/lock screen',l[:6])
-    else: says(n,'start/lock screen','it is on already')
-    b.save()
+    """Phone check: with the theme's lock screen off, its step says so, and a tap on it switches the lock screen on again."""
+    b=Sheet('s-lock',6); on=lambda: kept('lockScreenOn')=='on'
+    if on():
+        # On already (a new phone of GitHub's has it on): off first, by its own switch, as the owner would.
+        first(); go_to('Lock screen'); time.sleep(1); w=next((x for x in names() if x.cls in ('Switch','CheckBox') and x.name.startswith('Lock screen')),None) or find('~^Lock screen,')
+        w and R.tap(w.x,w.y); until(lambda: not on(),20); b.add(still(6),'switched off')
+    first(); go_to('Phone check'); time.sleep(1); b.add(still(6),'Phone check'); n=find('~^Lock screen'); print(n, 'on' if on() else 'off')
+    if n and n.can and not on(): R.tap(n.x,n.y); ok=until(on,20); time.sleep(2); b.add(still(8),'its step'); says(ok,'lock screen: its step in Phone check switches it on',kept('lockScreenOn'))
+    else: says(False,'lock screen: its step in Phone check switches it on',f'step {n and n.name}, lock screen {kept("lockScreenOn")}')
+    b.save(); home()
 def bank():
     """Bank mode: the service goes off, the bar with it; the switch back leads to Android's page, and all comes again."""
     b=Sheet('s-bank',9); first(); press('Themes'); time.sleep(2.5); scroll_to('Bank mode'); b.add(still(6),'off'); press('Bank mode'); ok=until(lambda: not service(),25); time.sleep(2.5); b.add(still(8),'on'); w=find('~^Bank mode'); says(ok,'Bank mode switches the service off',w and w.name); home(); b.add(still(8),'home screen meanwhile'); first(); press('Themes'); time.sleep(2.5); scroll_to('Bank mode'); press('Bank mode'); time.sleep(4); b.add(still(8),'Android’s page'); print(top(),[x.name for x in names() if x.name][:12]); allow(); b.add(still(8),'switched on there'); ok=until(service,20); says(ok,'and Android’s page brings it back'); home(); time.sleep(4); b.add(still(10),'home screen'); n=sh("dumpsys -t 60 window windows | grep -c 'PhoneThemes'"); says(n!='0','the status bar is back',n); b.save()

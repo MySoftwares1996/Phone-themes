@@ -543,7 +543,7 @@
      "state": "wait",
      "note": "Never run",
      "area": "First start and Bank mode",
-     "line": "lock screen"
+     "line": "lock screen: its step"
     },
     {
      "id": "D9",
@@ -3356,11 +3356,11 @@
     {
      "id": "S8",
      "what": "A film that only stops",
-     "how": "t_land.py hint pause forget",
+     "how": "t_land.py stop",
      "state": "wait",
      "note": "Never run",
      "area": "Films on their side",
-     "line": "pause, left: the theme’s centre opens"
+     "line": "stop, left: the theme’s centre opens"
     }
    ]
   },

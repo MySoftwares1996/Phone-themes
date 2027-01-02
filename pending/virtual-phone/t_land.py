@@ -39,6 +39,9 @@ def swipes(mode):
     b.save(); home()
 def hint(): swipes('hint')
 def auto(): swipes('auto')
+def stop():
+    """A film that neither shrinks nor asks to: it only stops when something comes over it (S8)."""
+    swipes('stop')
 def pause():
     """An app that shrinks its film whatever is opened over it: once, and from then on the phone's own panel is left to it."""
     b=Wide('land-pause',4); film('pause'); b.add(look(),'the film'); im=pull(b,'first',640); time.sleep(3); print(flog(12)); print(sh('logcat -d -s PhoneThemes | grep Film')); s=small(); print('small the first time:',s); home()
