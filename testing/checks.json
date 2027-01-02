@@ -2797,10 +2797,11 @@
      "id": "Q13",
      "what": "Two apps at once (Split View)",
      "how": "t_rec.py setup split",
-     "state": "fixed",
-     "note": "Android opened the second app as a whole. Mended since: the home screen asks for it now (`AppWindows.asked`, in the APK of 1 Jan, 9:26 pm); not run with it yet",
+     "state": "fail",
+     "note": "Failed; see q13-split.txt of the session that ran it. Before: Android opened the second app as a whole. Mended since: the home screen asks for it now (`AppWindows.asked`, in the APK of 1 Jan, 9:26 pm); not run with it yet",
      "area": "Recent apps and movements",
-     "line": "Split View"
+     "line": "Split View",
+     "at": "2 Jan, 05:58 PM"
     },
     {
      "id": "Q14",
@@ -3530,5 +3531,5 @@
    ]
   }
  ],
- "at": "2 Jan, 04:36 PM"
+ "at": "2 Jan, 05:58 PM"
 }

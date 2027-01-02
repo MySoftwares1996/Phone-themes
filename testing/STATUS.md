@@ -1,6 +1,6 @@
 # Tests: what is open, what has passed
 
-**2 Jan, 04:36 PM** (India time). 415 of 457 tests have passed, 42 are open, and 6 of 6 points beside the list.
+**2 Jan, 05:58 PM** (India time). 415 of 457 tests have passed, 42 are open, and 6 of 6 points beside the list.
 
 How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINUE.md](CONTINUE.md). Results are written down with `python3 testing/status.py set <number> pass "words"`, not by hand.
 
@@ -38,7 +38,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 
 | | Test | Command | Last time |
 |---|---|---|---|
-| 🔁 Q13 | Two apps at once (Split View) | `t_rec.py setup split` | Android opened the second app as a whole. Mended since: the home screen asks for it now (`AppWindows.asked`, in the APK of 1 Jan, 9:26 pm); not run with it yet |
+| ❌ Q13 | Two apps at once (Split View) | `t_rec.py setup split` | Failed; see q13-split.txt of the session that ran it. Before: Android opened the second app as a whole. Mended since: the home screen asks for it now (`AppWindows.asked`, in the APK of 1 Jan, 9:26 pm); not run with it yet |
 | ⬜ Q21 | An app opens out of its icon | `t_rec.py opening centres` | Never run on the newest version (passed on 30 Dec) |
 | ⬜ Q22 | An app opens out of the App Library | `t_rec.py opening centres` | Never run on the newest version |
 | ⬜ Q23 | Notification Center: comes in one piece | `t_rec.py opening centres` | Never run on the newest version (passed on 30 Dec) |
