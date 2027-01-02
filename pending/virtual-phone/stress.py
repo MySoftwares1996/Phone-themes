@@ -26,6 +26,12 @@ def off(g,bar):
     a,b=row(g,bar-8),row(g,bar+10)
     return max(max(abs(p-q) for p,q in zip(u,v)) for u,v in zip(a,b)),a,b
 from eyes import top
+import zlib
+def keep(g,path,rows):
+    """The top of the screen as a picture, to be seen afterwards: only the bar and what lies under it."""
+    w,h,d=g; rows=min(rows,h); raw=b''.join(b'\0'+d[16+y*w*4:16+(y+1)*w*4] for y in range(rows))
+    part=lambda k,b: struct.pack('>I',len(b))+k+b+struct.pack('>I',zlib.crc32(k+b)&0xffffffff)
+    open(path,'wb').write(b'\x89PNG\r\n\x1a\n'+part(b'IHDR',struct.pack('>IIBBBBB',w,rows,8,6,0,0,0))+part(b'IDAT',zlib.compress(raw,6))+part(b'IEND',b''))
 T=time.time(); say=lambda *a: print(f'{time.time()-T:5.0f}',*a,flush=True)
 APPS=['com.android.settings/.Settings','com.google.android.contacts/com.android.contacts.activities.PeopleActivity','com.google.android.deskclock/com.android.deskclock.DeskClock','com.google.android.calculator/com.android.calculator2.Calculator']
 def pull(side): sh(f"input swipe {200 if side=='n' else 880} 6 {200 if side=='n' else 880} 600 1000")
@@ -70,7 +76,8 @@ while time.time()-T<minutes*60:
         if d<=14: ok=True; break
     if not ok:
         # A picture that lies under the bar may truly change just there: only a band that stays counts.
-        bad+=1; open(f'{S}/snap/stress-{seed}-{n}.raw','wb').write(g[2]) if g else None
+        bad+=1
+        if g and bad<=12: keep(g,f'{S}/snap/stress-{seed}-{n}.png',bar+260)
         say(f'#{n} {what} -> {t.split("/")[-1][-28:]} OFF by {d}: bar {a[0]} {a[2]} page {b[0]} {b[2]}')
         print(sh("logcat -d -s PhoneThemes | tail -6"),flush=True)
     elif n%8==0: say(f'#{n} fine so far, last {what}')
