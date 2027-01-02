@@ -120,11 +120,14 @@ def edit():
     for name in ('Half','Full','Low','Short','Tall','Normal'):
         n=find(name); 
         if n and n.can and not n.off: l=layout(); R.tap(n.x,n.y); time.sleep(1.2); b.add(look(),name); print('  ',name,layout()!=l)
-    find('Close') and press('Close'); gone('Remove widget',15); time.sleep(.8); l=layout(); e=[n for n in names() if n.name.startswith('Edit ') and n.name.endswith(' widget')]; r=find('~^Resize '); print(r)
+    # Its "Close" is the dimmed ground all round, whose middle lies under the menu itself: Back closes it.
+    find('Remove widget') and sh('input keyevent KEYCODE_BACK'); gone('Remove widget',15); time.sleep(.8); l=layout(); e=[n for n in names() if n.name.startswith('Edit ') and n.name.endswith(' widget')]; r=find('~^Resize '); print(r)
     if r: put(r.x,r.y); move(r.x,r.y+90,700); time.sleep(.6); b.add(look(),'its corner pulled down'); up(); time.sleep(1.5); b.add(still(6),'let go'); a=layout(); says(True,'corner',f'{[x for x,y in zip(l,a) if x!=y]} → {[y for x,y in zip(l,a) if x!=y]}')
     e=[n for n in names() if n.name.startswith('Edit ') and n.name.endswith(' widget')]; l=layout()
     if len(e)>1: put(e[0].x,e[0].y); time.sleep(.15); move(e[-1].x,e[-1].y+20,900); time.sleep(.5); b.add(look(),'moved under the finger'); up(); time.sleep(1.5); b.add(still(6),'let go'); a=layout(); says([x[0] for x in a]!=[x[0] for x in l],'moved to another place',[x[1] for x in a])
-    r=find('~^Remove .* widget$'); l=layout(); R.tap(r.x,r.y); time.sleep(1.2); b.add(look(),r.name); u=find('Undo remove'); says(u and len(layout())==len(l)-1,'taken away, with Undo'); u and R.tap(u.x,u.y); time.sleep(1.5); b.add(still(6),'Undo'); says(sorted(layout())==sorted(l),'Undo puts it back',f'{len(layout())} of {len(l)}')
+    r=find('~^Remove .* widget$'); l=layout()
+    if not r: raise LookupError('no Remove badge on the widgets')
+    R.tap(r.x,r.y); time.sleep(1.2); b.add(look(),r.name); u=find('Undo remove'); says(u and len(layout())==len(l)-1,'taken away, with Undo'); u and R.tap(u.x,u.y); time.sleep(1.5); b.add(still(6),'Undo'); says(sorted(layout())==sorted(l),'Undo puts it back',f'{len(layout())} of {len(l)}')
     press('Home screens'); time.sleep(1); b.add(still(6),'home screens'); print([n.name for n in names() if n.can and n.name]); n=find('~^Move home screen 1 later'); 
     if n: l=layout(); R.tap(n.x,n.y); time.sleep(1.2); b.add(still(6),'moved later'); says(layout()!=l,'a home screen changes its place')
     press('Close home screens'); time.sleep(.6); press('Cancel'); time.sleep(2); b.add(still(6),'Cancel'); says(layout()==l0,'Cancel puts all of it back',layout() if layout()!=l0 else ''); b.save()

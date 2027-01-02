@@ -27,6 +27,11 @@ def light():
     b=Sheet('d-light',6); adb=lambda v: subprocess.run(ADB+['emu','sensor','set','light',str(v)],capture_output=True); br=lambda: int(float(g('screen_brightness','system') or 0)); mode=lambda: g('screen_brightness_mode','system')
     adb(300); home(); controls(); n=tile('Auto brightness')
     if not n: drag(180,600,180,260,450,150); time.sleep(1); n=tile('Auto brightness')
+    if not n:
+        # A new phone may not have the button in its Control Center: it is added there, as the owner would (Settings › Buttons).
+        from cc2 import first as cc_first
+        cc_first(); go_to('Control Center','Buttons'); a=scroll_to('Add Auto brightness'); a and press('Add Auto brightness'); time.sleep(1); home(); controls(); n=tile('Auto brightness')
+        if not n: drag(180,600,180,260,450,150); time.sleep(1); n=tile('Auto brightness')
     print('tile',n,'mode',mode(),'now',br())
     if n and not n.on: R.tap(n.x,n.y); time.sleep(3)
     b.add(still(6),'Auto brightness'); home(); v={}

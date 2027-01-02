@@ -64,14 +64,19 @@ def drawer_app():
 def group():
     """G15 alone: Move to group, a new group with a name of one's own."""
     b=Sheet('l-group',4); library(); app=drawer_app(); hold_on(app,then='App info'); press('~^Move to group',then='New group'); time.sleep(1.2); b.add(still(6),'groups'); g=[x.name for x in names() if x.can and x.name and x.name not in ('Close','Back')]; print(g); press('New group',then='Group name'); field('Mine'); press('~^(Add|Create|Save|Make)'); time.sleep(2); library(); m=scroll_to('~Mine'); b.add(still(6),'own group'); says(m,'a group of one’s own',[x.name for x in names() if 'Mine' in x.name]); home(); b.save()
+GROUP_NAMES={'AI','Banking','Browsers & Search','Entertainment','Food & Travel','Games','Government','Health & Fitness','Health','Information & Reading','Media','Mobile & SIM','Other','Phone System','Photos & Camera','Shopping','Social','Utilities','Work'}
 def groups():
     b=Sheet('l-groups',8); library(); g=[n.name for n in names() if n.name.startswith('All of ')]; print(g)
+    # A group of four apps or fewer has no "All of …": its name under it opens it as well (a phone with few apps).
+    if not g: g=[n.name for n in names() if n.name in GROUP_NAMES][:1]; print('by its name',g)
     if g:
         press(g[0]); time.sleep(1.2); b.add(still(6),g[0]); t=find('~^Rename '); says(find('All groups') or t,'a group opens',[n.name for n in names() if n.name][-10:])
         if t: press(t.name,then='Group name'); b.add(still(6),'rename'); sh('input keyevent KEYCODE_MOVE_END; '+'input keyevent KEYCODE_DEL; '*24); field('Tools2'); press('~^(Rename|Save|Done)$'); time.sleep(1.5); b.add(still(6),'renamed'); says(find('~Tools2'),'renamed',[n.name for n in names() if 'Tools2' in n.name])
         if find('All groups'): press('All groups'); time.sleep(1)
         b.add(still(6),'closed')
-    a=find('~^All apps'); a and (press('~^All apps'),time.sleep(1.5),b.add(still(6),'all apps')); b.save(); home()
+    a=find('~^All apps'); a and (press('~^All apps'),time.sleep(1.5),b.add(still(6),'all apps'))
+    if not g: b.add(still(6),'no group found'); says(False,'a group opens','none found')
+    b.save(); home()
 def pin(on=True): print(sh('locksettings set-disabled false; locksettings '+('set-pin 1234' if on else 'clear --old 1234')))
 def hide(app='Clock',on=True):
     first(); go_to('Home screen','App drawer','Hidden apps'); n=scroll_to(app); s=next((x for x in names() if x.cls=='CheckBox' and x.name==app),None)

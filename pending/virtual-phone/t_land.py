@@ -25,7 +25,9 @@ def pull(b,name,x,most=60,keep=1):
     sh('logcat -c'); lmove(x,190,420,x,2); up(); who=sh("logcat -b events -d -t 40 -v time -s input_interaction input_cancel | tail -4 | cut -c1-260"); r=changes(most,5); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,4 if keep else 2)]
     until(lambda: 'PanelActivity' in top() or 'NotificationShade' in top(),40); time.sleep(3); im=look(); b.add(im,f'{name}: at rest'); return im
 def back(b,name):
-    sh('input keyevent KEYCODE_BACK'); until(lambda: 'films' in top(),40); time.sleep(4); im=look(); b.add(im,f'{name}: Back'); return im
+    # Back only where something is over the film: with none, Back would close the film itself (GitHub, 2 Jan).
+    if 'films' not in top() or 'NotificationShade' in sh("dumpsys window | grep -m1 mCurrentFocus"): sh('input keyevent KEYCODE_BACK')
+    until(lambda: 'films' in top(),40); time.sleep(4); im=look(); b.add(im,f'{name}: Back'); return im
 def swipes(mode):
     b=Wide('land-'+mode,4); says(film(mode),f'{mode}: the film fills the whole screen',top()); b.add(look(),'the film')
     for name,x,want in (('left',120,'notes'),('middle',LW/2-2,'notes'),('middle right',LW/2+14,'controls'),('right',640,'controls'),('left again',300,'notes')):

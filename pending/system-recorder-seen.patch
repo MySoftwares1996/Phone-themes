@@ -1,0 +1,23 @@
+diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PhoneRecorder.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PhoneRecorder.kt
+index 8b50d67..698e8d2 100644
+--- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PhoneRecorder.kt
++++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/PhoneRecorder.kt
+@@ -67,7 +67,17 @@ internal object PhoneRecorder {
+ 
+   /** Its notification, there for as long as it records; null when it does not. */
+   fun going(context: Context): StatusBarNotification? =
+-    runCatching { NotificationCenterService.instance?.activeNotifications?.firstOrNull { it.isOngoing && isIt(context, it.packageName) } }.getOrNull()
++    runCatching { NotificationCenterService.instance?.activeNotifications?.firstOrNull { it.isOngoing && (isIt(context, it.packageName) || bySystem(it)) } }.getOrNull()
++
++  /**
++   * Plain Android's recorder is part of its own bar (com.android.systemui), whose name says nothing of recording: it was never
++   * seen, so the Control Center's button stayed dark while it recorded, and "didn't start" was said of one that had (2 Jan).
++   */
++  private val SYSTEM_RECORDING = Regex("screen.?rec|recording", RegexOption.IGNORE_CASE)
++  private fun bySystem(sbn: StatusBarNotification): Boolean = sbn.packageName == "com.android.systemui" && runCatching {
++    val n = sbn.notification
++    SYSTEM_RECORDING.containsMatchIn(n.channelId.orEmpty()) || SYSTEM_RECORDING.containsMatchIn(n.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty())
++  }.getOrDefault(false)
+ 
+   /** How long it has been going on, in seconds, for finding that very time on the screen. */
+   private fun ran(began: Long): List<Int> {

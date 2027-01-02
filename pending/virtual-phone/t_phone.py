@@ -85,7 +85,7 @@ def overlist():
         if until(lambda: find('Mute') and find('End'),50,1): break
     back(); until(lambda: 'MainActivity' in top(),60); time.sleep(8); b.add(look(),'home, the call in the pill')
     for k in range(3):
-        Q.up_hold(); time.sleep(.6); up(); ok=until(lambda: find('Close all'),40,1)
+        Q.up_hold(); time.sleep(5 if k else 2.5); up(); ok=until(lambda: find('Close all'),40,1)
         if ok: break
     time.sleep(6); im=look(); b.add(im,'recent apps'); says(ok,'the recent apps are open during a call',top()); g=im.convert('RGB').crop((380,50,470,100)); n=sum(1 for q in g.getdata() if q[1]>150 and q[0]<120 and q[2]<140); says(n>60,'the call stands in the pill over them',n)
     sh('logcat -c'); tap(180,24); ok=until(card,60,.5); time.sleep(1); b.add(look(),'a tap on the pill'); says(ok,'a tap opens the large pill over the recent apps',find('Close all') and 'the list is still there')

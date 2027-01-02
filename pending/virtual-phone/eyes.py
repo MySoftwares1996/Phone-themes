@@ -101,11 +101,23 @@ def press(what,then=None,most=40,tries=3):
         if g: return g
         n=find(what) or n
     raise LookupError(f'{what} does not lead to {then}')
+def free_spot(n,ns):
+    """A place (in dp) inside a large one (the home screen itself) where nothing smaller lies, as a widget: its middle may be covered.
+    Searched from the foot up, as the widgets stand at the top. Its middle where nothing is free, or for a small one."""
+    area=lambda m: (m.r-m.l)*(m.b-m.t)
+    if area(n)<0.3*max((m.r-m.l)*(m.b-m.t) for m in ns if m.r>m.l and m.b>m.t): return n.x,n.y
+    small=[m for m in ns if m is not n and m.name and m.r>m.l and m.b>m.t and area(m)<0.6*area(n)]
+    h=n.b-n.t; w=n.r-n.l
+    for fy in [i/20 for i in range(17,2,-1)]:
+        for fx in (0.5,0.25,0.75):
+            x,y=n.l+w*fx,n.t+h*fy
+            if not any(m.l-8<=x<=m.r+8 and m.t-8<=y<=m.b+8 for m in small): return x/D,y/D
+    return n.x,n.y
 def hold_on(what,then=None,most=40,tries=3):
     n=rested(what,most)
     if not n: raise LookupError(f'not there: {what}')
     for go in range(tries):
-        put(n.x,n.y); time.sleep(3.2); up()
+        x,y=free_spot(n,names()); put(x,y); time.sleep(3.2); up()
         if then is None: return n
         g=wait(then,18)
         if g: return g
