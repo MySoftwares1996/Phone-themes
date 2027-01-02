@@ -36,7 +36,6 @@ env:
 jobs:
   prepare:
     if: inputs.parts != 'newkey'
-    # A new run takes the place of one that is still getting ready.
     # No shared group: runs started close together (the owner's rule: all failed groups again at once) each build their own,
     # where one build cancelled the one before it (2 Jan).
     runs-on: ubuntu-latest
