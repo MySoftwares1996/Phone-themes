@@ -96,6 +96,8 @@ test('the built-in Dialer is listed with the apps used anywhere', async () => {
 });
 
 test('Close all goes back to the home screen, and an empty screen lets a tap through', async () => {
+  // Time moves only when told to: on a busy computer the screen had gone before it could be looked at.
+  jest.useFakeTimers();
   const apps = [{ packageName: 'one', label: 'One' }];
   recordAppOpened('one');
   let open = false;
@@ -111,9 +113,11 @@ test('Close all goes back to the home screen, and an empty screen lets a tap thr
   await act(async () => closeAll.props.onPress());
   expect(open).toBe(false);
   expect(tree.root.findAll((n) => n.props.pointerEvents === 'none').length).toBeGreaterThan(0);
+  // Its way out is over, and so are the two frames showRecentsForPhone waits for.
+  act(() => void jest.advanceTimersByTime(1000));
+  expect(tree.toJSON()).toBeNull();
   act(() => tree.unmount());
-  // The two frames showRecentsForPhone waits for.
-  await new Promise((done) => setTimeout(done, 50));
+  jest.useRealTimers();
 });
 
 /** The screen with two apps on it, opened. */
