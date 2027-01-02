@@ -1,0 +1,108 @@
+iPhone status bar|Background
+iPhone status bar|Battery percentage
+iPhone status bar|Battery size
+iPhone status bar|read
+Movement and touch|read
+Home screen|read
+Home screen>App drawer|read
+Home screen>Work screen|read
+Widgets|read
+iPhone status bar|read
+iPhone status bar|Notification icons
+iPhone status bar|Size
+iPhone status bar|Height
+iPhone status bar|switch Internet speed
+iPhone status bar|switch Second SIM
+iPhone status bar>Black pill|read
+iPhone status bar>Black pill|Show the pill
+iPhone status bar>Black pill|Length
+iPhone status bar>Black pill|Light edge
+iPhone status bar>Black pill|A tap opens
+iPhone status bar>Black pill|switch Say what starts
+iPhone status bar>Black pill|switch Music
+iPhone status bar>Black pill|switch Phone calls
+iPhone status bar>Black pill|switch Timers and recordings
+iPhone status bar>Black pill|switch Downloads
+iPhone status bar>Black pill|switch Directions
+iPhone status bar>Black pill|switch Food, cabs and scores
+|read
+|Light or dark
+Movement and touch|read
+Movement and touch|Movement
+Movement and touch|Apps open
+Movement and touch|Vibration
+Movement and touch|switch Highest screen speed
+Home screen|read
+Home screen|Icon shape
+Home screen|Icon size
+Home screen|Icon colour
+Home screen|Font
+Home screen|switch Search bar
+Home screen|switch Double tap to lock
+Home screen>App drawer|read
+Home screen>App drawer|Layout
+Home screen>App drawer|Apps in a row
+Home screen>App drawer|switch Suggested apps
+Home screen>App drawer|switch App drawer
+Home screen>Work screen|read
+Home screen>Work screen|switch Work screen
+Widgets|read
+Widgets|Widget style
+iPhone status bar>Black pill>Apps|read
+Lock screen>Notifications|read
+Lock screen>Notifications|switch Darker cards
+Control Center|read
+Control Center|switch Volume keys
+Widgets|read
+entry|switch Pinned
+history|Keep for
+Wallpaper|switch Festival looks
+Wallpaper|switch Also the phone’s wallpaper
+Widgets|read
+Home screen>App drawer|Rows on one screen
+Home screen>App drawer|Apps in a row
+iPhone status bar|read
+iPhone status bar|switch Bluetooth battery
+Notification Center|read
+Notification Center|Clear button
+Focus|read
+Focus>Work|read
+Focus>Work|Calls
+Focus>Work|Messages
+Focus>Work|switch Two calls in a row
+Focus>Work|switch At a set time
+Focus>Driving|read
+Focus>Sleep|read
+Focus>Personal|read
+Screen time|read
+Messages|read
+Messages|switch Unknown senders apart
+Messages|switch Delete codes after a day
+Messages|switch Delivered sign
+Keyboard|read
+Keyboard|Light or dark
+Keyboard|Size
+Keyboard|Vibration
+Keyboard|switch Slide to type
+Keyboard|switch Capital letters by itself
+Keyboard|switch Two spaces make a full stop
+Keyboard|switch Sound
+Keyboard|switch Large letter over the finger
+Keyboard|switch Learn my words
+Charging|read
+Charging|switch Charging clock
+Movement and touch|read
+Wallpaper|switch Mixed order
+Movement and touch|read
+Movement and touch|Tap the back twice
+Home screen|read
+Home screen|switch Earphones card
+iPhone status bar|read
+Focus>Work|read
+Keyboard|read
+Keyboard|switch Comma and full stop
+Keyboard|switch Numbers on the top row
+Keyboard|switch Next words
+Keyboard|switch Fix typing mistakes
+Keyboard|switch Copied words
+Keyboard>Short words|read

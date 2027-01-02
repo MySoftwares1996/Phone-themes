@@ -28,7 +28,14 @@ def hides():
     home(); box('plain'); notes(); time.sleep(1); l=[x.name for x in names() if x.name]; b.add(still(6),'after it'); says(not any('Hello' in x and 'notification:' not in x for x in l),'a blocked app stays away',[x for x in l if 'Pill' in x or 'Hello' in x]); home(); first(); go_to('Notification Center','Blocked apps'); time.sleep(1); b.add(still(5),'Blocked apps'); n=find('~Pill Box'); n and (R.tap(n.x,n.y),time.sleep(1.5)); says(not find('~Pill Box'),'let in again'); first(); go_to('Notification Center','Hide message words'); [(R.tap(x.x,x.y),time.sleep(.8)) for x in w() if x.on]; box('clear'); home(); b.save()
 def letin():
     """The blocked app of the part before is let in again on its page, and its message is seen again."""
-    b=Sheet('h-letin',8); first(); go_to('Notification Center','Blocked apps'); time.sleep(1); b.add(still(5),'Blocked apps'); row=lambda: next((x for x in names() if x.can and x.name.startswith('Pill Box') and 'notification:' not in x.name and x.y>100),None); n=row(); says(bool(n),'the blocked app stands on the page',str(n)); k=0
+    b=Sheet('h-letin',9); row=lambda: next((x for x in names() if x.can and x.name.startswith('Pill Box') and 'notification:' not in x.name and x.y>100),None)
+    def page(): first(); go_to('Notification Center','Blocked apps'); time.sleep(1); return row()
+    n=page()
+    if not n:
+        # Nothing is blocked: that is done first, on the card of its message.
+        home(); box('clear'); box('plain'); notes(); time.sleep(1); c=next((x for x in names() if x.can and re.match(r'(Hello|Pill Box)\b',x.name) and 'notification:' not in x.name and x.y>100),None); print('card',c and c.name); hold_on(c.name,then=['~[Bb]lock','~Close']); time.sleep(1); l=[x.name for x in names() if x.can and x.name]; print(l); press(next(x for x in l if re.search('[Bb]lock',x))); time.sleep(2.5); b.add(still(6),'blocked'); home(); n=page()
+    b.add(still(5),'Blocked apps'); says(bool(n),'the blocked app stands on the page',str(n)); k=0
+    if not n: return b.save()
     while row() and k<3: n=row(); R.tap(n.x,n.y); k+=1; until(lambda: not row(),8,.4)
     b.add(still(5),'let in'); says(not row(),'let in again'); first(); go_to('Notification Center','Hide message words'); [(R.tap(x.x,x.y),time.sleep(.8)) for x in names() if x.cls=='CheckBox' and x.name=='Pill Box' and x.on]; home(); box('clear'); box('plain'); notes(); time.sleep(1); b.add(still(6),'seen again'); l=[x.name for x in names() if x.name and 'notification:' not in x.name]; says(any('Hello' in x for x in l),'its message is seen again',[x for x in l if 'Hello' in x or 'Pill' in x][:6]); box('clear'); home(); b.save()
 def undo():

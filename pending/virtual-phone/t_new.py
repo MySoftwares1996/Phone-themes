@@ -94,7 +94,7 @@ def sms2():
         x=sh(f"P=$(pidof {P}); for t in /proc/$P/task/*; do case \"$(cat $t/comm)\" in pool-*) echo \"$(cat $t/comm) $(cat $t/wchan) $(cut -d' ' -f14,15 $t/stat)\";; esac; done; logcat -b events -d | grep -E 'notification_enqueue.*{P}.*message' | head -1 | cut -c1-40")
         at[' | '.join(l for l in x.splitlines() if 'pool' in l)[:200]]+=1; told=next((l for l in x.splitlines() if l.startswith('12-') or l.startswith('01-')),None); time.sleep(2)
     print('told',told,f'{time.time()-t:.0f}s'); [print('  ',n,k) for k,n in at.most_common(8)]; print(sh("content query --uri content://sms --projection address:date --where \"address='5550007'\"")); print(sh("logcat -b events,main,system -d | grep -E 'Delivering SMS|Slow ordered|content_query_sample|content_update_sample|am_proc_start' | cut -c1-200 | tail -40"))
-    says(told,'the message is told of'); b.add(look(),'told'); __import__('cc2').notes(); f=until(lambda: next((x for x in names() if '555 0007' in x.name or '5550007' in x.name or 'See you at 6' in x.name),None),60,2); b.add(still(8),'Notification Center'); says(f,'it stands in the Notification Center'); print(sh('cmd notification list | grep phoneth')); [print('  ',x) for x in names() if x.name and not f]
+    says(told,'the message is told of'); b.add(look(),'told'); __import__('cc2').notes(); f=until(lambda: next((x for x in names() if x.y>60 and ('555 0007' in x.name or '5550007' in x.name or 'See you at 6' in x.name)),None),60,2); b.add(still(8),'Notification Center'); says(f,'it stands in the Notification Center'); time.sleep(3); f=next((x for x in names() if x.y>60 and ('555 0007' in x.name or '5550007' in x.name or 'See you at 6' in x.name)),None) or f; print('tap at',f and (f.x,f.y)); print(sh('cmd notification list | grep phoneth')); [print('  ',x) for x in names() if x.name and not f]
     if f: R.tap(f.x,f.y); ok=until(lambda: 'MessagesActivity' in top(),60,1); time.sleep(4); b.add(still(8),'its talk'); says(ok,'a tap opens the talk',top())
     f=find('Message') if f else None
     if f: R.tap(f.x,f.y); time.sleep(4); sh('input text Yes,%sat%s6'); time.sleep(3); b.add(still(8),'typed'); s_=find('Send'); s_ and R.tap(s_.x,s_.y); time.sleep(10); b.add(still(8),'sent'); says(any('Yes, at 6' in x.name for x in names()),'the answer stands in the talk')
@@ -102,7 +102,7 @@ def sms2():
 def mend():
     """In a field for writing (a new message): a mistake is mended at the space, two spaces make a full stop, what is typed offers words."""
     b=Sheet('g-mend',6); sh(f'ime enable {IME}; ime set {IME}; cmd role add-role-holder android.app.role.SMS {P}; for p in READ_SMS SEND_SMS READ_CONTACTS; do pm grant {P} android.permission.$p; done'); home()
-    sh('cmd activity start-activity -a android.intent.action.SENDTO -d smsto:5550009 >/dev/null'); f=until(lambda: next((x for x in names() if x.cls=='EditText'),None),40,1); b.add(still(8),'new message')
+    sh('cmd activity start-activity -a android.intent.action.SENDTO -d smsto:5550031 >/dev/null'); f=until(lambda: next((x for x in names() if x.cls=='EditText'),None),40,1); b.add(still(8),'new message')
     if not f: [print('  ',x) for x in names() if x.name]; b.save(); return says(False,'a field to write in')
     R.tap(f.x,f.y); time.sleep(5); k=board()
     if not k: b.add(still(8),'no board'); b.save(); return says(False,'the keyboard is there')
@@ -117,13 +117,15 @@ def edit2():
     for at in (5,30,75,130):
         time.sleep(max(0,at-(time.time()-t))); im=look(); shot(f'g-edit2-{at}',im); b.add(im,f'{at} s')
         print(at,sh("P=$(pidof %s); top -H -b -n1 -q -p $P -o TID,%%CPU,TIME+,CMD 2>/dev/null | grep -iE 'liquid|RenderThread' | head -3"%P))
-    bar=[light(im,x,14,6) for x in (12,20,28)]; says(max(bar)>70,'the words of the bar are white on the dark editor',[round(x) for x in bar])
+    bar=[sorted(im.convert('L').crop((42,54,124,92)).getdata())[int(82*38*q)] for q in (.5,.9)]; [print(at_,sorted(Image.open(f'{S}/snap/g-edit2-{at_}.png').convert('L').crop((42,54,124,92)).getdata())[int(82*38*.9)]) for at_ in (5,30,75,130)]; says(bar[1]>230,'the words of the bar are white on the dark editor',[round(x) for x in bar])
     n=next((x for x in names() if re.match(r'^\d{1,2}:\d\d',x.name)),None); print('clock',n); print(sh("logcat -d | grep -E 'Bar: |glass' | tail -8"))
-    c0=cfg(); n=find('Clock'); R.tap(n.x,n.y); s=until(lambda: next((x for x in names() if x.cls=='SeekBar' and 'Clear' in (x.name or '')),None),45,1); b.add(look(),'panel'); shot('g-edit2-panel')
+    c0=cfg(); n=find('Clock'); R.tap(n.x,n.y); until(lambda: find('Colour'),45,1); time.sleep(3); n=find('Colour'); n and R.tap(n.x,n.y); s=until(lambda: next((x for x in names() if x.cls=='SeekBar' and 'Clear' in (x.name or '')),None),45,1); b.add(look(),'panel'); shot('g-edit2-panel')
     if not s: drag(180,700,180,560,400); time.sleep(3); s=next((x for x in names() if x.cls=='SeekBar' and 'Clear' in (x.name or '')),None); b.add(look(),'panel, up')
     says(s,'the slider Clear to Tinted is there'); v=[]
     if s:
-        for at,l in ((.03,'clear'),(.97,'tinted'),(.5,'middle')): R.tap(s.l/3+(s.r-s.l)/3*at,s.y); time.sleep(8); im=look(); v.append((cfg() or {}).get('clarity')); b.add(im,f'{l} {v[-1]}'); shot('g-'+l,im)
+        # The slim slider moves by a pull at its knob only: a tap does nothing, as it stands on pages that scroll.
+        L,W=s.l/3+14,(s.r-s.l)/3-28
+        for at,l in ((.03,'clear'),(.97,'tinted'),(.5,'middle')): c=(cfg() or {}).get('clarity') or 0; x0,x1=L+W*c,L+W*at; drag(x0,s.y,x1+(5 if x1>x0 else -5),s.y,900,300); time.sleep(8); im=look(); v.append((cfg() or {}).get('clarity')); b.add(im,f'{l} {v[-1]}'); shot('g-'+l,im)
         says(len(set(v))==3 and None not in v,'the slider goes from Clear to Tinted',v)
     else: [print('  ',x) for x in names() if x.name]
     sh('input keyevent KEYCODE_BACK'); time.sleep(3); d=find('Done'); d and R.tap(d.x,d.y); ok=until(lambda: light(look(),12,500)>200,40,1); says(ok,'after Done Settings is seen again'); b.add(look(),'after'); b.save(); home()
@@ -133,5 +135,10 @@ def sms():
     f=find('Message'); 
     if f: R.tap(f.x,f.y); time.sleep(3); sh('input text Yes,%sat%s5'); time.sleep(2); b.add(still(8),'typed'); s=find('Send'); s and R.tap(s.x,s.y); time.sleep(5); b.add(still(8),'sent'); says(any('Yes, at 5' in x.name for x in names()),'the answer stands in the talk'); print(sh("content query --uri content://sms --projection address:type:body | tail -4"))
     back(); time.sleep(1.5); back(); time.sleep(2); b.add(still(8),'list'); [print('  ',x) for x in names() if x.name][:1]; b.save(); home()
-PARTS.update(sms2=sms2,mend=mend,edit2=edit2,fresh=fresh,watchstop=watchstop,glass=glass,glassedit=glassedit,appfly=appfly,watch=watch,about=about,focus=focus,keys=keys,sms=sms,type=type_)
+def numbers():
+    """The key 123, and once its page is drawn the key where q was: a 1."""
+    b=Sheet('g-num',4); sh(f'ime enable {IME}; ime set {IME}'); home(); press('Search apps and web',then='Search field'); n=find('Search field'); R.tap(n.x,n.y); time.sleep(4); k=board()
+    if not k: b.add(still(8),'no board'); b.save(); return says(False,'a number','no keyboard')
+    a=still(12); b.add(a,'letters'); R.tap(*k['123']); im=still(25,2,before=a,start=15); b.add(im,'numbers'); R.tap(k['q'][0],k['q'][1]); ok=until(lambda: typed().rstrip().endswith('1'),20,1); b.add(still(6),'typed'); says(ok,'a number',repr(typed())); home(); b.save()
+PARTS.update(numbers=numbers,sms2=sms2,mend=mend,edit2=edit2,fresh=fresh,watchstop=watchstop,glass=glass,glassedit=glassedit,appfly=appfly,watch=watch,about=about,focus=focus,keys=keys,sms=sms,type=type_)
 if __name__=='__main__': main(PARTS)

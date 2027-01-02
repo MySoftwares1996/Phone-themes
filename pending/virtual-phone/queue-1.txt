@@ -1,16 +1,17 @@
-rec-old1 t_grab.py grab kind=old app home key ungrab
-one-side1 t_side.py setup start record centre_stop clean
-rec-foot1 t_foot.py ready app flick again2 homefoot record
-rec-renew1 renew.py 0.3 0.8 1.5
-rec-turns1 turns.py turns-1
-one-lib6 lib.py dock search menu groups twice
-one-start start.py bank battery
-one-wall4 wall.py zoom several save
-one-photos3 w1.py photos quick unhost
-one-lockph1 lockt.py lockphoto
-one-dark3 dark.py large
-one-every5 every.py y
-one-letin1 hist.py letin
-one-list1 start.py list lockcheck
+fit test1
+next-mine cc2.py mine
+next-scan cc2.py scan
+next-record cc2.py record
+next-volume cc2.py volume
+new-room every.py r
+one-photos3 w1.py photos unhost
 one-edit1 w1.py edit
+new-wall wall.py mended
 one-wall5 wall.py pictures
+two-edit1 cc2.py edit
+one-start3 start.py bank
+one-list2 start.py list lockcheck
+one-lib6 lib.py dock search menu groups twice
+again-small small.py
+again-large dark.py large
+one-random2 stress.py 11 15

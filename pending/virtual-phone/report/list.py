@@ -4,17 +4,17 @@ def pages(*l): return [(n,d,f'page {k}$' if not k.startswith('ok@') else k) for 
 def picks(where,*l): return [(n,where,k) for n,k in l]
 AREAS=[
 ('The new APK of 1 January','sparkles','#30D158',[
- ('Phone app: Back leads home','Into its icon, no black around it','ph-back*/Phone: Back leads'),('Phone app: no black around it on the way','','ph-back*/Phone: no black'),('Messages: Back leads home','','ph-back*/Messages: Back leads'),('Messages: no black around it on the way','','ph-back*/Messages: no black'),('Back twice, quickly','','ph-back*/Back twice'),('Back and Home together','','ph-back*/Back and Home'),('Back from the keypad stays in the Phone app','','ph-back*/Back from the keypad'),
+ ('Phone app: Back leads home','Into its icon, no black around it','ph-back*/Phone: Back leads'),('Phone app: no black around it on the way','','ph-back*/Phone: no black'),('Messages: Back leads home','','ph-back*/Messages: Back leads'),('Messages: no black around it on the way','','ph-back*/Messages: no black'),('Back twice, quickly','','ph-back*/Back twice'),('Back and Home together','','ph-back*/Back and Home'),('Back from the keypad stays in the Phone app','','ph-*/Back from the keypad'),
  ('Phone app with 1,500 calls and 500 people','','ph-many*/made-up calls'),('A missed call stands there, though later calls of the same person came after it','','ph-many*/the call missed four'),('Scrolling far down the calls','','ph-many*/the list is full'),('Searching a person among 500','','ph-many*/a search finds'),('A call missed just now is the first in Recents','','ph-many*/a call missed just now'),
  ('Call into the pill with Back','','ph-flight*/Back: the call goes'),('Out of the pill again','','ph-flight*/after Back: out'),('Call into the pill with a swipe','','ph-flight*/swipe: the call goes'),('Out of the pill again after the swipe','','ph-flight*/after swipe: out'),('Close after a call','','ph-flight*/after Close'),
  ('Hold A for @','','ph-many*/a held gives'),('Hold N for !','','ph-many*/n held gives'),('Hold M for ?','','ph-many*/m held gives'),('Hold D for ₹','','ph-many*/d held gives'),('Hold Q for 1','As before','ph-many*/q held gives'),('Hold D and slide for $, €, £','','ph-many*/a slide gives one'),
  ('Auto brightness in steady light','No virtual phone has a light sensor like yours. Made-up days on the computer pass','no'),('Screen record with OPPO’s recorder','No virtual phone has that recorder','no')]),
 ('New in the app of 1 January','sparkles','#BF5AF2',[
- ('Liquid Glass clock on the lock screen','','new-glass*/the lock screen com'),('Nothing says that the glass could not be drawn','','new-glass*/nothing says that the glass'),('Slider from Clear to Tinted','','new-glass*/the slider goes'),
+ ('Liquid Glass clock on the lock screen','','new-glass*/the lock screen com'),('Nothing says that the glass could not be drawn','','new-glass*/nothing says that the glass'),('Slider from Clear to Tinted','','new-*/the slider goes'),
  ('Settings opened right after a start','At once','new-fresh*/start 1: Settings'),('Settings opened soon after a start','After 8 seconds','new-fresh*/start 2: Settings'),('Settings opened a little later','After 25 seconds','new-fresh*/start 3: Settings'),
  ('An app with music goes home','It leaves for the pill','new-app*/the finger brings it home'),('A tap on its bar opens the app','','new-app*/a tap on its bar'),('Stopwatch of a clock app in the pill','','new-app*/the stopwatch in the pill'),('Stopwatch stopped on its own page','It stands still in the pill, or is gone','new-*/stopped on its page'),('The same in the Notification Center','','new-app*/and in the Notification Center'),
  ('Focus button in the Control Center','','new-focus*/the Focus button'),('Focus “Work” switches the silence on','','new-focus*/Work switches'),('Its page in Settings knows it','','new-focus*/its page knows'),('Focus off again','','new-focus*/off again'),('Page “About and updates”','','new-focus*/the page About'),
- ('Keyboard opens','','new-keys*/the keyboard is'),('Typing a word, letter by letter','','new-keys*/five letters'),('Space','','new-keys*/space'),('A typing mistake is mended','“teh” becomes “the”','new-keys*/a mistake'),('Delete key','','new-keys*/the delete key'),('Numbers','','new-keys*/a number'),
+ ('Keyboard opens','','new-keys*/the keyboard is'),('Typing a word, letter by letter','','new-keys*/five letters'),('Space','','new-keys*/space'),('A typing mistake is mended','“teh” becomes “the”','new-*/a mistake'),('Delete key','','new-keys*/the delete key'),('Numbers','','new-keys*/a number'),
  ('A message comes in','','new-sms*/the message stands'),('A tap opens the talk','','new-sms*/a tap opens the talk'),('Answering it','','new-sms*/the answer stands'),
  ('New pages: Focus','','new-pages*/page Focus$'),('New pages: Screen time','','new-pages*/page Screen time'),('New pages: Messages','','new-pages*/page Messages'),('New pages: Keyboard','','new-pages*/page Keyboard$'),('New pages: Charging','','new-pages*/page Charging')]),
 ('Checks on the computer','laptop','#8E8E93',[
@@ -47,7 +47,7 @@ AREAS=[
  ('Phone check','','Phone check'),('Save and restore','','Save and restore'),('About and updates','','About and updates'))),
 ('Every choice and switch in Settings','options','#0A84FF',
  picks('First page',('Light or dark','Light or dark'))+
- picks('Movement and touch',('Movement','Movement '),('Apps open','Apps open'),('Vibration','Vibration'),('Highest screen speed','switch Highest screen speed'))+
+ picks('Movement and touch',('Movement','Movement ['),('Apps open','Apps open'),('Vibration','Vibration'),('Highest screen speed','switch Highest screen speed'))+
  picks('Home screen',('Icon shape','Icon shape'),('Icon size','Icon size'),('Icon colour','Icon colour'),('Font','Font'),('Search bar','switch Search bar'),('Double tap to lock','switch Double tap to lock'))+
  picks('App drawer',('Layout','Layout'),('Apps in a row','Apps in a row'),('Rows on one screen','Rows on one screen'),('Suggested apps','switch Suggested apps'),('App drawer','switch App drawer'))+
  picks('Work screen',('Work screen','switch Work screen'))+picks('Widgets',('Widget style','Widget style'),('Darkness','slide Darkness'))+
@@ -99,15 +99,15 @@ AREAS=[
  ('Notification history keeps what came','','what came stands in the history'),('Codes are hidden in the history','','the code is hidden'),('Search in the history','','the search in it'),('History: keep for','','Keep for'),
  ('Rule: saved','','a rule is saved'),('Rule: deleted','','a rule is deleted'),('Reminder: saved','','a reminder is saved'),('Reminder: ticked as done','','ticked as done'),('Reminder: deleted','','and deleted')]),
 ('Lock screen','lock-closed','#5E5CE6',[
- ('Lock screen switched on','','the lock screen is switched on'),('Waking the phone shows it','','waking shows the theme’s lock screen'),('Notifications stand on it','','what came stands on it'),('Swipe up opens the phone','','a swipe up opens the phone'),
+ ('Lock screen switched on','','the lock screen is switched on'),('Waking the phone shows it','','waking shows the theme’s lock screen'),('Notifications stand on it','','what came stands on it'),('Swipe up opens the phone','','two-lock4*/a swipe up opens the phone'),
  ('Over an open app, with a PIN','','the theme’s lock screen over an app'),('A wrong PIN does not open','','a wrong PIN does not open it'),('The right PIN goes back to the app','','the right PIN goes back to the app'),
  ('Off for 0.2 seconds, then on','Android’s own lock screen must not show','off for 0.2 s'),('Off for 0.9 seconds, then on','The same','off for 0.9 s'),('Off for 2.5 seconds, then on','The same','off for 2.5 s'),('Off for 7 seconds, then on','The same','off for 7 s'),
  ('Music on the lock screen','','what plays stands on it'),('Music: Pause','','Pause works there'),('Music: Next','','Next works there'),('Emergency card','','the lock screen has it'),
- ('Editor: clock','Every style, colour, place and date','the clock: every style'),('Editor: wallpaper','','its wallpaper'),('Editor: widgets','','its widgets'),('Editor: the two buttons','','its two buttons'),('Editor: Cancel puts everything back','','two*/Cancel puts all of it back'),('A second lock screen','','a new one is offered'),
- ('Own photo on the lock screen','Out of a gallery app','the lock editor asks which gallery'),('Move and zoom there too','','two*/the photo fills the whole screen there too'),('The photo is behind the clock','','the lock screen with the photo')]),
+ ('Editor: clock','Every style, colour, place and date','ok@01-09:36'),('Editor: wallpaper','','its wallpaper'),('Editor: widgets','','ok@01-09:44'),('Editor: the two buttons','','its two buttons'),('Editor: Cancel puts everything back','','lock-b3*/Cancel puts all of it back'),('A second lock screen','','a new one is offered'),
+ ('Own photo on the lock screen','Out of a gallery app','the lock editor asks which gallery'),('Move and zoom there too','','lock-a4*/the photo fills the whole screen there too'),('The photo is behind the clock','','the lock screen with the photo')]),
 ('Phone and calls','call','#30B352',[
  (f'Phone app: {t}','',f'tab {t}') for t in ('Favourites','Recents','Contacts','Keypad')]+[
- ('A new contact','Saved and listed','a new contact is saved'),('A call comes in and is answered','The call screen stays open','accepted: the call screen'),('Keypad during a call','','its keypad'),('Back to the call out of the pill','','its card leads back to the call'),('End','','End ends it'),
+ ('A new contact','Saved and listed','a new contact is saved'),('A call comes in and is answered','The call screen stays open','accepted: the call screen'),('Keypad during a call','','its keypad in a call'),('Back to the call out of the pill','','the card leads back to the call'),('End','','End ends it'),
  ('Decline','','Decline ends the ringing'),('A call over the lock screen','','over the lock screen'),('Answered while locked','','answered while locked'),('After it the lock screen is there again','','after it the theme'),
  ('Missed call','One notification only','a missed call stands there'),('Calling a number','','a call goes out'),('The calls stand in Recents','','the calls stand in Recents'),
  ('Alarm rings: its card opens by itself','','a ringing alarm opens its card'),('Alarm in the Notification Center','','and stands in the Notification Center')]),
@@ -139,6 +139,9 @@ CANNOT=[
  ('How smooth it feels','The virtual phone is much slower than yours')]
 # Rows whose state I set by hand: name -> (state, words). States: ok mended again todo.
 HAND={
+ 'A message comes in':('ok','It is told of, stands in the Notification Center, and a tap opens it'),
+ 'A missed call stands there, though later calls of the same person came after it':('ok','Seen on the phone: it stands under three later calls of the same number, in the list and on the page “Missed”'),
+ 'A typing mistake is mended':('ok','Seen on the phone: “becuase” became “because” by itself'),
  'Search lies on frosted glass':('ok','Seen on the phone, before and after a wait of three minutes'),
  'Block an app':('ok','Seen on the phone: its notification is gone, “Blocked apps (1)” stands below'),
  'Let it in again':('again','My test tapped beside the row; to be tried again'),
@@ -152,14 +155,23 @@ HAND={
  'Button Cast':('again','To be tried again with one phone alone: two at once are too slow for it'),
  'Button Dark mode':('again','To be tried again with one phone alone: two at once are too slow for it'),
  'Screen record':('again','To be tried again with one phone alone: two at once are too slow for it'),
+ 'Volume keys of the phone':('again!','The theme’s bar comes. On the very slow virtual phone Android pressed the key again and again by itself and the sound ran down to nothing. The fix is written and waits for the next app version'),
  'Editor: “−” takes out the right button':('again','A finger hits the right one. For blind people the place was told wrongly; mended, to be tried again'),
 }
 AREAS+=[('From 31 December','sparkles','#BF5AF2',[
- ('DND, Clear and Camera in one row','Notification Center. The virtual phone has no torch','new row'),('New clocks and dates','On the lock screen','two-lock*/the clock: every style'),
+ ('DND, Clear and Camera in one row','Notification Center. The virtual phone has no torch','new row'),('New clocks and dates','On the lock screen','ok@01-09:36'),
  ('Auto brightness: dark room, day, sun, night','The virtual phone is told how light it is','new light'),
  ('Swipe right clears one notification of the small list','','new swipe'),('Internet speed on the battery side','','ok@31-23:42'),
  ('Both copies of one app side by side','Opened one after the other, and both in Split View','copy*/the first one and the copy side by side')])]
 FOUND=[
+ ('Volume keys','On the very slow virtual phone Android pressed the key again and again by itself, and the sound ran down to nothing.','fix written, waits for the next APK; not tried yet'),
+ ('Two apps at once (Split View)','Android opened the second app over the whole screen, not beside the first.','fix written, waits for the next APK; not tried yet'),
+ ('Screen record','Android’s question “Start recording?” was closed by the theme before you could answer.','fix written, waits for the next APK; not tried yet'),
+ ('Black pill over the recent apps','During a call, a tap on the pill closed the list and did not open the call.','fix written, waits for the next APK; not tried yet'),
+ ('Clock editor of the lock screen','Time and battery in the status bar turned dark on the dark wallpaper now and then.','fix written, waits for the next APK; not tried yet'),
+ ('Scan QR','Nothing opened on a phone where Google’s scanner does not answer. The camera opens then.','mended, sent by air on 1 January, 8:15 pm; not tried yet'),
+ ('Keypad during a call','The letters under the digits (ABC, DEF) were cut off at the bottom.','mended, sent by air on 1 January, 8:15 pm'),
+ ('Recents of the Phone app','Names beside a missed call stood too far to the right, and “Missed” was not read aloud for saved people.','mended, sent by air on 1 January, 8:15 pm, and seen again'),
  ('Liquid Glass clock and date','They stood 14 points lower than their place: the date lay on its frame in the editor, and the clock’s foot touched the first notification.','mended, to be looked at again; not sent yet'),
  ('Keyboard','As it came up it stood too low for a moment, with the home line across the space bar.','mended in the code, needs the next APK; not tried yet'),
  ('Bottom icons in Settings','White signs on a white page could not be seen. They have a grey round ground now.','mended and seen again'),

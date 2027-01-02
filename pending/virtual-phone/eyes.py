@@ -123,8 +123,12 @@ def scroll_to(what,turns=18,y0=600,y1=250,top=90,foot=700):
             way=-1
         was=now; drag(180,y0 if way>0 else y1,180,y1 if way>0 else y0,500,200); time.sleep(.9)
     return find(what)
+# Since 1 January Settings are sorted by app: these stand behind "Themes".
+UNDER={'Wallpaper','Ready themes','Movement and touch','Home screen','Widgets','Lock screen','iPhone status bar','Notification Center','Control Center','Focus','Screen time','Charging'}
 def go_to(*way,most=40):
     """Rows of the pages of Settings one after another, wherever they stand on the page."""
+    ns=names()
+    if way and way[0] in UNDER and find('Search settings',ns) and not find('Back',ns): way=('Themes',)+way
     for w in way:
         wait(w,4); scroll_to(w); press(w,most=most)
         # The page is there when its name stands at the top, beside the arrow.

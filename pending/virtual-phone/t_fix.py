@@ -11,9 +11,14 @@ def front(what,most=40):
         time.sleep(.3)
     return False
 def which(im):
-    """notes: its title is there; controls: the round + at the left top."""
-    s=im.resize((360,791)); n=lambda box: sum(1 for p in s.crop(box).get_flattened_data() if min(p)>205)
-    return 'notes' if n((18,215,215,246))>450 and n((24,62,44,84))<12 else 'controls' if n((24,62,44,84))>=12 and n((288,64,306,82))>=12 else '?'
+    """notes: its title is there; controls: the power sign at the right top, and no title. As the two look since the clock is gone (1 Jan)."""
+    s=im.convert('RGB').resize((360,791)); n=lambda box,least: sum(1 for p in s.crop(box).get_flattened_data() if min(p)>least)
+    title=n((16,60,200,86),190); power=n((288,60,344,84),150)
+    return 'notes' if title>450 and power<25 else 'controls' if power>55 and title<400 else '?'
+def page(im):
+    """Which page of the Control Center: the lit one of its signs at the top."""
+    s=im.convert('RGB').resize((360,791)); lit=[sum(sum(p) for p in s.crop((x-20,58,x-14,62)).get_flattened_data())/72 for x in (130,180,229)]
+    return max(range(3),key=lambda i: lit[i])+1
 def there(most=45):
     """The centre that was pulled down is drawn, and at rest."""
     front('PanelActivity'); t=time.time()

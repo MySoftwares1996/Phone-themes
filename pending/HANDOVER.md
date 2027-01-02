@@ -1,4 +1,15 @@
-# Handover (31 Dec)
+# Handover (2 Jan)
+
+**2 January 2027, about 11:30 am (IST): all open tests go to another account.** The owner had them put into the project, to go on with them from there. So:
+
+- **What is open and what has passed: `testing/STATUS.md`** (53 of 457 open, 6 points beside the list). How to set up a machine and run them: `testing/PLAN.md`. The prompt for the new session: `testing/CONTINUE.md`. Results are ticked off there by themselves (`testing/status.py read`).
+- The code is all here and nothing is parked. Newest APK: 1 January, 9:26 pm; newest air update: 2 January, 8:37 am, for that APK only (both at the top of `pending/README.md`). Whether the owner has installed that APK is not known: ask before an air update.
+- First of all the six mends of 1 January, evening, which no phone has seen yet (`pending/README.md`, "The APK of 1 Jan, 9:26 pm").
+- The owner's own phone shows what no virtual phone can: the screen recorder and auto brightness are "mostly working" there (1 January); what still fails is not told yet. Don't start on it unasked; a problem report made right after it fails would help.
+- The line with day and date over "Notification Center" (2 January) is not to be tested: "Direct implementation without testing."
+
+What follows is older (31 December and before); where it says something else, the lines above count.
+
 
 For the next session. Read this, `AGENTS.md` and `pending/README.md` first. Delete this file and `pending/virtual-phone/`
 when nothing here is open any more. Branch with all work: `claude/bold-mendel-844xd7` (no pull request; none was asked for).

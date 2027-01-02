@@ -1,12 +1,13 @@
-copy-1 t_copy.py copy cards2 close1 both clean
-two-call3 callt.py alarm incoming locked missed goes
-open-cc1 cc2.py puts opens
-two-sw1 cc2.py switches record
-two-cc1 cc2.py volume edit
-two-lock3 lockt.py main edit more withpin music card
-two-tabs1 callt.py tabs
-rec-grab6 t_grab.py used grab kind=all app home key
-rec-mute2 t_grab.py grab kind=mute app home key other update
-rec-more1 t_grab.py grab kind=all quick centre turned pip film three ungrab ready
-rec-all1 t_rec.py setup soft recents again cards menu ways_out keeps split from_app
-rec-more2 t_rec.py opening centres switch twice buttons signs signs_in running lock
+fit test1
+next-flight t_phone.py flight
+next-over t_phone.py overlist
+next-rec t_rec.py setup split
+next-edit t_new.py edit2
+rec-more3 t_rec.py opening centres
+one-side2 t_side.py setup start record centre_stop clean
+pmx-2 pmx.py enable
+one-every5 every.py y
+copy-4 t_copy.py lean copy both clean
+land-7 t_land.py hint pause forget
+new-dec5 t_dec.py swipe light
+two-random stress.py 22 15

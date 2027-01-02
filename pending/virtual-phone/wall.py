@@ -10,17 +10,22 @@ def to_top():
         drag(180,220,180,690,300,60); time.sleep(.4)
 def lock(): return kept('lockScreens') or kept('lockConfig') or {}
 def shot(b,label): b.add(still(8,.5),label)
+def book():
+    """Name → stored id of every wallpaper, out of the project's own list."""
+    f=os.environ.get('PROJECT','/home/user/Phone-themes')+'/src/wallpaper/wallpapers.ts'; return {n:i for i,n in re.findall(r"id: '([\w-]+)',\s+name: '([^']+)'",open(f).read())}
 def pictures():
-    """Every wallpaper once, on both screens; the picture on top of the page and the stored name follow."""
-    b=Sheet('w-pictures',10); page('Wallpaper'); to_top(); press('Both'); time.sleep(.6); shot(b,'before'); bad=[]; done=set(); was=(kept('launcherSettings') or {}).get('wallpaper')
+    """Every wallpaper once, on both screens: it gets its ring (with "Both": only if home and lock screen have it), and its own id is stored."""
+    b=Sheet('w-pictures',10); page('Wallpaper'); to_top(); press('Both'); time.sleep(.6); shot(b,'before'); bad=[]; done={}; again=[]; want=book(); mine=lambda: (kept('launcherSettings') or {}).get('wallpaper')
     for turn in range(8):
         for n in [n for n in names() if n.name.endswith(' wallpaper') and not n.name.startswith('Also') and n.can and 130<n.y<700 and n.name not in done]:
-            done.add(n.name); R.tap(n.x,n.y); ok=until(lambda: 's' in (find(n.name) or n).flags,8,.2)
-            if not ok: bad.append(n.name)
-        at=[(n.name,n.t) for n in names() if n.name.endswith(' wallpaper')]; drag(180,640,180,330,450,200); time.sleep(.6)
+            id_=want.get(n.name[:-len(' wallpaper')]); ring=lambda: 's' in (find(n.name) or n).flags; R.tap(n.x,n.y); ok=until(ring,8,.2)
+            if not ok: again.append(n.name); R.tap(n.x,n.y); ok=until(ring,12,.2)
+            until(lambda: mine()==id_,8,.3); done[n.name]=mine(); print('   ',n.name,'→',done[n.name],'ring' if ok else 'NO RING',flush=True)
+            if not ok or done[n.name]!=id_: bad.append(f'{n.name}: ring {bool(ok)}, stored {done[n.name]}, should be {id_}')
+        at=[(n.name,n.t) for n in names() if n.name.endswith(' wallpaper')]; shot(b,f'chosen {len(done)}'); drag(180,640,180,330,450,200); time.sleep(.6)
         if [(n.name,n.t) for n in names() if n.name.endswith(' wallpaper')]==at: break
-        shot(b,f'chosen {len(done)}')
-    says(not bad and len(done)>12,'every wallpaper can be chosen',f'{len(done)} tried, stored {(kept("launcherSettings") or {}).get("wallpaper")}; not ringed: {bad}')
+    left=sorted(set(want.values())-set(done.values()))
+    says(not bad and not left and len(want)>=20,'every wallpaper can be chosen',f'{len(done)} of {len(want)} tried, each with its own id; wrong: {bad}; never chosen: {left}; a second tap needed: {again}')
     for w in ('Black wallpaper','Burgundy wallpaper'):
         scroll_to(w); press(w); time.sleep(2); go_home(); time.sleep(3); b.add(still(12),'home: '+w); page('Wallpaper')
     b.save()
@@ -85,7 +90,29 @@ def save():
     page('Save and restore'); press('Restore',then=['~json','~^Open from|^Recent','~^Files on|^Documents$'],tries=2); time.sleep(3); shot(b,'which file'); n=find('~Phone Themes.*json') or scroll_to('~Phone Themes.*json')
     press('~Phone Themes.*json',then='~^Replace your things'); time.sleep(.6); shot(b,'asks'); press('Restore'); time.sleep(12); until(lambda: 'MainActivity' in top(),60); time.sleep(4); s2=(kept('launcherSettings') or {}).get('wallpaper'); b.add(still(20),'after')
     says(s0!=s1 and s2==s0,'restored from it',f'{s0} then {s1} then {s2}'); b.save()
-PARTS=dict(pictures=pictures,sides=sides,zoom=zoom,ways=ways,several=several,one=one,switches=switches,themes=themes,save=save)
+def restore():
+    """Back from the file that the part before has saved: another wallpaper is chosen first; after it the one of the file is there again."""
+    b=Sheet('w-restore',10); f=sh("ls -t /sdcard/Documents/ | grep 'Phone Themes' | head -1").strip(); t=sh(f"cat '/sdcard/Documents/{f}'"); m=re.search(r'wallpaper\\*":\\*"([\w-]+)',t); want=m and m.group(1); print('the file',f,len(t),'its wallpaper',want)
+    now=lambda: (kept('launcherSettings') or {}).get('wallpaper'); page('Wallpaper'); to_top(); w='Emerald' if want!='glass-emerald' else 'Silver'; find('Both') and press('Both'); find('One') and press('One'); time.sleep(1); scroll_to(w+' wallpaper'); press(w+' wallpaper'); time.sleep(3); s1=now(); print('now',s1)
+    page('Save and restore'); press('Restore',then=['~json','~^Open from|^Recent','~^Files on|^Documents$'],tries=2); time.sleep(5); shot(b,'which file'); ok=None
+    for k,(how,at_) in enumerate((('its name',None),('the middle of its card',lambda n: (98,290)),('held for a moment',None),('the small sign beside the name',lambda n: (45,380)))):
+        l=[n for n in names() if 'Phone Themes' in n.name and 'json' in n.name]; [print('  ',n) for n in l]; n=next((x for x in l if x.can),None) or (l[-1] if l else None)
+        if not n: break
+        x,y=at_(n) if at_ else (n.x,n.y); put(x,y); time.sleep(.25 if how!='held for a moment' else .45); up(); ok=until(lambda: find('~^Replace your things') or 'documentsui' not in top(),25,1); b.add(look(),how); print('   tapped',how,(round(x),round(y)),'→',bool(ok),top())
+        if ok: break
+    q=wait('~^Replace your things',60); time.sleep(1); shot(b,'asks'); says(q,'asks before it replaces anything',[x.name for x in names() if x.name][:8])
+    if q: press('Restore'); time.sleep(12); until(lambda: 'MainActivity' in top(),60); time.sleep(4); s2=now(); b.add(still(20),'after'); says(s1!=want and s2==want,'restored from it',f'{want} in the file, {s1} before, {s2} after')
+    b.save()
+def mended():
+    """Two faults seen on 1 January: the heading over "Same picture" stands whole, and the page is not black while the blur comes."""
+    b=Sheet('w-mended',10); page('Wallpaper'); to_top(); press('Both'); time.sleep(.4); press('Several'); time.sleep(4); ns=names(); h=next((x for x in ns if x.text=='Lock and home screen'),None); k=next((x for x in ns if x.can and (x.desc or '').startswith('Lock and home screen')),None); shot(b,'Several'); print('heading',h,'switch',k)
+    says(h and k and h.b<=k.t,'the heading stands over its switch, not under it',f'{h and h.b} and {k and k.t}'); press('One'); time.sleep(2); g=photo('One wide photo','Test Gallery',b); n=wait('~Drag to move it',160); lit=until(seen_photo,120,.5); time.sleep(2); a=look(); b.add(a,'move and zoom')
+    import threading; l=find('~^Blur'); seen=[]; go=[True]
+    def watch():
+        while go[0]: seen.append((time.time(),look()))
+    w=threading.Thread(target=watch); w.start(); time.sleep(2); t0=time.time(); R.tap(l.x,l.y); until(lambda: len(seen)>2 and far(a,seen[-1][1]),60,.5); time.sleep(6); go[0]=False; w.join()
+    mid=lambda im: (lambda d: sum(d)/len(d))(list(im.convert('L').crop((180,800,900,1600)).resize((36,40)).getdata())); v=[round(mid(im)) for t,im in seen if t>=t0-.5]; [b.add(im,f'{t-t0:.1f}s') for t,im in pick([x for x in seen if x[0]>=t0-.5],6)]; print('light in the picture',v); says(v and min(v)>60 and far(a,seen[-1][1]),'the photo stays there while the blur comes',f'darkest {min(v)}, {len(v)} pictures'); press('Cancel'); gone('~Drag to move it',30); b.save()
+PARTS=dict(pictures=pictures,sides=sides,zoom=zoom,ways=ways,several=several,one=one,switches=switches,themes=themes,save=save,restore=restore,mended=mended)
 if __name__=='__main__':
     for p in sys.argv[1:]:
         print('==',p,flush=True)

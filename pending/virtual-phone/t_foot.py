@@ -55,6 +55,24 @@ def record():
     b.add(card(),'the card again'); time.sleep(1.5); put(100,CARDY); time.sleep(.08); up(); ok=said_('GOES ON'); time.sleep(2); b.add(look(),'Resume pressed'); says(ok,'Resume goes on')
     b.add(card(),'and again'); time.sleep(1.5); put(260,CARDY); time.sleep(.08); up(); ok=said_('STOPPED') and said_('stopped by'); time.sleep(3); b.add(look(),'Stop pressed'); print(lines(n=14)); says(ok,'Stop stops it'); b.save()
 CARDY=104
+def record2():
+    """As record(), with every picture after the tap on the pill, and one tap only: a second one on the open card leads into the recorder."""
+    b=Sheet('foot-rec2',8); R='com.probe.screenrecorder'
+    sh(f'cmd appops set {R} SYSTEM_ALERT_WINDOW allow; pm grant {R} android.permission.POST_NOTIFICATIONS; logcat -c; cmd activity start-activity -n {R}/.Rec >/dev/null'); until(lambda: 'RECORDING' in lines(n=14),90,1)
+    home(); until(lambda: 'MainActivity' in top(),60,1); time.sleep(20); b.add(look(),'recording: the pill')
+    def black(im): a=im.crop((60,120,1020,390)).convert('L').tobytes(); return sum(v<26 for v in a)/len(a)
+    def card(first=False):
+        if black(look())>.45: return look()
+        tap(X,24); r=changes(24,2.5); im=r[-1][1]
+        if first: [b.add(i,f'tapped {t:.1f}s {black(i):.2f}') for t,i in pick(r,5)]
+        for _ in range(20):
+            if black(im)>.45: time.sleep(2); return look()
+            time.sleep(2); im=look()
+        return im
+    def press(x,words,name,says_):
+        im=card(not frames2); frames2.append(1); b.add(im,f'its card {black(im):.2f}'); says(black(im)>.45,f'recorder: the card is open ({name})',top()); put(x,CARDY); time.sleep(.08); up(); ok=all(said_(w,90) for w in words); time.sleep(2); b.add(look(),name+' pressed'); says(ok,says_,lines(n=6))
+    frames2=[]
+    press(100,['PAUSED'],'Pause','Pause pauses the recording'); press(100,['GOES ON'],'Resume','Resume goes on'); press(260,['STOPPED'],'Stop','Stop stops it'); print(lines(n=30)); b.save()
 import t_rec
 def ready():
     """As setup(), with the stand-in recorder told to the launcher."""

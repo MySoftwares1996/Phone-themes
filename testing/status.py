@@ -1,13 +1,13 @@
 """Keeps testing/STATUS.md: what is tested, what passed, what comes next. The data is in checks.json beside it.
-  python3 testing/status.py set R1 pass "words"      one check: wait | run | pass | fail | fixed (repaired, to be tried again)
-  python3 testing/status.py add R9 "what" "how"      a new check
+  python3 testing/status.py set M16 pass "words"     one or more checks (G12,G13): wait | run | pass | fail | fixed (repaired, or the test was wrong: to be tried again)
+  python3 testing/status.py add Z7 "what" "how"      a new check
+  python3 testing/status.py read <log> …             the PASS and FAIL lines of a test that has ended, into the open checks of the same command (queue3.sh and run.sh do it by themselves)
   python3 testing/status.py now "words"              what is being done at this moment
   python3 testing/status.py next "first" "second" …  the next steps, in order
   python3 testing/status.py build "words"            the test version that is being tried
-  python3 testing/status.py run <log file>           the run that is going on: its PASS and FAIL lines come into STATUS.md
   python3 testing/status.py apk "words"              how the APK stands
   python3 testing/status.py push                     writes STATUS.md, commits only the testing folder and pushes
-  python3 testing/status.py keep                     the same every 2 minutes (owner's order, 30 Dec), until it is stopped
+  python3 testing/status.py keep                     the same every 2 minutes (owner's order, 30 Dec), until it is stopped; nothing is pushed while nothing changes
 Every command writes STATUS.md, and CONTINUE.md: the prompt with which another session goes on. Own commits beside `keep`: `flock .git/testing.lock git commit …`."""
 import datetime, fcntl, json, os, re, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); FILE = f'{HERE}/checks.json'; BRANCH = 'claude/bold-mendel-844xd7'
@@ -20,70 +20,93 @@ d = json.load(open(FILE))
 utc = datetime.datetime.now(datetime.timezone.utc); clock = (utc + datetime.timedelta(hours=5, minutes=30)).strftime('%d %b, %I:%M %p').lstrip('0')
 def one(i): return next(c for g in d['groups'] for c in g['checks'] if c['id'] == i)
 if a[:1] == ['set']:
-    c = one(a[1]); assert a[2] in SAYS, a[2]; c.update(state=a[2], at=clock)
-    if len(a) > 3: c['note'] = a[3]
+    assert a[2] in SAYS, a[2]
+    for c in map(one, a[1].split(',')):
+        c.update(state=a[2], at=clock)
+        if len(a) > 3: c['note'] = a[3]
 elif a[:1] == ['add']:
     g = next(g for g in d['groups'] if g['key'] == a[1][0]); g['checks'].append({'id': a[1], 'what': a[2], 'how': a[3] if len(a) > 3 else '', 'state': 'wait'})
+elif a[:1] == ['read']:
+    for log in a[1:]:
+        lines = open(log, errors='replace').read().splitlines(); ran = next((l[9:].strip() for l in lines if l.startswith('command: ')), ''); got = {}
+        mine = [c for g in d['groups'] for c in g['checks'] if c.get('line') and c['how'].split()[:1] == ran.split()[:1]]
+        for l in lines:
+            m = re.match(r'\s*\d+s (PASS|FAIL) (.*)', l)
+            hits = [c for c in mine if m and m[2].startswith(c['line'])]
+            # The longest words fit best; of two alike the one whose whole command it was.
+            if hits: got[max(hits, key=lambda c: (len(c['line']), c['how'] == ran))['id']] = m
+        for i, m in got.items():
+            c = one(i); print(i, m[1], c['what'])
+            if m[1] == 'FAIL' and c['state'] == 'pass': print('  passed before: look at it, nothing changed in the list'); continue
+            if m[1] == 'PASS' and c['state'] == 'pass': continue
+            c.update(state=m[1].lower(), at=clock)
+            if m[1] == 'FAIL': c['note'] = 'Failed; see ' + os.path.basename(log) + ' of the session that ran it. Before: ' + c.get('note', '').split('Before: ')[-1]
 elif a[:1] == ['now']: d['now'] = a[1]
 elif a[:1] == ['next']: d['next'] = a[1:]
 elif a[:1] == ['build']: d['build'] = a[1]
-elif a[:1] == ['run']: d['log'] = a[1:]
 elif a[:1] == ['apk']: d['apk'] = a[1]
+# The time is that of the last change: where nothing changes, `keep` has nothing to push.
+if a and a[0] != 'push': d['at'] = clock
+clock = d.get('at', clock)
 json.dump(d, open(FILE, 'w'), indent=1, ensure_ascii=False); open(FILE, 'a').write('\n')
-every = [c for g in d['groups'] for c in g['checks']]; n = {k: sum(c['state'] == k for c in every) for k in SAYS}
-o = ['# Testing status', '', f'**{clock}** (India time), renewed every 2 minutes while a session works. The plan and how each test is run: [PLAN.md](PLAN.md).', '',
-     f"**{n['pass']} of {len(every)} passed**, {n['fail']} failed, {n['fixed']} repaired and to be tried again, {n['run']} being tested, {n['wait']} waiting.", '',
-     f"- Now: {d['now']}", f"- Test version: {d['build']}", '', '## Next steps', '', *[f'{i}. {s}' for i, s in enumerate(d['next'], 1)], '']
+every = [c for g in d['groups'] for c in g['checks']]; n = {k: sum(c['state'] == k for c in every) for k in SAYS}; listed = [c for g in d['groups'] if g['key'] != 'Z' for c in g['checks']]; passed = sum(c['state'] == 'pass' for c in listed)
+beside = len(every) - len(listed)
+counts = f"{passed} of {len(listed)} tests have passed, {len(listed) - passed} are open" + (f", and {sum(c['state'] != 'pass' for g in d['groups'] if g['key'] == 'Z' for c in g['checks'])} of {beside} points beside the list" if beside else '')
+mark = {'wait': '⬜', 'run': '🔵', 'pass': '✅', 'fail': '❌', 'fixed': '🔁'}
+o = ['# Tests: what is open, what has passed', '', f'**{clock}** (India time). {counts}.', '',
+     'How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINUE.md](CONTINUE.md). Results are written down with `python3 testing/status.py set <number> pass "words"`, not by hand.', '',
+     f"- Now: {d['now']}", f"- Test version: {d['build']}", f"- APK and air update: {d.get('apk', 'not started')}", '', '## Next steps', '', *[f'{i}. {s}' for i, s in enumerate(d['next'], 1)], '',
+     '## Open tests', '', '🔁 tried, to be repeated · ⬜ never run · 🔵 running now · ❌ failed. All commands stand in `pending/virtual-phone/`.', '']
+heads = {}
 for g in d['groups']:
-    o += [f"## {g['name']}", '', '| | Test | Result | Last word |', '|---|---|---|---|']
-    o += [f"| {c['id']} | {c['what']} | {SAYS[c['state']]} | {c.get('note', '')}{' (' + c['at'] + ')' if c.get('at') else ''} |" for c in g['checks']] + ['']
-logs = d.get('log') or []; logs = [logs] if isinstance(logs, str) else logs; ran = []
-for log in filter(os.path.exists, logs):
-    all_lines = open(log, errors='replace').read().splitlines(); lines = [l.strip()[:150] for l in all_lines if re.search(r'\b(PASS|FAIL)\b', l)]; ran += lines
-    ended = any(l.startswith(('exit ', 'end ')) for l in all_lines)
-    o += [f"## The bulk run on virtual phone {logs.index(log) + 1} {'has ended' if ended else 'is going on'}", '', 'Seconds since its start, result, what was asked:', '', '```', *lines, '```', '']
+    for c in g['checks']:
+        if c['state'] != 'pass': heads.setdefault(c.get('area') or g['name'], []).append(c)
+order = d.get('areas', [])
+for i, (name, left) in enumerate(sorted(heads.items(), key=lambda h: order.index(h[0]) if h[0] in order else len(order)), 1):
+    o += [f"### {i}. {name} ({len(left)})", '', '| | Test | Command | Last time |', '|---|---|---|---|', *[f"| {mark[c['state']]} {c['id']} | {c['what']} | `{c['how']}` | {c.get('note', '')} |" for c in left], '']
+o += ['## Passed: not to be run again', '']
+for g in d['groups']:
+    done = [c for c in g['checks'] if c['state'] == 'pass']
+    if done: o += ['<details>', f"<summary>✅ {g['name']}: {len(done)} of {len(g['checks'])}</summary>", '', *[f"- ✅ {c['id']} {c['what']}{' (' + c['at'] + ')' if c.get('at') else ''}" for c in done], '', '</details>', '']
 open(f'{HERE}/STATUS.md', 'w').write('\n'.join(o))
 
-def names(*states): return [f"- {c['id']}: {c['what']}{' (' + c['note'] + ')' if c.get('note') else ''}" for c in every if c['state'] in states] or ['- none']
-prompt = f"""You are taking over the work on my Android launcher app from another Claude session in a different account. That session may have stopped in the middle of a test. Go on exactly where it stopped.
+names = [f"- {c['id']}: {c['what']} ({c['how']})" for c in every if c['state'] != 'pass'] or ['- none']
+prompt = f"""You are taking over the open tests of my Android launcher app from another Claude session in a different account.
 
 Repository: MySoftwares1996/Phone-themes
 Branch: {BRANCH}
 Fetch and check out this branch. Commit and push on this same branch only. No pull request.
 
-State of {clock} (India time):
-- {n['pass']} of {len(every)} tests passed, {n['fail']} failed, {n['fixed']} repaired and to be tried again, {n['run']} being tested, {n['wait']} waiting.
-- Last work: {d['now']}
-- Test version: {d['build']}
-- APK: {d.get('apk', 'not started')}
+State of {clock} (India time): {counts}.
 
-Read first, in this order: testing/STATUS.md, testing/PLAN.md, AGENTS.md, pending/HANDOVER.md, pending/README.md.
+Read first, in this order: testing/STATUS.md, testing/PLAN.md, AGENTS.md, then the top of pending/HANDOVER.md and pending/README.md.
 
-Do these steps next:
-""" + '\n'.join(f'{i}. {x}' for i, x in enumerate(d['next'], 1)) + """
-
-Still to test (never repeat a test that has passed):
-""" + '\n'.join(names('fail', 'fixed', 'run', 'wait')) + """
+Start the open tests now, without asking me:
+""" + '\n'.join(f'{i}. {x}' for i, x in enumerate(d['next'], 1)).replace('the owner', 'me') + """
 
 Rules:
-- All the code is on the branch already, the native code too. The virtual phone, its test version and its log files are gone with the old session: set up a new one as pending/HANDOVER.md says ("The virtual phone"). Its scripts are in pending/virtual-phone/.
-- Write all repairs first, build one test version, then try everything in one bulk run. After that run only the parts that failed.
-- Test on your own machine, not with GitHub's emulator test. Do not ask me to test.
-- Work without asking me until every test has passed: repair, bash scripts/check.sh, commit, push, test again.
-- When every test has passed, start the APK (I allow it) and send me its link at once. No air update unless I ask for one.
-- Keep the status up to date: run "python3 testing/status.py keep" in the background; it renews testing/STATUS.md and this prompt every 2 minutes. Write each result down at once with "python3 testing/status.py set ...".
+- Never repeat a test that has passed. Run only what is open in testing/STATUS.md.
+- Test on your own machine with a virtual phone, as testing/PLAN.md says, never with GitHub's emulator test. Do not ask me to test.
+- Something fails: find the cause, repair it, bash scripts/check.sh, commit, push, then run only that test again. Repeat until all have passed.
+- No air update and no APK unless I say yes. Ask me in one line when a repair needs one.
+- Write each result down at once (python3 testing/status.py set ...) and push it, so that nothing is lost when a session ends.
+- Pictures for me only with my own theme on them, never Android's own pages.
 - The repository is public: never put my pictures, films, names or numbers into it.
 - Short answers in simple words: what works, what you fixed, what is still open."""
 open(f'{HERE}/CONTINUE.md', 'w').write(f"""# Go on in another session
 
-Renewed every 2 minutes while a session works. Last time: **{clock}** (India time).
+State of **{clock}** (India time).
 
-Copy all of the text in the box into a new Claude Code session whose GitHub account may write to this repository.
+Copy all of the text in the box into a new Claude Code session whose GitHub account may write to this repository. Its network
+must allow `dl.google.com` (Android's tools) and `docs.expo.dev`; everything else is in the normal list.
 
 ```text
 {prompt}
 ```
-""")
+
+Open tests: {len(names)}
+
+""" + '\n'.join(names) + '\n')
 if a[:1] == ['push']:
     git = lambda *w: subprocess.run(['git', '-C', HERE, *w], capture_output=True, text=True)
     git('add', '--', '.')

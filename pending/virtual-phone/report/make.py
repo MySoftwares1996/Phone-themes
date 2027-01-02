@@ -25,7 +25,7 @@ def state(name,what,how):
     if how.startswith('ok@'):
         h,_,more=how[3:].partition('|'); day=30
         if h[2]=='-': day=int(h[:2]); h=h[3:]
-        t=dt.datetime(2026,12,day,int(h[:2]),int(h[3:5]),tzinfo=dt.timezone.utc).timestamp(); st='ok'; what=what+(': '+more if more else '')
+        t=dt.datetime(*((2027,1) if day<15 else (2026,12)),day,int(h[:2]),int(h[3:5]),tzinfo=dt.timezone.utc).timestamp(); st='ok'; what=what+(': '+more if more else '')
     else:
         log,key='*',how
         m=re.match(r'^([\w-]+\*)/(.*)$',how)
@@ -36,7 +36,7 @@ def state(name,what,how):
             t,_,ok,w=hits[-1]; st='ok' if ok else 'again'; o=options(w)
             if o: what+=': '+o
             elif key.startswith('switch '): what+=': switched and switched back'
-    if name in HAND and st!='ok' or name in HAND and HAND[name][0]=='mended': st,what=HAND[name]
+    if name in HAND and st!='ok' or name in HAND and HAND[name][0] in('mended','again!'): st,what=HAND[name]; st=st.rstrip('!')
     return st,what,(when(t) if t and st in('ok','mended') else ''),bool(t and t>=SINCE and st in('ok','mended') and not how.startswith('ok@'))
 def font(codes):
     import io

@@ -18,7 +18,7 @@ def tune(**k):
     import json, html
     esc=lambda v: html.escape(json.dumps(v),quote=True).replace("'",'&apos;')
     sh(f'am force-stop {P}'); f=SHOTS+'/prefs.xml'; subprocess.run(ADB+['pull',XML,f],capture_output=True); s=open(f).read()
-    s=re.sub(r'\s*<string name="setting:recentsTune">[^<]*</string>','',s); m=re.search(r'(<string name="setting:launcherSettings">)([^<]*)',s); own=json.loads(html.unescape(m.group(2))) if m else {}
+    s=re.sub(r'\s*<string name="setting:recentsTune">[^<]*</string>','',s); s=re.sub(r'\s*<string name="setting:recentsLocked">[^<]*</string>','',s); m=re.search(r'(<string name="setting:launcherSettings">)([^<]*)',s); own=json.loads(html.unescape(m.group(2))) if m else {}
     own.update(replaceRecents=True,recentApps=True,appsOpen='icon')
     if m: s=s[:m.start(2)]+esc(own)+s[m.end(2):]
     else: s=s.replace('</map>',f'    <string name="setting:launcherSettings">{esc(own)}</string>\n</map>')
@@ -50,7 +50,7 @@ def opened(most=45):
 def pill(im):
     """The cards are open, by the launcher's own word since the last note(), and Close all stands on its pill."""
     said=sh("logcat -d -s PhoneThemes | grep 'recents:' | tail -4")  # over another app it stands on the phone's own list: that one's window is the word
-    if ' cards ' not in said and not ('RecentsActivity' in said and 'up from the edge' not in said): return False
+    if ' cards ' not in said and 'asked for on the home screen' not in said and not ('RecentsActivity' in said and 'up from the edge' not in said): return False  # the recents key over the home screen says only that it was asked for
     c=im.crop((int((X-34)*3),int((PILL-9)*3),int((X+34)*3),int((PILL+9)*3))).convert('L').tobytes(); return max(c)-min(c)>90
 def until(what,most=60,every=.5):
     """Waits for it: this phone answers when it can. Never less than a minute: that costs time only where something is really wrong."""
@@ -112,18 +112,23 @@ def ways_out():
     im=edge(); tap(X,PILL); r=changes(12,2.5); [b.add(im,f'Close all {t:.1f}s') for t,im in pick(r,5)]; until(lambda: not ours(),25); said(n=8); b.save(); says(not ours(),'Close all: home again',list((listed('recentsClosedAt') or {}).keys()))
 def keeps():
     """Close all with a locked app in the list: that one stays, the others go."""
-    b=Sheet('rec-keeps',6); setup_apps(); im=edge(); b.add(im,'open'); n=len(listed('recentsLocked') or []); move(X,MID+100,700,X,MID-60); time.sleep(1.2); up()
+    b=Sheet('rec-keeps',6); setup_apps(); im=edge()
+    for _ in range(2):
+        # On a phone busier than usual it may not have come: pulling at the home screen then would prove nothing.
+        if ours() and pill(im): break
+        print('the list did not open: once more'); home(); time.sleep(4); im=edge()
+    b.add(im,'open'); n=len(listed('recentsLocked') or []); move(X,MID+100,700,X,MID-60); time.sleep(1.2); up()
     l=until(lambda: (lambda l: len(l)>n and l)(listed('recentsLocked') or []),20) or []; b.add(still(),'the first one locked'); c0=dict(listed('recentsClosedAt') or {}); note('Close all'); tap(X,PILL); time.sleep(6); b.add(look(),'Close all')
     gone=until(lambda: [k for k,v in (listed('recentsClosedAt') or {}).items() if v!=c0.get(k)],20) or []; says(l and gone and not set(l)&set(gone),'Close all leaves the locked one',f'locked {l}, closed {gone}'); said(n=6)
     home(); im=edge(); b.add(im,'opened again'); drag(X,MID-60,X,MID+100,600,300); until(lambda: len(listed('recentsLocked') or [])==n); home(); b.save()
 def split():
     """Split View alone: two apps, one above the other."""
     b=Sheet('rec-split',6); setup_apps(); edge(); a=look(); tap(X+CW/2-14,TOPY-32); m=b.add(still(before=a),'menu'); y=menu_top(m)+8+50+25; tap(X,y); b.add(still(),'choose'); tap(X,MID); halves=lambda: int(sh("dumpsys -t 60 activity activities | grep -c 'mode=multi-window'").strip() or 0)>1
-    ok=until(halves,60); time.sleep(8); b.add(look(),'the two'); t=log('recents',30,240); print(t); says(ok and 'split screen by way of' in t,'Split View: two apps at once',top()); home(); b.add(still(),'home again'); b.save()
+    told=lambda: 'recents: split screen' in sh('logcat -d -s PhoneThemes -t 300'); r=changes(40,3); [b.add(im,f'{t:.0f}s') for t,im in pick(r,3)]; until(told,420,3); until(halves,60); ok=halves(); time.sleep(8); b.add(look(),'the two'); t=log('recents',40,240); print(t); says(ok and 'split screen by way of' in t,'Split View: two apps at once',top()); home(); b.add(still(),'home again'); b.save()
 def from_app():
-    b=Sheet('rec-app',8); setup_apps(); sh('cmd activity start-activity -n com.example.pillbox/.Front >/dev/null'); front('.Front'); time.sleep(4); note('from another app'); up_hold(560,500); r=changes(12,3); up(); [b.add(im,f'{t:.1f}s') for t,im in pick(r+changes(9,3),13)]
+    b=Sheet('rec-app',14); setup_apps(); sh('cmd activity start-activity -n com.example.pillbox/.Front >/dev/null'); front('.Front'); time.sleep(4); note('from another app'); up_hold(560,500); r=changes(12,3); up(); [b.add(im,f'{t:.1f}s') for t,im in pick(r+changes(9,3),13)]
     im=opened(); b.add(im,'at rest'); said(); says(ours() and pill(im),'over another app: the list takes the place of the phone’s own',windows())
-    a=look(); tap(X,MID); r=changes(14,3); [b.add(im,f'tap {t:.1f}s') for t,im in pick(r,8)]; until(lambda: not ours(),25); said(); says(not ours(),'a card opens its app',top()); b.save()
+    a=look(); tap(X,MID); r=changes(14,3); [b.add(im,f'tap {t:.1f}s') for t,im in pick(r,8)]; until(lambda: not ours(),25); r=changes(12,4); [b.add(im,f'the list has gone {t:.1f}s') for t,im in pick(r,4)]; said(); ok=front('.Front',60); im=look(); b.add(im,'at the end'); says(not ours() and ok,'a card opens its app',top()); b.save()
 def setup_apps():
     for a in ('com.android.settings/.Settings','com.google.android.documentsui/com.android.documentsui.LauncherActivity'): sh(f'cmd activity start-activity -n {a} >/dev/null'); front(a.split('/')[0]); time.sleep(4)
 def opening():
@@ -204,9 +209,23 @@ def at_rest(most=60):
         if not far(was,now): return now
         was=now
     return was
+def all_there(quiet=45,most=480):
+    """After a start this phone draws its icons and widgets one by one for minutes: the picture once nothing came for `quiet` seconds."""
+    was=look(); t=e=time.time()
+    while time.time()-t<quiet and time.time()-e<most:
+        time.sleep(5); now=look()
+        if far(was,now): t=time.time(); was=now
+    print(f'   all there after {time.time()-e:.0f}s',flush=True); return was
+def library():
+    """The App Library, a group in it, Back, and the Home key: each once the one before is really there (a swipe takes this phone half a minute)."""
+    b=Sheet('rec-library',9); home(); tap(180,600); a0=all_there(); b.add(a0,'before')
+    sh(f'input swipe {180*3} {600*3} {180*3} {200*3} 300'); says(until(lambda: far(a0,look()),150,1),'a swipe up opens the App Library'); time.sleep(6); lib=all_there(20,200); b.add(lib,'App Library')
+    tap(95,290); says(until(lambda: far(lib,look()),150,1),'group opens'); time.sleep(4); im=all_there(12,120); b.add(im,'group')
+    sh('input keyevent KEYCODE_BACK'); ok=until(lambda: not far(lib,look()),150,1.5); b.add(look(),'group closed'); says(ok,'group closes to what was there before')
+    sh('input keyevent KEYCODE_HOME'); ok=until(lambda: not far(a0,look()),150,1.5); b.add(look(),'home again'); says(ok,'home is as it was',top()); b.save()
 def soft():
     """Search, a group, an app's menu and Settings: each opens, and closes to the very same home screen."""
-    b=Sheet('rec-soft',9); home(); tap(180,600); a0=at_rest(); bk=lambda: sh('input keyevent KEYCODE_BACK')
+    b=Sheet('rec-soft',9); home(); tap(180,600); a0=all_there(); b.add(a0,'before'); bk=lambda: sh('input keyevent KEYCODE_BACK')
     def there_and_back(name,go,out=bk,back=a0,first=None):
         a=look(); go(); r=changes(24,2.5); [b.add(im,f'{name} {t:.1f}s') for t,im in pick(r,6)]; says(far(a,r[-1][1]),name+' opens'); out(); im=still(20,2,r[-1][1]); b.add(im,name+' closed'); says(not far(back,im),name+' closes to what was there before')
     there_and_back('Search',lambda: tap(180,658),lambda: (bk(),time.sleep(3),far(a0,look()) and bk()))
@@ -230,7 +249,7 @@ def lock():
             if until(lambda: not locked(),20): break
             sh(f'input swipe {X*3} {650*3} {X*3} {200*3} 250; wm dismiss-keyguard')
         says(not locked(),'the phone is open again'); b.save()
-PARTS=(setup,soft,lock,recents,again,cards,menu,ways_out,keeps,split,from_app,opening,centres,switch,twice,buttons,signs,signs_in,running)
+PARTS=(setup,soft,library,lock,recents,again,cards,menu,ways_out,keeps,split,from_app,opening,centres,switch,twice,buttons,signs,signs_in,running)
 if __name__=='__main__':
     want=sys.argv[1:] or [p.__name__ for p in PARTS]
     for p in PARTS:

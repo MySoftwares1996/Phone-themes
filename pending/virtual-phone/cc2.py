@@ -1,5 +1,6 @@
 # cc2.py part…: Control Center, Notification Center and the pill, by their names.
 from lib import *
+import subprocess
 BOX='com.example.pillbox'
 def box(cmd,k=0,app='pillbox',wait=2.5): sh(f'cmd activity start-foreground-service -n com.example.{app}/com.example.pillbox.Box --es do {cmd} --es n {k} >/dev/null 2>&1'); time.sleep(wait)
 def pull(side,what,most=60):
@@ -30,6 +31,44 @@ def switches():
         if n: R.tap(n.x,n.y); z=until(lambda: is_()==s0,40,.4); time.sleep(1.5); says(z and find('Brightness'),'  and back',f'{is_()} {top() if not find("Brightness") else ""}')
         b.save()
     home()
+TILES='com.example.tiles'
+def mine():
+    """A phone whose own panel has a switch for each, as ColorOS has: every one on and off again out of the theme's Control Center, which stays open, and its light follows. Stock Android has none for Wi-Fi, mobile data and Bluetooth (a press brings up its page), so a helper app gives them."""
+    import threading; b=Sheet('c-mine',12); print(subprocess.run(ADB+['install','-r','-g',S+'/tiles/tiles.apk'],capture_output=True,text=True).stdout[-20:]); old=g('sysui_qs_tiles','secure'); print('tiles before',old); on=[True]
+    sh("cmd statusbar set-tiles '"+','.join(f'custom({TILES}/.{x})' for x in ('Wifi','Data','Blue'))+",airplane,dark,flashlight,dnd,rotation,screenrecord,cast,location'"); time.sleep(8); print(g('sysui_qs_tiles','secure'))
+    def phone():
+        # Mobile data only the phone itself may switch: done here as soon as its switch says that it was pressed.
+        last=''
+        while on[0]:
+            l=sh("logcat -d -s TILES | grep 'Data pressed' | tail -1")
+            if l and l!=last: last=l; sh('svc data '+('enable' if 'now on' in l else 'disable'))
+            time.sleep(1)
+    sh('logcat -c'); threading.Thread(target=phone,daemon=True).start()
+    def there(name):
+        """The button, on the first page or under More; the picture of the page too."""
+        if not find('Brightness') and not tile(name): home(); controls()
+        n=until(lambda: tile(name),6)
+        if not n: home(); controls(); n=until(lambda: tile(name),15)
+        if not n:
+            m=until(lambda: find('More connections'),20)
+            if m: R.tap(m.x,m.y); n=until(lambda: tile(name),30)
+            time.sleep(1.5); n=n and tile(name)
+        return n
+    lit_=lambda n: bool(n and (n.on or 's' in n.flags))
+    try:
+        for key,name in (('Wi-Fi','Wi-Fi'),('Mobile data','Mobile data'),('Bluetooth','Bluetooth'),('Aeroplane mode','Aeroplane mode'),('Dark mode','Dark mode')):
+            n=there(name)
+            if not n: b.add(still(8),name+' not there'); says(False,'button '+key,'not there'); continue
+            is_=STATES[key]; s0=is_(); l0=lit_(n); res=[]
+            for k in (1,2):
+                n=there(name); t=time.time(); R.tap(n.x,n.y); a=until(lambda: is_()==(s0 if k==2 else not s0),60,.5); t1=time.time()-t; until(lambda: '0'==sh("dumpsys window | grep -c 'mCurrentFocus.*NotificationShade'"),20,1); m=until(lambda: (lambda q: q if q and lit_(q)==(l0 if k==2 else not l0) else None)(tile(name)),40,1); b.add(still(10),f'{name} {"back" if k==2 else "pressed"}'); here='PanelActivity' in top(); res.append((a is not False and a is not None,bool(m),here,f'{t1:.0f}s')); print('  ',name,k,res[-1],log('Quick tap',4),flush=True)
+            says(all(r[0] and r[1] and r[2] for r in res),'button '+key,f'{"on" if s0 else "off"} → {"off" if s0 else "on"} → back; switched, its light follows, still in the Control Center: {res}'); b.save()
+    finally:
+        on[0]=False; sh(f"cmd statusbar set-tiles '{old}'; svc wifi enable; svc data enable; cmd uimode night no"); home(); b.save()
+def scan():
+    """Scan QR with the time a slow phone needs: Google's own scanner page is asked for, or the camera in its place."""
+    b=Sheet('c-scan',5); home(); controls(); n=until(lambda: tile('Scan QR'),30); sh('logcat -c'); R.tap(n.x,n.y); t=time.time(); f=lambda: re.findall(r'START u0 \{[^}]*?cmp=(\S+?)[ }]',log('START u0 .*(CAMERA|mlkit|barcode|code.?scan|gms)',6,400))
+    a=until(f,150,3) or []; took=time.time()-t; time.sleep(3); b.add(still(10),'after the tap'); w=said(); print('asked for',a,f'{took:.0f}s',w,top(),log('odule.?nstall|mlkit|barcode|ERR_SCAN|scanner',8)); says(a or w,'button Scan QR',f'asked for {a[-1] if a else w} after {took:.0f}s; this phone has no camera'); home(); b.save()
 def rights():
     """Without the right to change the phone's settings: the app says what is missing, its button leads there, and the switch works after it."""
     b=Sheet('c-rights',6); sh(f'appops set {P} WRITE_SETTINGS default'); home(); controls(); n=until(lambda: tile("Auto rotate"),30); s0=g('accelerometer_rotation','system'); R.tap(n.x,n.y); m=wait('Open the setting',30); b.add(still(6),'the card'); says(m,'a missing right: the app says so')
@@ -63,15 +102,21 @@ def opens(*which):
             w0=said() or w0; w=top()
             if w0 or (w and 'PanelActivity' not in w and 'null' not in w): break
             time.sleep(.7)
-        time.sleep(1.5); b.add(still(10),name); l=log('Quick tap|PhoneThemes',6); print(name,'→',w,w0,l); says(w0 or (w and 'PanelActivity' not in w and 'null' not in w),'button '+name,f'{w} {w0}')
+        time.sleep(1.5); b.add(still(10),name); l=log('Quick tap|PhoneThemes',6); print(name,'→',w,w0,l); asked=re.findall(r'START u0 \{[^}]*?cmp=(\S+?)[ }]',log('START u0 .*(CAMERA|mlkit|barcode|code.?scan)',4,400)) if name in ('Camera','Scan QR') else []
+        says(w0 or asked or (w and 'PanelActivity' not in w and 'null' not in w),'button '+name,f'{w} {w0}'+(f'; asked for {asked[-1]}, and this phone has no camera' if asked else ''))
     home(); b.save()
+def camera(): opens('Camera','Scan QR')
 def record():
-    """Screen record: starts the phone's own recorder at a tap. This phone's own asks first; then it is lit, and a second tap ends it."""
-    b=Sheet('c-record',9); home(); controls(); n=tile('Screen record'); R.tap(n.x,n.y); time.sleep(7); b.add(still(8),'tapped'); l=[x.name for x in names() if x.name]; print(top(),l[:24]); q=find('~^(Start recording|Record screen|Share screen|Start|Next|Record one app)$'); b.save()
-    if q: R.tap(q.x,q.y); time.sleep(8); b.add(still(8),'after '+q.name); l=[x.name for x in names() if x.name]; print(top(),l[:24])
-    on=lambda: '0' != sh("dumpsys -t 60 activity services com.android.systemui | grep -c 'RecordingService'"); ok=until(on,20); says(ok,'button Screen record','it records'); home(); controls(); m=tile('Screen record'); time.sleep(2); b.add(still(8),'in the Control Center'); print(m); says(m and (m.on or 's' in m.flags or 'ecording' in m.name),'button Screen record is lit',m and m.name)
-    if m and ok: R.tap(m.x,m.y); z=until(lambda: not on(),30); time.sleep(3); b.add(still(8),'tapped again'); says(z,'button Screen record ends it',top())
-    sh('am stopservice com.android.systemui/.screenrecord.RecordingService >/dev/null 2>&1'); home(); b.save()
+    """Screen record: starts the phone's own recorder at a tap. Stock Android asks first (one app or the whole screen); then the button is lit, and a second tap ends it."""
+    b=Sheet('c-record',9); on=lambda: '0' != sh("dumpsys -t 60 activity services com.android.systemui | grep -c 'RecordingService'"); lit_=lambda n: bool(n and (n.on or 's' in n.flags or 'ecording' in n.name)); print('recording before:',on())
+    home(); controls(); n=until(lambda: tile('Screen record'),30); R.tap(n.x,n.y); q=until(lambda: find('~^(Start recording|Record screen|Share screen)$'),120,1); b.add(still(10),'tapped'); print(top(),[x.name for x in names() if x.name][:24])
+    one=find('~^(A single app|Single app|One app)$')
+    if one: R.tap(one.x,one.y); e=until(lambda: find('~^(Entire screen|Full screen)$'),40,1); b.add(still(8),'which'); e and R.tap(e.x,e.y); time.sleep(3); q=find('~^(Start recording|Record screen|Share screen|Start)$') or q; b.add(still(8),'the whole screen')
+    if q: R.tap(q.x,q.y)
+    ok=until(on,90,1); time.sleep(6); b.add(look(),'it records'); says(ok,'button Screen record',None if ok else top()); home(); controls(); m=until(lambda: (lambda x: x if lit_(x) else None)(tile('Screen record')),60,1); b.add(still(8),'in the Control Center'); m=m or tile('Screen record'); says(ok and lit_(m),'button Screen record is lit',m and m.name)
+    if m and ok: R.tap(m.x,m.y); z=until(lambda: not on(),90,1); time.sleep(3); b.add(still(8),'tapped again'); says(z,'button Screen record ends it',top())
+    if on(): sh('am stopservice com.android.systemui/.screenrecord.RecordingService >/dev/null 2>&1')
+    home(); b.save()
 def edit():
     """Touch and hold: the buttons are arranged; one more button, one away."""
     b=Sheet('c-edit',8); first(); go_to('Control Center','Buttons'); b.add(still(6),'Buttons'); n=[x.name for x in names() if x.can]; print(n); scroll_to('Add Timer 5 min'); press('Add Timer 5 min'); time.sleep(1); b.add(still(6),'Timer added'); home(); controls(); ok=tile('Timer 5 min') or (drag(180,600,180,260,450,150),time.sleep(.8),tile('Timer 5 min'))[-1]; b.add(still(6),'in the Control Center'); says(ok,'an added button is there')
@@ -155,9 +200,14 @@ def volume():
     b=Sheet('c-volume',6); home(); v=lambda: re.findall(r'volume is (\d+)',sh('cmd media_session volume --stream 3 --get')); there=lambda: layers('PhoneThemesVolume')
     ev=re.search(r'add device \d+: (\S+)(?:(?!add device).)*?KEY_VOLUMEUP',sh('getevent -pl'),re.S); ev=ev and ev.group(1); print('keys at',ev)
     def key(k): c=115 if 'UP' in k else 114; sh(f'sendevent {ev} 1 {c} 1; sendevent {ev} 0 0 0; sleep 0.12; sendevent {ev} 1 {c} 0; sendevent {ev} 0 0 0')
+    # From the middle: an earlier run had let it run down to nothing.
+    sh('cmd media_session volume --stream 3 --set 6'); time.sleep(6); until(lambda: not there() and not layers('VolumeDialogImpl'),30,1)
     v0=v(); key('KEY_VOLUMEUP'); time.sleep(1.2); im=look(); t=there(); v1=v(); b.add(im,f'louder {v0} → {v1}'); key('KEY_VOLUMEDOWN'); time.sleep(.8); b.add(look(),'quieter'); key('KEY_VOLUMEDOWN'); time.sleep(.8); v2=v(); b.add(look(),f'quieter {v2}'); print(v0,v1,v2,t,[x.name for x in names() if 'olume' in x.name])
-    says(t and v1!=v0 and v2!=v1,'the volume keys show the theme’s bar',f'{v0} {v1} {v2}'); time.sleep(6); b.add(look(),'later'); b.save()
-PARTS=dict(puts=puts,tiles=tiles,rights=rights,volume=volume,look=look_cc,switches=switches,sliders=sliders,opens=opens,record=record,edit=edit,nc=nc,pill=pill)
+    says(t and v1!=v0 and v2!=v1,'the volume keys show the theme’s bar',f'{v0} {v1} {v2}'); time.sleep(5); v3=v(); time.sleep(3); v4=v(); own=layers('VolumeDialogImpl'); b.add(look(),f'later {v4}')
+    # A key whose end Android never heard is pressed again and again by it; any other key ends that.
+    if v4!=v3 or own: sh('input keyevent 4')
+    says(v3==v4 and not own and v0 and v4 and int(v4[0])==int(v0[0])-1,'the volume stands still after the last key, one step under where it was',f'{v0} → {v3} {v4}, Android’s own bar: {bool(own)}'); b.save()
+PARTS=dict(scan=scan,mine=mine,puts=puts,tiles=tiles,rights=rights,volume=volume,look=look_cc,switches=switches,sliders=sliders,opens=opens,camera=camera,record=record,edit=edit,nc=nc,pill=pill)
 def main(parts):
     for p in sys.argv[1:]:
         print('==',p,flush=True)

@@ -1,457 +1,3521 @@
 {
- "now": "Nothing is running. The new APK is ready.",
- "build": "final code of 30 Dec, 11:30 am (foot-10), on two virtual phones with Android 15 and Android’s own launcher switched on",
- "next": [
-  "Preview of the softer look of the whole app; nothing ships before the owner’s yes"
+ "now": "Nothing is running. On 2 January the owner had all open tests put here, to go on with them from another account",
+ "areas": [
+  "Calls",
+  "Control Center",
+  "Recent apps and movements",
+  "Home screen and search",
+  "Widgets",
+  "App drawer and groups",
+  "Settings",
+  "Wallpapers",
+  "First start and Bank mode",
+  "Recorder like OPPO’s",
+  "Films on their side",
+  "From 31 December",
+  "Random use",
+  "Beside the list"
  ],
+ "build": "the code of this branch as it stands; the test version of the session before is gone with it: build your own (PLAN.md, \"Begin\")",
+ "next": [
+  "Set up the virtual phone and build the test version: testing/PLAN.md, \"Begin\".",
+  "First what was mended on 1 January and no phone has seen yet: calls (`t_phone.py flight`, `t_phone.py overlist`), Split View (`t_rec.py setup split`), Control Center (`cc2.py mine`, `scan`, `record`, `volume`, with nothing running beside them), the clock’s editor (`t_new.py edit2`).",
+  "Then the other open tests, in the order of `pending/virtual-phone/queue-1.txt` and `queue-2.txt`.",
+  "Random use last (`stress.py`). Then tell the owner the result with the list, and ask before an air update or an APK if something was repaired."
+ ],
+ "apk": "newest APK: 1 January, 9:26 pm, https://github.com/MySoftwares1996/Phone-themes/actions/runs/53160908804/artifacts/18410821204 (not known whether the owner has installed it). Newest air update: 2 January, 8:37 am, for that APK only",
  "groups": [
   {
+   "key": "A",
+   "name": "The new APK of 1 January",
+   "checks": [
+    {
+     "id": "A1",
+     "what": "Phone app: Back leads home",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 9:51 am"
+    },
+    {
+     "id": "A2",
+     "what": "Phone app: no black around it on the way",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 9:51 am"
+    },
+    {
+     "id": "A3",
+     "what": "Messages: Back leads home",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 9:52 am"
+    },
+    {
+     "id": "A4",
+     "what": "Messages: no black around it on the way",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 9:52 am"
+    },
+    {
+     "id": "A5",
+     "what": "Back twice, quickly",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 9:53 am"
+    },
+    {
+     "id": "A6",
+     "what": "Back and Home together",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 9:54 am"
+    },
+    {
+     "id": "A7",
+     "what": "Back from the keypad stays in the Phone app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 12:49 pm"
+    },
+    {
+     "id": "A8",
+     "what": "Phone app with 1,500 calls and 500 people",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 10:00 am"
+    },
+    {
+     "id": "A9",
+     "what": "A missed call stands there, though later calls of the same person came after it",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:02 pm"
+    },
+    {
+     "id": "A10",
+     "what": "Scrolling far down the calls",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 10:05 am"
+    },
+    {
+     "id": "A11",
+     "what": "Searching a person among 500",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 10:37 am"
+    },
+    {
+     "id": "A12",
+     "what": "A call missed just now is the first in Recents",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:07 pm"
+    },
+    {
+     "id": "A13",
+     "what": "Call into the pill with Back",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:53 pm"
+    },
+    {
+     "id": "A14",
+     "what": "Out of the pill again",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:54 pm"
+    },
+    {
+     "id": "A15",
+     "what": "Call into the pill with a swipe",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:55 pm"
+    },
+    {
+     "id": "A16",
+     "what": "Out of the pill again after the swipe",
+     "how": "t_phone.py flight",
+     "state": "fixed",
+     "note": "Last time the call went into the pill, but after the swipe the second tap left the home screen in front. Mended since (the call page has a task of its own, in the APK of 1 Jan, 9:26 pm); not run with it yet. Also look: after \"Close\" there is what was there before the call",
+     "area": "Calls",
+     "line": "after swipe: out"
+    },
+    {
+     "id": "A17",
+     "what": "Close after a call",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:39 pm"
+    },
+    {
+     "id": "A18",
+     "what": "Hold A for @",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 10:47 am"
+    },
+    {
+     "id": "A19",
+     "what": "Hold N for !",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 10:47 am"
+    },
+    {
+     "id": "A20",
+     "what": "Hold M for ?",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 10:47 am"
+    },
+    {
+     "id": "A21",
+     "what": "Hold D for ₹",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 10:47 am"
+    },
+    {
+     "id": "A22",
+     "what": "Hold Q for 1",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 10:48 am"
+    },
+    {
+     "id": "A23",
+     "what": "Hold D and slide for $, €, £",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 10:48 am"
+    },
+    {
+     "id": "A24",
+     "what": "Auto brightness in steady light",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 5:11 am"
+    },
+    {
+     "id": "A25",
+     "what": "Screen record with OPPO’s recorder",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 5:11 am"
+    }
+   ]
+  },
+  {
+   "key": "B",
+   "name": "New in the app of 1 January",
+   "checks": [
+    {
+     "id": "B1",
+     "what": "Liquid Glass clock on the lock screen",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 5:11 am"
+    },
+    {
+     "id": "B2",
+     "what": "Nothing says that the glass could not be drawn",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 5:11 am"
+    },
+    {
+     "id": "B3",
+     "what": "Slider from Clear to Tinted",
+     "how": "t_new.py edit2",
+     "state": "fixed",
+     "note": "The knob did not move in the test. The test now pulls at the knob itself: a tap does nothing there, by intention. Also look: the words of the status bar stay white over the dark editor (mended in the APK of 1 Jan, 9:26 pm)",
+     "area": "Settings",
+     "line": "the slider goes"
+    },
+    {
+     "id": "B4",
+     "what": "Settings opened right after a start",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:25 am"
+    },
+    {
+     "id": "B5",
+     "what": "Settings opened soon after a start",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:27 am"
+    },
+    {
+     "id": "B6",
+     "what": "Settings opened a little later",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:29 am"
+    },
+    {
+     "id": "B7",
+     "what": "An app with music goes home",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:21 am"
+    },
+    {
+     "id": "B8",
+     "what": "A tap on its bar opens the app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:22 am"
+    },
+    {
+     "id": "B9",
+     "what": "Stopwatch of a clock app in the pill",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:11 am"
+    },
+    {
+     "id": "B10",
+     "what": "Stopwatch stopped on its own page",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:11 pm"
+    },
+    {
+     "id": "B11",
+     "what": "The same in the Notification Center",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:13 am"
+    },
+    {
+     "id": "B12",
+     "what": "Focus button in the Control Center",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:16 am"
+    },
+    {
+     "id": "B13",
+     "what": "Focus “Work” switches the silence on",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:17 am"
+    },
+    {
+     "id": "B14",
+     "what": "Its page in Settings knows it",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:18 am"
+    },
+    {
+     "id": "B15",
+     "what": "Focus off again",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:18 am"
+    },
+    {
+     "id": "B16",
+     "what": "Page “About and updates”",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:20 am"
+    },
+    {
+     "id": "B17",
+     "what": "Keyboard opens",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:33 am"
+    },
+    {
+     "id": "B18",
+     "what": "Typing a word, letter by letter",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:34 am"
+    },
+    {
+     "id": "B19",
+     "what": "Space",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:34 am"
+    },
+    {
+     "id": "B20",
+     "what": "A typing mistake is mended",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:17 pm"
+    },
+    {
+     "id": "B21",
+     "what": "Delete key",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:35 am"
+    },
+    {
+     "id": "B22",
+     "what": "Numbers",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:20 pm"
+    },
+    {
+     "id": "B23",
+     "what": "A message comes in",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:57 am"
+    },
+    {
+     "id": "B24",
+     "what": "A tap opens the talk",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:35 pm"
+    },
+    {
+     "id": "B25",
+     "what": "Answering it",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:36 pm"
+    },
+    {
+     "id": "B26",
+     "what": "New pages: Focus",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:54 am"
+    },
+    {
+     "id": "B27",
+     "what": "New pages: Screen time",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:02 am"
+    },
+    {
+     "id": "B28",
+     "what": "New pages: Messages",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:03 am"
+    },
+    {
+     "id": "B29",
+     "what": "New pages: Keyboard",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 9:10 pm"
+    },
+    {
+     "id": "B30",
+     "what": "New pages: Charging",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:13 am"
+    }
+   ]
+  },
+  {
    "key": "C",
-   "name": "Computer checks",
+   "name": "Checks on the computer",
    "checks": [
     {
      "id": "C1",
-     "what": "Types, lint, all logic and page tests, app bundle",
-     "how": "`bash scripts/check.sh`",
+     "what": "856 automatic tests of the app’s code",
+     "how": "",
      "state": "pass",
-     "note": "4:36 am, with the new App Library opening",
-     "at": "30 Dec, 04:43 AM"
+     "at": "1 Jan, 4:35 am"
     },
     {
      "id": "C2",
-     "what": "Native code compiles for the test version",
-     "how": "`mk.sh`",
+     "what": "Type check of the whole code",
+     "how": "",
      "state": "pass",
-     "at": "30 Dec, 01:09 AM",
-     "note": ""
+     "at": "1 Jan, 12:52 am"
     },
     {
      "id": "C3",
-     "what": "Names under the Control Center’s buttons: none cut, every size",
-     "how": "pictures of the pages at 359 x 789 and 320 x 640",
+     "what": "Code rules",
+     "how": "",
      "state": "pass",
-     "note": "seen with the owner’s buttons, with two pages, on a small screen"
+     "at": "1 Jan, 12:52 am"
     },
     {
      "id": "C4",
-     "what": "A lakh of made-up uses: swipes, centres, button layouts, volume, recent apps, damaged settings, wallpapers, dates",
-     "how": "`npx jest --ci tests/lakh.test.ts tests/lakhNew.test.ts`",
+     "what": "Every widget at every size",
+     "how": "",
      "state": "pass",
-     "note": "30 Dec 5:20 am, all pass"
+     "at": "30 Dec, 9:20 pm"
     },
     {
      "id": "C5",
-     "what": "Whole code read line by line; every fault found is repaired",
-     "how": "reading",
+     "what": "The glass clock drawn with Android’s own graphics",
+     "how": "",
      "state": "pass",
-     "note": "StatusParts.kt read too, nothing to repair there",
-     "at": "30 Dec, 11:32 AM"
+     "at": "1 Jan, 12:52 am"
     },
     {
      "id": "C6",
-     "what": "Softer look (app menu, Search, widget menu, dock, glass edges)",
-     "how": "In the code (30 Dec): all 591 computer checks pass",
+     "what": "The Android part can be built",
+     "how": "",
      "state": "pass",
-     "note": "The owner said yes to all 6"
+     "at": "1 Jan, 1:57 am"
+    },
+    {
+     "id": "C7",
+     "what": "An air update can be made out of it",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 12:52 am"
     }
    ]
   },
   {
-   "key": "R",
-   "name": "Recent apps",
+   "key": "D",
+   "name": "First start and permissions",
    "checks": [
     {
-     "id": "R1",
-     "what": "Swipe up and hold opens the list",
-     "how": "`t_rec.py recents`",
+     "id": "D1",
+     "what": "First start on a fresh phone",
+     "how": "",
      "state": "pass",
-     "at": "30 Dec, 01:39 AM",
-     "note": ""
+     "at": "30 Dec, 6:35 pm"
     },
     {
-     "id": "R2",
-     "what": "No disturbance between the swipe and the list: the home screen goes back with the finger",
-     "how": "`t_rec.py recents`, filmed",
+     "id": "D2",
+     "what": "Phone Themes becomes the home app",
+     "how": "",
      "state": "pass",
-     "note": "rec9: opened both times, nothing between; the home screen goes back with the finger",
-     "at": "30 Dec, 06:54 AM"
+     "at": "30 Dec, 6:36 pm"
     },
     {
-     "id": "R3",
-     "what": "The list opens again straight after it was closed",
-     "how": "`t_rec.py recents`",
+     "id": "D3",
+     "what": "Service for swipes and lock screen",
+     "how": "",
      "state": "pass",
-     "note": "",
-     "at": "30 Dec, 04:16 AM"
+     "at": "30 Dec, 6:39 pm"
     },
     {
-     "id": "R4",
-     "what": "Swipe a card up: closed",
-     "how": "`t_rec.py cards`",
+     "id": "D4",
+     "what": "Permission for the location",
+     "how": "",
      "state": "pass",
-     "note": "",
-     "at": "30 Dec, 01:40 AM"
+     "at": "30 Dec, 6:41 pm"
     },
     {
-     "id": "R5",
-     "what": "Swipe a card down: locked, once more: unlocked; a locked one can’t be closed",
-     "how": "`t_rec.py cards`",
+     "id": "D5",
+     "what": "Permission for the calendar",
+     "how": "",
      "state": "pass",
-     "note": "",
-     "at": "30 Dec, 01:40 AM"
+     "at": "30 Dec, 6:42 pm"
     },
     {
-     "id": "R6",
-     "what": "“Close all” at the bottom closes all but the locked ones",
-     "how": "`t_rec.py cards`",
+     "id": "D6",
+     "what": "Permission for notifications and music",
+     "how": "",
      "state": "pass",
-     "note": "The locked one stays, all others closed",
-     "at": "30 Dec, 04:48 AM"
+     "at": "30 Dec, 6:43 pm"
     },
     {
-     "id": "R7",
-     "what": "Touch and hold, three dots: the menu; Back shuts only the menu",
-     "how": "`t_rec.py menu`",
+     "id": "D7",
+     "what": "Battery without limits",
+     "how": "",
      "state": "pass",
-     "at": "30 Dec, 04:48 AM",
-     "note": ""
+     "at": "1 Jan, 7:56 pm"
     },
     {
-     "id": "R8",
-     "what": "Menu: Lock, Hide content, App info, Manage",
-     "how": "`t_rec.py menu`",
-     "state": "pass",
-     "note": "",
-     "at": "30 Dec, 01:53 AM"
+     "id": "D8",
+     "what": "Lock screen switched on out of Phone check",
+     "how": "start.py lockcheck",
+     "state": "wait",
+     "note": "Never run",
+     "area": "First start and Bank mode",
+     "line": "lock screen"
     },
     {
-     "id": "R9",
-     "what": "Menu: Floating window, Split View",
-     "how": "`t_rec.py menu`",
-     "state": "pass",
-     "note": "Split View opens two apps; Floating window can only show on a real OPPO phone, there the phone's own is used",
-     "at": "30 Dec, 04:16 AM"
+     "id": "D9",
+     "what": "Bank mode: switches the service off",
+     "how": "start.py bank",
+     "state": "wait",
+     "note": "Never run. Needs the phone for itself: it switches the service off and on",
+     "area": "First start and Bank mode",
+     "line": "Bank mode switches the service off"
     },
     {
-     "id": "R10",
-     "what": "Back, Home, a tap beside the cards, screen off: the list goes",
-     "how": "`t_rec.py ways_out`",
-     "state": "pass",
-     "note": "Back, Home, beside and screen off all passed",
-     "at": "30 Dec, 01:56 AM"
-    },
-    {
-     "id": "R11",
-     "what": "The list from inside another app",
-     "how": "`t_rec.py from_app`",
-     "state": "pass",
-     "at": "30 Dec, 11:32 AM",
-     "note": "tried again with R12, out of Settings: the cards at once, a tap brings the app back"
-    },
-    {
-     "id": "R12",
-     "what": "Only the theme’s recent apps, from the home screen and out of any app: Android’s own launcher never gets the finger",
-     "how": "t_foot.py app flick again2 homefoot",
-     "state": "pass",
-     "at": "30 Dec, 11:36 AM",
-     "note": "Every check passed on two virtual phones, six rounds in a row out of apps; a very quick swipe from the home screen came too early there. Not tried with ColorOS’s own gesture"
+     "id": "D10",
+     "what": "Bank mode off again: everything comes back",
+     "how": "start.py bank",
+     "state": "wait",
+     "note": "Never run",
+     "area": "First start and Bank mode",
+     "line": "and Android’s page brings it back"
     }
    ]
   },
   {
-   "key": "O",
-   "name": "Opening apps",
+   "key": "E",
+   "name": "Every page of Settings opens, from top to foot",
    "checks": [
     {
-     "id": "O1",
-     "what": "An app grows out of its icon, no black in between",
-     "how": "`t_rec.py opening`, filmed",
+     "id": "E1",
+     "what": "Settings, first page",
+     "how": "",
      "state": "pass",
-     "at": "30 Dec, 04:53 AM",
-     "note": "rec7: the phone app grows out of its icon, nothing slides, nothing black"
+     "at": "30 Dec, 7:17 pm"
     },
     {
-     "id": "O2",
-     "what": "The phone app opens in its own colour, not black",
-     "how": "`t_rec.py opening`",
+     "id": "E2",
+     "what": "Wallpaper",
+     "how": "",
      "state": "pass",
-     "at": "30 Dec, 04:16 AM",
-     "note": "light, as the phone is"
+     "at": "30 Dec, 6:46 pm"
     },
     {
-     "id": "O3",
-     "what": "The App Library opens softly: home screen steps back, round glass sheet, boxes gather row by row (owner, 30 Dec 4:31 am)",
-     "how": "`t_rec.py again` and pictures",
+     "id": "E3",
+     "what": "Themes",
+     "how": "",
      "state": "pass",
-     "at": "30 Dec, 04:43 AM",
-     "note": "Air update sent 4:42 am without phone tests, as ordered; pictures in the browser fine"
+     "at": "30 Dec, 6:47 pm"
     },
     {
-     "id": "O4",
-     "what": "The tapped icon comes up, the home screen steps back, and returns softly (owner, 30 Dec)",
-     "how": "film in the browser; the way back on the virtual phone with rec8",
+     "id": "E4",
+     "what": "Movement and touch",
+     "how": "",
      "state": "pass",
-     "at": "30 Dec, 06:54 AM",
-     "note": "rec9 and rec10: the phone app opens out of its icon and home comes back"
+     "at": "1 Jan, 9:04 pm"
     },
     {
-     "id": "O5",
-     "what": "Lock screen: the light comes on, clock and cards glide in; unlocking brings the home screen forward (owner, 30 Dec)",
-     "how": "film in the browser; on the virtual phone with rec8",
+     "id": "E5",
+     "what": "Home screen",
+     "how": "",
      "state": "pass",
-     "at": "30 Dec, 06:54 AM",
-     "note": "rec11: both times; Android pushed the page aside on unlocking, now it fades"
+     "at": "1 Jan, 9:05 pm"
     },
     {
-     "id": "O6",
-     "what": "Search, groups, app menu, pop-ups, Settings: grow out of what was touched, and back (owner, 30 Dec)",
-     "how": "film in the browser; on the virtual phone with rec8",
+     "id": "E6",
+     "what": "Bottom icons",
+     "how": "",
      "state": "pass",
-     "at": "30 Dec, 06:54 AM",
-     "note": "rec10: Search, app menu, Settings, group open and close, home as before"
+     "at": ""
+    },
+    {
+     "id": "E7",
+     "what": "First icon: choosing the app",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 6:51 pm"
+    },
+    {
+     "id": "E8",
+     "what": "App drawer",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:27 pm"
+    },
+    {
+     "id": "E9",
+     "what": "Hidden apps",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 6:54 pm"
+    },
+    {
+     "id": "E10",
+     "what": "Recent apps",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 6:55 pm"
+    },
+    {
+     "id": "E11",
+     "what": "Work screen",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:28 pm"
+    },
+    {
+     "id": "E12",
+     "what": "Widgets",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 11:48 pm"
+    },
+    {
+     "id": "E13",
+     "what": "iPhone status bar",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 9:06 pm"
+    },
+    {
+     "id": "E14",
+     "what": "Black pill",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:14 pm"
+    },
+    {
+     "id": "E15",
+     "what": "Apps in the pill",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:37 pm"
+    },
+    {
+     "id": "E16",
+     "what": "Lock screen",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:06 pm"
+    },
+    {
+     "id": "E17",
+     "what": "Lock screen: Notifications",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:38 pm"
+    },
+    {
+     "id": "E18",
+     "what": "Emergency card",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:11 pm"
+    },
+    {
+     "id": "E19",
+     "what": "Notification Center",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:53 am"
+    },
+    {
+     "id": "E20",
+     "what": "Hide message words",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:13 pm"
+    },
+    {
+     "id": "E21",
+     "what": "Blocked apps",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:14 pm"
+    },
+    {
+     "id": "E22",
+     "what": "Notification history",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:15 pm"
+    },
+    {
+     "id": "E23",
+     "what": "Reminders",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:17 pm"
+    },
+    {
+     "id": "E24",
+     "what": "Control Center",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:40 pm"
+    },
+    {
+     "id": "E25",
+     "what": "Control Center: Buttons",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:20 pm"
+    },
+    {
+     "id": "E26",
+     "what": "Phone calls",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:21 pm"
+    },
+    {
+     "id": "E27",
+     "what": "Charging",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:13 am"
+    },
+    {
+     "id": "E28",
+     "what": "Phone check",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:24 pm"
+    },
+    {
+     "id": "E29",
+     "what": "Save and restore",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:24 pm"
+    },
+    {
+     "id": "E30",
+     "what": "About and updates",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:25 pm"
+    }
+   ]
+  },
+  {
+   "key": "F",
+   "name": "Every choice and switch in Settings",
+   "checks": [
+    {
+     "id": "F1",
+     "what": "Light or dark",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:05 am"
+    },
+    {
+     "id": "F2",
+     "what": "Movement",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:18 pm"
+    },
+    {
+     "id": "F3",
+     "what": "Apps open",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:19 pm"
+    },
+    {
+     "id": "F4",
+     "what": "Vibration",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:07 am"
+    },
+    {
+     "id": "F5",
+     "what": "Highest screen speed",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:20 pm"
+    },
+    {
+     "id": "F6",
+     "what": "Icon shape",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:21 pm"
+    },
+    {
+     "id": "F7",
+     "what": "Icon size",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:22 pm"
+    },
+    {
+     "id": "F8",
+     "what": "Icon colour",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:23 pm"
+    },
+    {
+     "id": "F9",
+     "what": "Font",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:24 pm"
+    },
+    {
+     "id": "F10",
+     "what": "Search bar",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:25 pm"
+    },
+    {
+     "id": "F11",
+     "what": "Double tap to lock",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:25 pm"
+    },
+    {
+     "id": "F12",
+     "what": "Layout",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:26 pm"
+    },
+    {
+     "id": "F13",
+     "what": "Apps in a row",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:26 pm"
+    },
+    {
+     "id": "F14",
+     "what": "Rows on one screen",
+     "how": "start.py list",
+     "state": "wait",
+     "note": "Never run",
+     "area": "Settings",
+     "line": "Rows on one screen"
+    },
+    {
+     "id": "F15",
+     "what": "Suggested apps",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:27 pm"
+    },
+    {
+     "id": "F16",
+     "what": "App drawer",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:27 pm"
+    },
+    {
+     "id": "F17",
+     "what": "Work screen",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:28 pm"
+    },
+    {
+     "id": "F18",
+     "what": "Widget style",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:29 pm"
+    },
+    {
+     "id": "F19",
+     "what": "Darkness",
+     "how": "every.py y",
+     "state": "fixed",
+     "note": "Last time 46 % → 73 % → 66 %: on the slow phone the way back stopped short of 46 %",
+     "area": "Settings",
+     "line": "slide Darkness"
+    },
+    {
+     "id": "F20",
+     "what": "Background",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:04 pm"
+    },
+    {
+     "id": "F21",
+     "what": "Battery percentage",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:05 pm"
+    },
+    {
+     "id": "F22",
+     "what": "Battery size",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:06 pm"
+    },
+    {
+     "id": "F23",
+     "what": "Notification icons",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:08 pm"
+    },
+    {
+     "id": "F24",
+     "what": "Size",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:06 am"
+    },
+    {
+     "id": "F25",
+     "what": "Height",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:09 pm"
+    },
+    {
+     "id": "F26",
+     "what": "Internet speed",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:09 pm"
+    },
+    {
+     "id": "F27",
+     "what": "Second SIM",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:10 pm"
+    },
+    {
+     "id": "F28",
+     "what": "Show the pill",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:10 pm"
+    },
+    {
+     "id": "F29",
+     "what": "Length",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:11 pm"
+    },
+    {
+     "id": "F30",
+     "what": "Light edge",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:12 pm"
+    },
+    {
+     "id": "F31",
+     "what": "A tap opens",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:12 pm"
+    },
+    {
+     "id": "F32",
+     "what": "Music",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:13 pm"
+    },
+    {
+     "id": "F33",
+     "what": "Phone calls",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:13 pm"
+    },
+    {
+     "id": "F34",
+     "what": "Timers and recordings",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:13 pm"
+    },
+    {
+     "id": "F35",
+     "what": "Downloads",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:14 pm"
+    },
+    {
+     "id": "F36",
+     "what": "Directions",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:14 pm"
+    },
+    {
+     "id": "F37",
+     "what": "Food, cabs and scores",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:14 pm"
+    },
+    {
+     "id": "F38",
+     "what": "Darker at night",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:05 pm"
+    },
+    {
+     "id": "F39",
+     "what": "Night clock",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:06 pm"
+    },
+    {
+     "id": "F40",
+     "what": "Before unlocking",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:08 pm"
+    },
+    {
+     "id": "F41",
+     "what": "Show them",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:09 pm"
+    },
+    {
+     "id": "F42",
+     "what": "Darker cards",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:38 pm"
+    },
+    {
+     "id": "F43",
+     "what": "Large album cover",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:09 pm"
+    },
+    {
+     "id": "F44",
+     "what": "Music player",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:10 pm"
+    },
+    {
+     "id": "F45",
+     "what": "Notification Center",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:12 pm"
+    },
+    {
+     "id": "F46",
+     "what": "In every app",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:12 pm"
+    },
+    {
+     "id": "F47",
+     "what": "Group by app",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:12 pm"
+    },
+    {
+     "id": "F48",
+     "what": "Blur behind it",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:18 pm"
+    },
+    {
+     "id": "F49",
+     "what": "Frosted glass",
+     "how": "every.py y",
+     "state": "fixed",
+     "note": "The test found no number beside the slider. It looks for it in another way since",
+     "area": "Settings",
+     "line": "slide Frosted glass"
+    },
+    {
+     "id": "F50",
+     "what": "See-through",
+     "how": "every.py y",
+     "state": "fixed",
+     "note": "As above",
+     "area": "Settings",
+     "line": "slide See-through"
+    },
+    {
+     "id": "F51",
+     "what": "Volume keys",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:39 pm"
+    },
+    {
+     "id": "F52",
+     "what": "Control Center",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:19 pm"
+    },
+    {
+     "id": "F53",
+     "what": "Built-in phone app",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:21 pm"
+    },
+    {
+     "id": "F54",
+     "what": "Ask before calling",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:21 pm"
+    },
+    {
+     "id": "F55",
+     "what": "Charging animation",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:22 pm"
+    },
+    {
+     "id": "F56",
+     "what": "Remind me at 80%",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:23 pm"
+    }
+   ]
+  },
+  {
+   "key": "G",
+   "name": "Home screen, dock and search",
+   "checks": [
+    {
+     "id": "G1",
+     "what": "Bottom icon 1: Phone",
+     "how": "lib.py dock",
+     "state": "fixed",
+     "note": "The slow phone took the tap for a touch and hold: the app’s menu came. Changed since",
+     "area": "Home screen and search",
+     "line": "dock: Phone"
+    },
+    {
+     "id": "G2",
+     "what": "Bottom icon 2: Messages",
+     "how": "lib.py dock",
+     "state": "fixed",
+     "note": "As above",
+     "area": "Home screen and search",
+     "line": "dock: Messages"
+    },
+    {
+     "id": "G3",
+     "what": "Bottom icon 3: Browser",
+     "how": "lib.py dock",
+     "state": "fixed",
+     "note": "As above",
+     "area": "Home screen and search",
+     "line": "dock: Browser"
+    },
+    {
+     "id": "G4",
+     "what": "Bottom icon 4: Camera",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 6:39 am"
+    },
+    {
+     "id": "G5",
+     "what": "Search finds an app",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 5:37 am"
+    },
+    {
+     "id": "G6",
+     "what": "The first result opens",
+     "how": "lib.py search",
+     "state": "fixed",
+     "note": "Nothing had opened when the test looked",
+     "area": "Home screen and search",
+     "line": "the top hit opens"
+    },
+    {
+     "id": "G7",
+     "what": "Search works out a sum",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 5:39 am"
+    },
+    {
+     "id": "G8",
+     "what": "Back leaves the search",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 5:41 am"
+    },
+    {
+     "id": "G9",
+     "what": "Search lies on frosted glass",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 6:47 am"
+    },
+    {
+     "id": "G10",
+     "what": "Menu of an app has every row",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 5:43 am"
+    },
+    {
+     "id": "G11",
+     "what": "Add to home screen",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 5:44 am"
+    },
+    {
+     "id": "G12",
+     "what": "Remove from home screen",
+     "how": "lib.py menu",
+     "state": "wait",
+     "note": "Never run",
+     "area": "Home screen and search",
+     "line": "and goes again"
+    },
+    {
+     "id": "G13",
+     "what": "Rest this app",
+     "how": "lib.py menu",
+     "state": "wait",
+     "note": "Never run",
+     "area": "Home screen and search",
+     "line": "the app rests"
+    },
+    {
+     "id": "G14",
+     "what": "Stop resting",
+     "how": "lib.py menu",
+     "state": "wait",
+     "note": "Never run",
+     "area": "Home screen and search",
+     "line": "and is awake again"
+    },
+    {
+     "id": "G15",
+     "what": "A group of your own",
+     "how": "lib.py menu groups",
+     "state": "wait",
+     "note": "Never run",
+     "area": "Home screen and search",
+     "line": "a group of one’s own"
+    },
+    {
+     "id": "G16",
+     "what": "App info",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 6:16 pm"
+    },
+    {
+     "id": "G17",
+     "what": "Double tap to lock: switched on",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 6:05 am"
+    },
+    {
+     "id": "G18",
+     "what": "One tap alone does nothing",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 1:59 am"
+    },
+    {
+     "id": "G19",
+     "what": "Two taps lock the phone",
+     "how": "lib.py twice",
+     "state": "fixed",
+     "note": "Did not lock, not known why: the two taps may have come too far apart on the slow phone. Needs Android’s own lock on: `locksettings set-disabled false`",
+     "area": "Home screen and search",
+     "line": "two taps: the phone is locked"
+    },
+    {
+     "id": "G20",
+     "what": "Switched off, two taps do nothing",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 2:00 am"
+    }
+   ]
+  },
+  {
+   "key": "H",
+   "name": "Widgets",
+   "checks": [
+    {
+     "id": "H1",
+     "what": "Clock",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:33 pm"
+    },
+    {
+     "id": "H2",
+     "what": "Photos",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:58 pm"
+    },
+    {
+     "id": "H3",
+     "what": "Notes",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:01 pm"
+    },
+    {
+     "id": "H4",
+     "what": "Weight tracker",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:03 pm"
+    },
+    {
+     "id": "H5",
+     "what": "App",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:06 pm"
+    },
+    {
+     "id": "H6",
+     "what": "World clock",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:07 pm"
+    },
+    {
+     "id": "H7",
+     "what": "Favourites",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:08 pm"
+    },
+    {
+     "id": "H8",
+     "what": "Recent calls",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:10 pm"
+    },
+    {
+     "id": "H9",
+     "what": "Countdown",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:11 pm"
+    },
+    {
+     "id": "H10",
+     "what": "Steps",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:12 pm"
+    },
+    {
+     "id": "H11",
+     "what": "Weather",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:13 pm"
+    },
+    {
+     "id": "H12",
+     "what": "Calendar",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:14 pm"
+    },
+    {
+     "id": "H13",
+     "what": "Music",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:16 pm"
+    },
+    {
+     "id": "H14",
+     "what": "Battery",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:17 pm"
+    },
+    {
+     "id": "H15",
+     "what": "Suggested apps",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:18 pm"
+    },
+    {
+     "id": "H16",
+     "what": "Menu of a widget",
+     "how": "w1.py edit",
+     "state": "fixed",
+     "note": "The menu was not open yet when the test looked",
+     "area": "Widgets",
+     "line": "the menu of a widget"
+    },
+    {
+     "id": "H17",
+     "what": "Made larger and smaller",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:36 pm"
+    },
+    {
+     "id": "H18",
+     "what": "Moved to another place",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:37 pm"
+    },
+    {
+     "id": "H19",
+     "what": "Taken away",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:37 pm"
+    },
+    {
+     "id": "H20",
+     "what": "Undo brings it back",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:37 pm"
+    },
+    {
+     "id": "H21",
+     "what": "Home screens change places",
+     "how": "w1.py edit",
+     "state": "wait",
+     "note": "Never run",
+     "area": "Widgets",
+     "line": "a home screen changes its place"
+    },
+    {
+     "id": "H22",
+     "what": "Cancel puts everything back",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:26 pm"
+    },
+    {
+     "id": "H23",
+     "what": "Photos widget: three photos chosen",
+     "how": "w1.py photos unhost",
+     "state": "fixed",
+     "note": "\"Adding your photos…\" was still there when the test looked. It waits 110 s now. Needs the two galleries of `pillbox/`",
+     "area": "Widgets",
+     "line": "three photos in the widget"
+    },
+    {
+     "id": "H24",
+     "what": "Photos widget: swipe to the next photo",
+     "how": "w1.py photos unhost",
+     "state": "fixed",
+     "note": "As above",
+     "area": "Widgets",
+     "line": "swiped to the next one"
+    },
+    {
+     "id": "H25",
+     "what": "Photos widget: take one photo out",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 9:02 pm"
+    },
+    {
+     "id": "H26",
+     "what": "Photos widget: the photo is on the home screen",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 9:02 pm"
+    },
+    {
+     "id": "H27",
+     "what": "Apps with their own widgets are listed",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:39 pm"
+    },
+    {
+     "id": "H28",
+     "what": "Their widgets are shown with pictures",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:40 pm"
+    },
+    {
+     "id": "H29",
+     "what": "A widget of another app on the home screen",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:40 pm"
+    },
+    {
+     "id": "H30",
+     "what": "Home button: back to the first home screen",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:27 pm"
+    },
+    {
+     "id": "H31",
+     "what": "Home button while widgets are moved",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:28 pm"
+    },
+    {
+     "id": "H32",
+     "what": "Home button right after Done",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:30 pm"
+    },
+    {
+     "id": "H33",
+     "what": "Small weather widget: “Try again” is whole",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:34 pm"
+    },
+    {
+     "id": "H34",
+     "what": "Home button closes the open card of a widget",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 6:50 am"
+    }
+   ]
+  },
+  {
+   "key": "I",
+   "name": "App drawer, groups and hidden apps",
+   "checks": [
+    {
+     "id": "I1",
+     "what": "All apps in one list, A to Z",
+     "how": "start.py list",
+     "state": "wait",
+     "note": "Never run",
+     "area": "App drawer and groups",
+     "line": "all apps in one list"
+    },
+    {
+     "id": "I2",
+     "what": "An app opens out of the list",
+     "how": "start.py list",
+     "state": "wait",
+     "note": "Never run",
+     "area": "App drawer and groups",
+     "line": "an app opens out of the list"
+    },
+    {
+     "id": "I3",
+     "what": "A group opens",
+     "how": "lib.py groups",
+     "state": "wait",
+     "note": "Never run",
+     "area": "App drawer and groups",
+     "line": "a group opens"
+    },
+    {
+     "id": "I4",
+     "what": "A group gets a new name",
+     "how": "lib.py groups",
+     "state": "wait",
+     "note": "Never run",
+     "area": "App drawer and groups",
+     "line": "renamed"
+    },
+    {
+     "id": "I5",
+     "what": "An app is hidden",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 5:50 am"
+    },
+    {
+     "id": "I6",
+     "what": "Hidden folder is locked",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 5:52 am"
+    },
+    {
+     "id": "I7",
+     "what": "It asks for the phone’s lock",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 5:52 am"
+    },
+    {
+     "id": "I8",
+     "what": "It stays shut without the PIN",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 5:53 am"
+    },
+    {
+     "id": "I9",
+     "what": "It opens with the PIN",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 5:53 am"
+    },
+    {
+     "id": "I10",
+     "what": "A hidden app opens out of it",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 5:54 am"
+    },
+    {
+     "id": "I11",
+     "what": "Search does not find a hidden app",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 5:55 am"
+    },
+    {
+     "id": "I12",
+     "what": "Hidden folder can be switched off",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 5:57 am"
+    },
+    {
+     "id": "I13",
+     "what": "Off: no folder in the drawer",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 5:59 am"
+    },
+    {
+     "id": "I14",
+     "what": "App shown again",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 6:04 am"
+    }
+   ]
+  },
+  {
+   "key": "J",
+   "name": "Wallpapers and your own photos",
+   "checks": [
+    {
+     "id": "J1",
+     "what": "Every wallpaper can be chosen",
+     "how": "wall.py pictures",
+     "state": "fixed",
+     "note": "20 of 20 could be chosen; the test counted a switch below them as a picture. Changed since",
+     "area": "Wallpapers",
+     "line": "every wallpaper can be chosen"
+    },
+    {
+     "id": "J2",
+     "what": "Home and lock screen each their own",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 9:11 pm"
+    },
+    {
+     "id": "J3",
+     "what": "Own photo: asks which gallery",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:38 pm"
+    },
+    {
+     "id": "J4",
+     "what": "Move and zoom fills the whole screen",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:39 pm"
+    },
+    {
+     "id": "J5",
+     "what": "The finger moves the photo",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:39 pm"
+    },
+    {
+     "id": "J6",
+     "what": "The button makes it larger",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:40 pm"
+    },
+    {
+     "id": "J7",
+     "what": "Blur",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:40 pm"
+    },
+    {
+     "id": "J8",
+     "what": "The photo is on the home screen",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:40 pm"
+    },
+    {
+     "id": "J9",
+     "what": "Gallery closed without a choice",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 9:18 pm"
+    },
+    {
+     "id": "J10",
+     "what": "A broken photo",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 9:20 pm"
+    },
+    {
+     "id": "J11",
+     "what": "Back out of move and zoom",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 9:23 pm"
+    },
+    {
+     "id": "J12",
+     "what": "A photo for the home screen only",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 9:26 pm"
+    },
+    {
+     "id": "J13",
+     "what": "Several wallpapers: three photos at once",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:44 pm"
+    },
+    {
+     "id": "J14",
+     "what": "Several: add a wallpaper to them",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:45 pm"
+    },
+    {
+     "id": "J15",
+     "what": "Several: take it out again",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:45 pm"
+    },
+    {
+     "id": "J16",
+     "what": "Several: how often they change",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 9:29 pm"
+    },
+    {
+     "id": "J17",
+     "what": "Back to one wallpaper",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 9:30 pm"
+    },
+    {
+     "id": "J18",
+     "what": "Festival looks",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 9:32 pm"
+    },
+    {
+     "id": "J19",
+     "what": "Also the phone’s wallpaper",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 9:32 pm"
+    },
+    {
+     "id": "J20",
+     "what": "All five themes",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 9:33 pm"
+    },
+    {
+     "id": "J21",
+     "what": "Save my things into a file",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:48 pm"
+    },
+    {
+     "id": "J22",
+     "what": "Restore from the file",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 9:00 pm"
+    }
+   ]
+  },
+  {
+   "key": "K",
+   "name": "Black pill",
+   "checks": [
+    {
+     "id": "K1",
+     "what": "Timer: pill stays small by itself",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:30 pm"
+    },
+    {
+     "id": "K2",
+     "what": "Timer: a tap opens the large one",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:30 pm"
+    },
+    {
+     "id": "K3",
+     "what": "Music: pill stays small by itself",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:31 pm"
+    },
+    {
+     "id": "K4",
+     "what": "Music: a tap opens the large one",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:31 pm"
+    },
+    {
+     "id": "K5",
+     "what": "Phone call: pill stays small by itself",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:31 pm"
+    },
+    {
+     "id": "K6",
+     "what": "Phone call: a tap opens the large one",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:31 pm"
+    },
+    {
+     "id": "K7",
+     "what": "Download: pill stays small by itself",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:31 pm"
+    },
+    {
+     "id": "K8",
+     "what": "Download: a tap opens the large one",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:31 pm"
+    },
+    {
+     "id": "K9",
+     "what": "Recording: pill stays small by itself",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:32 pm"
+    },
+    {
+     "id": "K10",
+     "what": "Recording: a tap opens the large one",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:32 pm"
+    },
+    {
+     "id": "K11",
+     "what": "Directions: pill stays small by itself",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:32 pm"
+    },
+    {
+     "id": "K12",
+     "what": "Directions: a tap opens the large one",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:32 pm"
+    },
+    {
+     "id": "K13",
+     "what": "Food order: pill stays small by itself",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:32 pm"
+    },
+    {
+     "id": "K14",
+     "what": "Food order: a tap opens the large one",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:32 pm"
+    },
+    {
+     "id": "K15",
+     "what": "Screen recorder: pill stays small",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 11:56 pm"
+    },
+    {
+     "id": "K16",
+     "what": "Screen recorder: Pause",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 11:57 pm"
+    },
+    {
+     "id": "K17",
+     "what": "Screen recorder: Resume",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 11:57 pm"
+    },
+    {
+     "id": "K18",
+     "what": "Screen recorder: Stop",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 11:57 pm"
+    },
+    {
+     "id": "K19",
+     "what": "Screen recorder: pill is empty after it",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 11:58 pm"
+    },
+    {
+     "id": "K20",
+     "what": "Recorder that hides in the side bar, like OPPO’s: found and stopped",
+     "how": "t_side.py setup start record centre_stop clean",
+     "state": "wait",
+     "note": "Never run as a whole. `sidebar/` stands in for the recorder of a phone with ColorOS",
+     "area": "Recorder like OPPO’s",
+     "line": "app: Stop stops it"
+    },
+    {
+     "id": "K21",
+     "what": "The same: Pause and Resume",
+     "how": "t_side.py setup start record centre_stop clean",
+     "state": "wait",
+     "note": "As above",
+     "area": "Recorder like OPPO’s",
+     "line": "app: Resume goes on"
+    },
+    {
+     "id": "K22",
+     "what": "The same: stopped by the button in the Control Center",
+     "how": "t_side.py setup start record centre_stop clean",
+     "state": "wait",
+     "note": "As above",
+     "area": "Recorder like OPPO’s",
+     "line": "the Control Center stops it"
+    },
+    {
+     "id": "K23",
+     "what": "Large one in a call: the phone’s own bar stays away",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:27 pm"
+    },
+    {
+     "id": "K24",
+     "what": "Large one under a banner: the phone’s own bar stays away",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:28 pm"
+    }
+   ]
+  },
+  {
+   "key": "L",
+   "name": "Words of the status bar",
+   "checks": [
+    {
+     "id": "L1",
+     "what": "On the home screen",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:54 pm"
+    },
+    {
+     "id": "L2",
+     "what": "On the light page “Widgets”",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:57 pm"
+    },
+    {
+     "id": "L3",
+     "what": "In Settings",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:58 pm"
+    }
+   ]
+  },
+  {
+   "key": "M",
+   "name": "Control Center",
+   "checks": [
+    {
+     "id": "M1",
+     "what": "Swipe down on the right opens it",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:33 pm"
+    },
+    {
+     "id": "M2",
+     "what": "Button Do not disturb",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 7:34 pm"
+    },
+    {
+     "id": "M3",
+     "what": "Button Auto rotate",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:07 pm"
+    },
+    {
+     "id": "M4",
+     "what": "Button Dark mode",
+     "how": "cc2.py mine",
+     "state": "fixed",
+     "note": "Pressed, but the phone did not change within 43 s. The test waits longer now. One phone alone",
+     "area": "Control Center",
+     "line": "button Dark mode"
+    },
+    {
+     "id": "M5",
+     "what": "Button Bluetooth",
+     "how": "cc2.py mine",
+     "state": "fixed",
+     "note": "The virtual phone has no such switch: `tiles/` brings one. Not run with it yet. One phone alone",
+     "area": "Control Center",
+     "line": "button Bluetooth"
+    },
+    {
+     "id": "M6",
+     "what": "Button Wi-Fi",
+     "how": "cc2.py mine",
+     "state": "fixed",
+     "note": "On and off worked, but on the first way the page needed 64 s. Mended since (a question that a switch asks stays; a switch that never answers says so). One phone alone",
+     "area": "Control Center",
+     "line": "button Wi-Fi"
+    },
+    {
+     "id": "M7",
+     "what": "Button Mobile data",
+     "how": "cc2.py mine",
+     "state": "fixed",
+     "note": "The virtual phone has no such switch: `tiles/` brings one. Not run with it yet. One phone alone",
+     "area": "Control Center",
+     "line": "button Mobile data"
+    },
+    {
+     "id": "M8",
+     "what": "Button Flight mode",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:18 pm"
+    },
+    {
+     "id": "M9",
+     "what": "Volume keys of the phone",
+     "how": "cc2.py volume",
+     "state": "fixed",
+     "note": "The theme’s bar comes, but Android pressed the key again and again by itself and the sound ran down to nothing. Mended since (`VolumeKeys`, in the APK of 1 Jan, 9:26 pm); not run with it yet",
+     "area": "Control Center",
+     "line": "the volume keys show"
+    },
+    {
+     "id": "M10",
+     "what": "Brightness",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:11 pm"
+    },
+    {
+     "id": "M11",
+     "what": "Volume",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:11 pm"
+    },
+    {
+     "id": "M12",
+     "what": "Button Calculator",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:00 pm"
+    },
+    {
+     "id": "M13",
+     "what": "Button Camera",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:09 pm"
+    },
+    {
+     "id": "M14",
+     "what": "Button Torch",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:04 pm"
+    },
+    {
+     "id": "M15",
+     "what": "Button Scan QR",
+     "how": "cc2.py scan",
+     "state": "fixed",
+     "note": "Google’s scanner does not answer on this phone. The camera opens then (mended 1 Jan); this phone needs an app that says it is a camera (the script sees to it)",
+     "area": "Control Center",
+     "line": "button Scan QR"
+    },
+    {
+     "id": "M16",
+     "what": "Button Cast",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:05 pm"
+    },
+    {
+     "id": "M17",
+     "what": "Screen record",
+     "how": "cc2.py record",
+     "state": "fixed",
+     "note": "\"Start recording?\" was closed again by the theme. Mended since (`QuickTap`, in the APK of 1 Jan, 9:26 pm); not run with it yet",
+     "area": "Control Center",
+     "line": "button Screen record"
+    },
+    {
+     "id": "M18",
+     "what": "Screen record is lit while it records",
+     "how": "cc2.py record",
+     "state": "fixed",
+     "note": "As above",
+     "area": "Control Center",
+     "line": "button Screen record is lit"
+    },
+    {
+     "id": "M19",
+     "what": "A second tap ends the recording",
+     "how": "cc2.py record",
+     "state": "wait",
+     "note": "Never run",
+     "area": "Control Center",
+     "line": "button Screen record ends it"
+    },
+    {
+     "id": "M20",
+     "what": "Add a button and use it",
+     "how": "cc2.py edit",
+     "state": "wait",
+     "note": "Never run",
+     "area": "Control Center",
+     "line": "an added button is there"
+    },
+    {
+     "id": "M21",
+     "what": "Editor: “−” takes out the right button",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:23 pm"
+    },
+    {
+     "id": "M22",
+     "what": "Editor: “+” puts a button on",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:25 pm"
+    },
+    {
+     "id": "M23",
+     "what": "A missing app: the app says which one",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:34 pm"
     }
    ]
   },
   {
    "key": "N",
-   "name": "Notification Center and Control Center",
+   "name": "Notification Center",
    "checks": [
     {
      "id": "N1",
-     "what": "Right to left goes to the Control Center, left to right goes back, no loop",
-     "how": "`t_rec.py centres`",
+     "what": "Swipe down on the left opens it",
+     "how": "",
      "state": "pass",
-     "at": "30 Dec, 04:16 AM",
-     "note": ""
+     "at": "30 Dec, 8:12 pm"
     },
     {
      "id": "N2",
-     "what": "Darkness and blur come together, in one soft movement",
-     "how": "`t_rec.py centres`, filmed",
+     "what": "A group shows all of them",
+     "how": "",
      "state": "pass",
-     "at": "30 Dec, 04:16 AM",
-     "note": "seen in the pictures of rec6"
+     "at": "30 Dec, 8:13 pm"
     },
     {
      "id": "N3",
-     "what": "The phone’s own panel is never left open, hotspot button says how it stands",
-     "how": "`t_rec.py switch`",
+     "what": "Swipe to the right clears one",
+     "how": "",
      "state": "pass",
-     "at": "30 Dec, 04:54 AM",
-     "note": "rec7: the centre is in front again"
+     "at": "30 Dec, 8:13 pm"
     },
     {
      "id": "N4",
-     "what": "Names under every button of the Control Center, on the phone",
-     "how": "`t_rec.py centres`",
+     "what": "Clear all",
+     "how": "",
      "state": "pass",
-     "at": "30 Dec, 04:16 AM",
-     "note": "every button has its name"
+     "at": "30 Dec, 8:14 pm"
     },
     {
      "id": "N5",
-     "what": "Both centres open softly: every part unfolds from the top edge (owner, 30 Dec)",
-     "how": "film in the browser",
+     "what": "Hide message words",
+     "how": "",
      "state": "pass",
-     "at": "30 Dec, 04:48 AM",
-     "note": "Sent by air without phone tests, as ordered; film in the browser fine"
+     "at": "30 Dec, 9:11 pm"
+    },
+    {
+     "id": "N6",
+     "what": "Block an app",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 9:12 pm"
+    },
+    {
+     "id": "N7",
+     "what": "Let it in again",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:57 pm"
+    },
+    {
+     "id": "N8",
+     "what": "Notification history keeps what came",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:43 pm"
+    },
+    {
+     "id": "N9",
+     "what": "Codes are hidden in the history",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:43 pm"
+    },
+    {
+     "id": "N10",
+     "what": "Search in the history",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:45 pm"
+    },
+    {
+     "id": "N11",
+     "what": "History: keep for",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 8:49 pm"
+    },
+    {
+     "id": "N12",
+     "what": "Rule: saved",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 9:07 pm"
+    },
+    {
+     "id": "N13",
+     "what": "Rule: deleted",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 9:18 pm"
+    },
+    {
+     "id": "N14",
+     "what": "Reminder: saved",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 9:21 pm"
+    },
+    {
+     "id": "N15",
+     "what": "Reminder: ticked as done",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 9:21 pm"
+    },
+    {
+     "id": "N16",
+     "what": "Reminder: deleted",
+     "how": "",
+     "state": "pass",
+     "at": "30 Dec, 9:21 pm"
+    }
+   ]
+  },
+  {
+   "key": "O",
+   "name": "Lock screen",
+   "checks": [
+    {
+     "id": "O1",
+     "what": "Lock screen switched on",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 2:49 pm"
+    },
+    {
+     "id": "O2",
+     "what": "Waking the phone shows it",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 2:51 pm"
+    },
+    {
+     "id": "O3",
+     "what": "Notifications stand on it",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 2:51 pm"
+    },
+    {
+     "id": "O4",
+     "what": "Swipe up opens the phone",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 2:29 pm"
+    },
+    {
+     "id": "O5",
+     "what": "Over an open app, with a PIN",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:20 pm"
+    },
+    {
+     "id": "O6",
+     "what": "A wrong PIN does not open",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:21 pm"
+    },
+    {
+     "id": "O7",
+     "what": "The right PIN goes back to the app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:21 pm"
+    },
+    {
+     "id": "O8",
+     "what": "Off for 0.2 seconds, then on",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 12:20 am"
+    },
+    {
+     "id": "O9",
+     "what": "Off for 0.9 seconds, then on",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 12:22 am"
+    },
+    {
+     "id": "O10",
+     "what": "Off for 2.5 seconds, then on",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 12:23 am"
+    },
+    {
+     "id": "O11",
+     "what": "Off for 7 seconds, then on",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 12:24 am"
+    },
+    {
+     "id": "O12",
+     "what": "Music on the lock screen",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:05 pm"
+    },
+    {
+     "id": "O13",
+     "what": "Music: Pause",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:05 pm"
+    },
+    {
+     "id": "O14",
+     "what": "Music: Next",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:05 pm"
+    },
+    {
+     "id": "O15",
+     "what": "Emergency card",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:03 pm"
+    },
+    {
+     "id": "O16",
+     "what": "Editor: clock",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:06 pm"
+    },
+    {
+     "id": "O17",
+     "what": "Editor: wallpaper",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:10 pm"
+    },
+    {
+     "id": "O18",
+     "what": "Editor: widgets",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:14 pm"
+    },
+    {
+     "id": "O19",
+     "what": "Editor: the two buttons",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:15 pm"
+    },
+    {
+     "id": "O20",
+     "what": "Editor: Cancel puts everything back",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:26 pm"
+    },
+    {
+     "id": "O21",
+     "what": "A second lock screen",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:18 pm"
+    },
+    {
+     "id": "O22",
+     "what": "Own photo on the lock screen",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:19 pm"
+    },
+    {
+     "id": "O23",
+     "what": "Move and zoom there too",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:20 pm"
+    },
+    {
+     "id": "O24",
+     "what": "The photo is behind the clock",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 3:22 pm"
+    }
+   ]
+  },
+  {
+   "key": "P",
+   "name": "Phone and calls",
+   "checks": [
+    {
+     "id": "P1",
+     "what": "Phone app: Favourites",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 4:50 pm"
+    },
+    {
+     "id": "P2",
+     "what": "Phone app: Recents",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 4:51 pm"
+    },
+    {
+     "id": "P3",
+     "what": "Phone app: Contacts",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 4:52 pm"
+    },
+    {
+     "id": "P4",
+     "what": "Phone app: Keypad",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 4:52 pm"
+    },
+    {
+     "id": "P5",
+     "what": "A new contact",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 12:50 am"
+    },
+    {
+     "id": "P6",
+     "what": "A call comes in and is answered",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 4:50 pm"
+    },
+    {
+     "id": "P7",
+     "what": "Keypad during a call",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:59 pm"
+    },
+    {
+     "id": "P8",
+     "what": "Back to the call out of the pill",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:02 pm"
+    },
+    {
+     "id": "P9",
+     "what": "End",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:06 pm"
+    },
+    {
+     "id": "P10",
+     "what": "Decline",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 4:13 pm"
+    },
+    {
+     "id": "P11",
+     "what": "A call over the lock screen",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 6:03 pm"
+    },
+    {
+     "id": "P12",
+     "what": "Answered while locked",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 6:07 pm"
+    },
+    {
+     "id": "P13",
+     "what": "After it the lock screen is there again",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 6:09 pm"
+    },
+    {
+     "id": "P14",
+     "what": "Missed call",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 2:05 pm"
+    },
+    {
+     "id": "P15",
+     "what": "Calling a number",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 2:07 pm"
+    },
+    {
+     "id": "P16",
+     "what": "The calls stand in Recents",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 2:10 pm"
+    },
+    {
+     "id": "P17",
+     "what": "Alarm rings: its card opens by itself",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 4:55 pm"
+    },
+    {
+     "id": "P18",
+     "what": "Alarm in the Notification Center",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 4:56 pm"
+    }
+   ]
+  },
+  {
+   "key": "Q",
+   "name": "Recent apps and movements",
+   "checks": [
+    {
+     "id": "Q1",
+     "what": "Recent apps from the home screen",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 5:57 pm"
+    },
+    {
+     "id": "Q2",
+     "what": "A second time, at once",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 5:19 pm"
+    },
+    {
+     "id": "Q3",
+     "what": "Recent apps out of an app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 6:28 pm"
+    },
+    {
+     "id": "Q4",
+     "what": "A card opens its app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 6:28 pm"
+    },
+    {
+     "id": "Q5",
+     "what": "Card swiped up: the app is closed",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 6:13 pm"
+    },
+    {
+     "id": "Q6",
+     "what": "Card pulled down: the app is locked",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 6:13 pm"
+    },
+    {
+     "id": "Q7",
+     "what": "A locked app is not closed by mistake",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 6:13 pm"
+    },
+    {
+     "id": "Q8",
+     "what": "Close all",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 5:36 pm"
+    },
+    {
+     "id": "Q9",
+     "what": "Close all leaves the locked apps",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 6:04 pm"
+    },
+    {
+     "id": "Q10",
+     "what": "Menu of a card: hide its content",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 6:15 pm"
+    },
+    {
+     "id": "Q11",
+     "what": "Menu of a card: App info",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 6:16 pm"
+    },
+    {
+     "id": "Q12",
+     "what": "Menu of a card: Manage",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 6:17 pm"
+    },
+    {
+     "id": "Q13",
+     "what": "Two apps at once (Split View)",
+     "how": "t_rec.py setup split",
+     "state": "fixed",
+     "note": "Android opened the second app as a whole. Mended since: the home screen asks for it now (`AppWindows.asked`, in the APK of 1 Jan, 9:26 pm); not run with it yet",
+     "area": "Recent apps and movements",
+     "line": "Split View"
+    },
+    {
+     "id": "Q14",
+     "what": "Back leaves the list",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 5:32 pm"
+    },
+    {
+     "id": "Q15",
+     "what": "Home leaves the list",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 5:33 pm"
+    },
+    {
+     "id": "Q16",
+     "what": "A tap beside the cards leaves it",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 5:34 pm"
+    },
+    {
+     "id": "Q17",
+     "what": "Search opens and closes",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 6:43 pm"
+    },
+    {
+     "id": "Q18",
+     "what": "Menu of an app opens and closes",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 6:44 pm"
+    },
+    {
+     "id": "Q19",
+     "what": "Settings opens and closes",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 6:44 pm"
+    },
+    {
+     "id": "Q20",
+     "what": "A group opens and closes",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:14 pm"
+    },
+    {
+     "id": "Q21",
+     "what": "An app opens out of its icon",
+     "how": "t_rec.py opening centres",
+     "state": "wait",
+     "note": "Never run on the newest version (passed on 30 Dec)",
+     "area": "Recent apps and movements",
+     "line": "phone app opens"
+    },
+    {
+     "id": "Q22",
+     "what": "An app opens out of the App Library",
+     "how": "t_rec.py opening centres",
+     "state": "wait",
+     "note": "Never run on the newest version",
+     "area": "Recent apps and movements",
+     "line": "an app opens out of"
+    },
+    {
+     "id": "Q23",
+     "what": "Notification Center: comes in one piece",
+     "how": "t_rec.py opening centres",
+     "state": "wait",
+     "note": "Never run on the newest version (passed on 30 Dec)",
+     "area": "Recent apps and movements",
+     "line": "notes: the bar is one"
+    },
+    {
+     "id": "Q24",
+     "what": "Control Center: comes in one piece",
+     "how": "t_rec.py opening centres",
+     "state": "wait",
+     "note": "Never run on the newest version (passed on 30 Dec)",
+     "area": "Recent apps and movements",
+     "line": "controls: the bar is one"
+    }
+   ]
+  },
+  {
+   "key": "R",
+   "name": "Recent apps: never the phone’s own list",
+   "checks": [
+    {
+     "id": "R1",
+     "what": "A phone that takes the swipe for itself, like OPPO: from the home screen",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:48 am"
+    },
+    {
+     "id": "R2",
+     "what": "A phone that takes the swipe for itself, like OPPO: a second time, at once",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:49 am"
+    },
+    {
+     "id": "R3",
+     "what": "A phone that takes the swipe for itself, like OPPO: a quick flick only goes home",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:50 am"
+    },
+    {
+     "id": "R4",
+     "what": "A phone that takes the swipe for itself, like OPPO: out of an app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:35 am"
+    },
+    {
+     "id": "R5",
+     "what": "A phone that takes the swipe for itself, like OPPO: a card opens its app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:36 am"
+    },
+    {
+     "id": "R6",
+     "what": "A phone that takes the swipe for itself, like OPPO: out of that app again, at once",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:39 am"
+    },
+    {
+     "id": "R7",
+     "what": "A phone that takes the swipe for itself, like OPPO: a quick flick out of an app goes home",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:42 am"
+    },
+    {
+     "id": "R8",
+     "what": "A phone that takes the swipe for itself, like OPPO: out of another app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:46 am"
+    },
+    {
+     "id": "R9",
+     "what": "A phone that takes the swipe for itself, like OPPO: by the key, home screen",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:59 am"
+    },
+    {
+     "id": "R10",
+     "what": "A phone that takes the swipe for itself, like OPPO: by the key, in an app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 9:00 am"
+    },
+    {
+     "id": "R11",
+     "what": "The same, and the theme can’t feel the finger at all: from the home screen",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:29 am"
+    },
+    {
+     "id": "R12",
+     "what": "The same, and the theme can’t feel the finger at all: a second time, at once",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:31 am"
+    },
+    {
+     "id": "R13",
+     "what": "The same, and the theme can’t feel the finger at all: a quick flick only goes home",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:32 am"
+    },
+    {
+     "id": "R14",
+     "what": "The same, and the theme can’t feel the finger at all: out of an app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:39 pm"
+    },
+    {
+     "id": "R15",
+     "what": "The same, and the theme can’t feel the finger at all: a card opens its app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:40 pm"
+    },
+    {
+     "id": "R16",
+     "what": "The same, and the theme can’t feel the finger at all: out of that app again, at once",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:40 pm"
+    },
+    {
+     "id": "R17",
+     "what": "The same, and the theme can’t feel the finger at all: a quick flick out of an app goes home",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:41 pm"
+    },
+    {
+     "id": "R18",
+     "what": "The same, and the theme can’t feel the finger at all: out of another app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:43 pm"
+    },
+    {
+     "id": "R19",
+     "what": "The same, and the theme can’t feel the finger at all: by the key, home screen",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:33 am"
+    },
+    {
+     "id": "R20",
+     "what": "The same, and the theme can’t feel the finger at all: by the key, in an app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:34 am"
+    },
+    {
+     "id": "R21",
+     "what": "The same, and the phone doesn’t even say so: from the home screen",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:17 pm"
+    },
+    {
+     "id": "R22",
+     "what": "The same, and the phone doesn’t even say so: a second time, at once",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:18 pm"
+    },
+    {
+     "id": "R23",
+     "what": "The same, and the phone doesn’t even say so: a quick flick only goes home",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:19 pm"
+    },
+    {
+     "id": "R24",
+     "what": "The same, and the phone doesn’t even say so: out of an app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 10:52 am"
+    },
+    {
+     "id": "R25",
+     "what": "The same, and the phone doesn’t even say so: a card opens its app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 10:52 am"
+    },
+    {
+     "id": "R26",
+     "what": "The same, and the phone doesn’t even say so: out of that app again, at once",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 10:53 am"
+    },
+    {
+     "id": "R27",
+     "what": "The same, and the phone doesn’t even say so: a quick flick out of an app goes home",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 10:54 am"
+    },
+    {
+     "id": "R28",
+     "what": "The same, and the phone doesn’t even say so: out of another app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 10:56 am"
+    },
+    {
+     "id": "R29",
+     "what": "The same, and the phone doesn’t even say so: by the key, home screen",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:27 pm"
+    },
+    {
+     "id": "R30",
+     "what": "The same, and the phone doesn’t even say so: by the key, in an app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:28 pm"
+    },
+    {
+     "id": "R31",
+     "what": "The same on Android 11 to 13: from the home screen",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:43 am"
+    },
+    {
+     "id": "R32",
+     "what": "The same on Android 11 to 13: a second time, at once",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:45 am"
+    },
+    {
+     "id": "R33",
+     "what": "The same on Android 11 to 13: a quick flick only goes home",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:46 am"
+    },
+    {
+     "id": "R34",
+     "what": "The same on Android 11 to 13: out of an app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:47 pm"
+    },
+    {
+     "id": "R35",
+     "what": "The same on Android 11 to 13: a card opens its app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:47 pm"
+    },
+    {
+     "id": "R36",
+     "what": "The same on Android 11 to 13: out of that app again, at once",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:48 pm"
+    },
+    {
+     "id": "R37",
+     "what": "The same on Android 11 to 13: a quick flick out of an app goes home",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:50 pm"
+    },
+    {
+     "id": "R38",
+     "what": "The same on Android 11 to 13: out of another app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:51 pm"
+    },
+    {
+     "id": "R39",
+     "what": "The same on Android 11 to 13: by the key, home screen",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:47 am"
+    },
+    {
+     "id": "R40",
+     "what": "The same on Android 11 to 13: by the key, in an app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 8:48 am"
+    },
+    {
+     "id": "R41",
+     "what": "A card tapped as soon as it shows",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 1:32 pm"
+    },
+    {
+     "id": "R42",
+     "what": "Close all just after opening",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 1:38 pm"
+    },
+    {
+     "id": "R43",
+     "what": "Out of the Notification Center",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 9:50 am"
+    },
+    {
+     "id": "R44",
+     "what": "Out of the Control Center",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 9:51 am"
+    },
+    {
+     "id": "R45",
+     "what": "With the phone on its side",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 9:23 am"
+    },
+    {
+     "id": "R46",
+     "what": "With a small film on the home screen",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 9:26 am"
+    },
+    {
+     "id": "R47",
+     "what": "Out of a film on its side",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 9:33 am"
+    },
+    {
+     "id": "R48",
+     "what": "With three buttons: the square one, home screen",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:33 pm"
+    },
+    {
+     "id": "R49",
+     "what": "With three buttons: the square one, in an app",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:34 pm"
+    },
+    {
+     "id": "R50",
+     "what": "With three buttons: once more shuts it",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 7:35 pm"
+    },
+    {
+     "id": "R51",
+     "what": "The app you just left is the first card",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 1:15 pm"
+    },
+    {
+     "id": "R52",
+     "what": "The same, a moment after that app opened",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 1:19 pm"
+    },
+    {
+     "id": "R53",
+     "what": "An app you closed does not come back as the first card",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 9:04 am"
     }
    ]
   },
   {
    "key": "S",
-   "name": "Status bar and pill",
+   "name": "Films on their side",
    "checks": [
     {
      "id": "S1",
-     "what": "Every running thing has its symbol: music, timer, call, recording, download, food, directions",
-     "how": "`t_rec.py running`, `kinds.sh`",
+     "what": "Swipe down on the left",
+     "how": "",
      "state": "pass",
-     "note": "",
-     "at": "30 Dec, 04:16 AM"
+     "at": "31 Dec, 1:31 am"
     },
     {
      "id": "S2",
-     "what": "An app without a Home screen icon has a symbol too: bar, pill, card, Notification Center, lock screen",
-     "how": "new helper app",
+     "what": "Swipe down in the middle",
+     "how": "",
      "state": "pass",
-     "note": "rec11: symbol on the lock screen too",
-     "at": "30 Dec, 06:54 AM"
+     "at": "31 Dec, 1:33 am"
     },
     {
      "id": "S3",
-     "what": "The card of the pill and its buttons",
-     "how": "`t_pill.py`",
-     "state": "pass"
+     "what": "Swipe down right of the middle",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 1:35 am"
     },
     {
      "id": "S4",
-     "what": "The recorder’s card: Pause, Resume and Stop",
-     "how": "t_foot.py record, with the stand-in recorder",
+     "what": "Swipe down on the right",
+     "how": "",
      "state": "pass",
-     "at": "30 Dec, 11:12 AM",
-     "note": "Pause, Resume and Stop reach the stand-in recorder; not tried with ColorOS’s own"
+     "at": "31 Dec, 1:36 am"
+    },
+    {
+     "id": "S5",
+     "what": "Once more on the left",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 1:38 am"
+    },
+    {
+     "id": "S6",
+     "what": "Closed again: the film is there as before",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 1:39 am"
+    },
+    {
+     "id": "S7",
+     "what": "An app whose film shrinks all the same is remembered",
+     "how": "t_land.py hint pause forget",
+     "state": "wait",
+     "note": "Never run. `films/` is the app with the film",
+     "area": "Films on their side",
+     "line": "the second time the film stays large"
+    },
+    {
+     "id": "S8",
+     "what": "A film that only stops",
+     "how": "t_land.py hint pause forget",
+     "state": "wait",
+     "note": "Never run",
+     "area": "Films on their side",
+     "line": "pause, left: the theme’s centre opens"
+    }
+   ]
+  },
+  {
+   "key": "T",
+   "name": "Dark look, large letters, restart",
+   "checks": [
+    {
+     "id": "T1",
+     "what": "Every page of Settings in dark",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 2:06 am"
+    },
+    {
+     "id": "T2",
+     "what": "Home, drawer and centres in dark",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 2:13 am"
+    },
+    {
+     "id": "T3",
+     "what": "Android’s largest letters",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 2:16 am"
+    },
+    {
+     "id": "T4",
+     "what": "Restart: the service is still on",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 6:19 pm"
+    },
+    {
+     "id": "T5",
+     "what": "Restart: status bar comes by itself",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 6:19 pm"
+    },
+    {
+     "id": "T6",
+     "what": "Restart: settings and widgets as before",
+     "how": "",
+     "state": "pass",
+     "at": "31 Dec, 1:00 am"
+    },
+    {
+     "id": "T7",
+     "what": "Restart: lock screen works",
+     "how": "",
+     "state": "pass",
+     "at": "1 Jan, 6:25 pm"
+    }
+   ]
+  },
+  {
+   "key": "U",
+   "name": "Random use and crashes",
+   "checks": [
+    {
+     "id": "U1",
+     "what": "Random taps and swipes on phone 1",
+     "how": "stress.py 11 15",
+     "state": "wait",
+     "note": "Never run on the newest version. 15 minutes",
+     "area": "Random use",
+     "line": "random"
+    },
+    {
+     "id": "U2",
+     "what": "Random taps and swipes on phone 2",
+     "how": "stress.py 22 15",
+     "state": "wait",
+     "note": "Never run on the newest version. 15 minutes; on the same phone if there is only one",
+     "area": "Random use",
+     "line": "random"
+    },
+    {
+     "id": "U3",
+     "what": "No crash in all tests",
+     "how": "all of them",
+     "state": "wait",
+     "note": "Passed when every script above ended with \"crashes 0\". Last of all",
+     "area": "Random use",
+     "line": ""
     }
    ]
   },
   {
    "key": "V",
-   "name": "Faults in the owner’s three films (30 Dec)",
+   "name": "From 31 December",
    "checks": [
     {
-     "id": "V0",
-     "what": "All three films looked through, picture by picture",
+     "id": "V1",
+     "what": "DND, Clear and Camera in one row",
      "how": "",
      "state": "pass",
-     "at": "30 Dec, 12:56 AM",
-     "note": "20 faults and improvements found, V1 to V20"
-    },
-    {
-     "id": "V1",
-     "what": "White block instead of the recorder's symbol: pill, card, status bar",
-     "how": "`t_rec.py running`",
-     "state": "pass",
-     "at": "30 Dec, 04:16 AM",
-     "note": ""
+     "at": "1 Jan, 8:12 pm"
     },
     {
      "id": "V2",
-     "what": "The pill's card shows a cut title with quotation marks",
-     "how": "`t_rec.py running`",
+     "what": "New clocks and dates",
+     "how": "",
      "state": "pass",
-     "at": "30 Dec, 04:16 AM",
-     "note": "called “Screen recording”"
+     "at": "1 Jan, 3:06 pm"
     },
     {
      "id": "V3",
-     "what": "Calculator button: “The phone could not do that.”",
-     "how": "`t_rec.py switch`",
-     "state": "fixed",
-     "at": "30 Dec, 11:32 AM",
-     "note": "repaired; not tried again, by the owner’s word"
+     "what": "Auto brightness: dark room, day, sun, night",
+     "how": "t_dec.py swipe light",
+     "state": "wait",
+     "note": "Never run. The script tells the virtual phone how light it is",
+     "area": "From 31 December",
+     "line": "new light"
     },
     {
      "id": "V4",
-     "what": "That message pushes the whole Control Center down",
-     "how": "page picture",
-     "state": "fixed",
-     "at": "30 Dec, 11:32 AM",
-     "note": "repaired; not tried again, by the owner’s word"
+     "what": "Swipe right clears one notification of the small list",
+     "how": "t_dec.py swipe light",
+     "state": "wait",
+     "note": "Never run",
+     "area": "From 31 December",
+     "line": "new swipe"
     },
     {
      "id": "V5",
-     "what": "Flight mode and hotspot: the phone's own panel is to be seen for two seconds",
-     "how": "`t_rec.py switch`, filmed",
+     "what": "Internet speed on the battery side",
+     "how": "",
      "state": "pass",
-     "at": "30 Dec, 04:54 AM",
-     "note": "rec7: flight mode on, the phone's own panel never seen"
+     "at": "1 Jan, 5:12 am"
     },
     {
      "id": "V6",
-     "what": "Dark band behind the status bar over the Control Center",
-     "how": "`t_rec.py switch`",
-     "state": "pass",
-     "at": "30 Dec, 04:16 AM",
-     "note": ""
-    },
-    {
-     "id": "V7",
-     "what": "Going to recent apps: bare wallpaper, then two pages through each other",
-     "how": "R2",
-     "state": "pass",
-     "at": "30 Dec, 04:16 AM",
-     "note": ""
-    },
-    {
-     "id": "V8",
-     "what": "Centres open in two steps: first blurred and bright, then dark",
-     "how": "N2",
-     "state": "pass",
-     "at": "30 Dec, 04:16 AM",
-     "note": ""
-    },
-    {
-     "id": "V9",
-     "what": "Apps slide in from the right with a black gap (phone, camera, Chrome, Photos)",
-     "how": "O1, O2",
-     "state": "pass",
-     "at": "30 Dec, 04:53 AM",
-     "note": "see O1"
-    },
-    {
-     "id": "V10",
-     "what": "An app opened from the App Library slides in from the right",
-     "how": "`t_rec.py opening`",
-     "state": "fixed",
-     "at": "30 Dec, 11:32 AM",
-     "note": "repaired; not tried again, by the owner’s word"
-    },
-    {
-     "id": "V11",
-     "what": "Lock screen, clock “Middle” or “Lower”: hidden behind the wallpaper",
-     "how": "page picture",
-     "state": "pass",
-     "at": "30 Dec, 01:43 AM",
-     "note": "seen right in the browser version"
-    },
-    {
-     "id": "V12",
-     "what": "Lock screen, clock at the top: almost half of the numbers behind the wallpaper",
-     "how": "page picture",
-     "state": "pass",
-     "at": "30 Dec, 01:43 AM",
-     "note": "seen right in the browser version"
-    },
-    {
-     "id": "V13",
-     "what": "Lock screen editor: the chosen style and colour are out of sight when their page opens",
-     "how": "page picture",
-     "state": "pass",
-     "at": "30 Dec, 01:43 AM",
-     "note": "seen right in the browser version"
-    },
-    {
-     "id": "V14",
-     "what": "Settings → Lock screen → Customize: two pages show through each other",
-     "how": "page picture",
-     "state": "pass",
-     "at": "30 Dec, 04:16 AM",
-     "note": "seen in the browser version"
-    },
-    {
-     "id": "V15",
-     "what": "The launcher ended when an app was opened from the Home screen",
-     "how": "t_rec.py opening, stress.py",
-     "state": "pass",
-     "at": "30 Dec, 04:16 AM",
-     "note": "no crash of the launcher in the whole run"
+     "what": "Both copies of one app side by side",
+     "how": "t_copy.py lean copy both clean",
+     "state": "wait",
+     "note": "Never passed: the phone was too slow for two copies. Split View has to work first. `clean` takes the second account away again",
+     "area": "From 31 December",
+     "line": "the first one and the copy side by side"
     }
    ]
   },
   {
-   "key": "A",
-   "name": "The APK",
+   "key": "Z",
+   "name": "Beside the list: seen while testing, mended, to be looked at once more",
    "checks": [
     {
-     "id": "A1",
-     "what": "The bulk run as a whole: no crash, no “not responding”, no error in the phone’s log",
-     "how": "`t_rec.py` and `stress.py`",
-     "state": "pass",
-     "note": "12.8 min, 13 steps, no crash and no freeze. The colour comparison did not count: the test was started without the bar’s height"
+     "id": "Z1",
+     "what": "The black pill answers over the recent apps",
+     "how": "t_phone.py overlist",
+     "state": "fixed",
+     "note": "A tap on it closed the list. Mended since (`RecentApps.beside`, in the APK of 1 Jan, 9:26 pm)",
+     "area": "Beside the list"
     },
     {
-     "id": "A2",
-     "what": "APK built and its link sent",
-     "how": "`android-apk.yml` (the owner allowed it: when all tests have passed)",
-     "state": "pass",
-     "note": "Run 52658896758, commit 60ca5a7, fingerprint 06d51865; link sent 7:40 am"
+     "id": "Z2",
+     "what": "Wallpaper page: the heading \"Lock and home screen\" and the blur",
+     "how": "wall.py mended",
+     "state": "fixed",
+     "note": "The heading lay half under the switch, \"Blur on home screen\" showed a black page for a moment. Mended since",
+     "area": "Beside the list"
+    },
+    {
+     "id": "Z3",
+     "what": "A long list of choices says that it goes on",
+     "how": "every.py r",
+     "state": "fixed",
+     "note": "Mended since (`choice.tsx`): the list ends in the middle of an answer and the one in use is in view",
+     "area": "Beside the list"
+    },
+    {
+     "id": "Z4",
+     "what": "Switch \"Fill the empty space\"",
+     "how": "every.py r",
+     "state": "fixed",
+     "note": "The test had looked on the wrong page: it is on iPhone status bar > Empty space",
+     "area": "Beside the list"
+    },
+    {
+     "id": "Z5",
+     "what": "Widgets on very full home screens: small world clock, Music",
+     "how": "small.py",
+     "state": "fixed",
+     "note": "Cut names and a cut button, mended since",
+     "area": "Beside the list"
+    },
+    {
+     "id": "Z6",
+     "what": "Largest letters",
+     "how": "dark.py large",
+     "state": "fixed",
+     "note": "One more look at the newest version",
+     "area": "Beside the list"
     }
    ]
   }
  ],
- "log": [
-  "/tmp/claude-0/s/258886717258/scratchpad/vp/r6.log",
-  "/tmp/claude-0/s/258886717258/scratchpad/vp/r7.log"
- ],
- "apk": "done: https://github.com/MySoftwares1996/Phone-themes/actions/runs/52692000081/artifacts/18215969752"
+ "at": "2 Jan, 11:32 AM"
 }

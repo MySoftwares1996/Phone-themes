@@ -1,6 +1,6 @@
 #!/bin/bash
 # allw.sh [pick] [units] [steps]: all widgets of the working copy in a browser; pictures in web/w/NN.png, what is cut off in web/w/cut.txt.
-export S=/tmp/claude-0/s/310474761129/scratchpad
+export S=${S:-$(cd "$(dirname "$0")/.." && pwd)}
 R=/home/user/Phone-themes
 cd "$S/web" || exit 1
 mkdir -p "$S/webapp" outw w

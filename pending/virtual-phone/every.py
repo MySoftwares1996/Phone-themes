@@ -31,8 +31,9 @@ PAGES['n']=[('Movement and touch',[],['Tap the back twice']),
       ('Screen time',[],[]),('Messages',[],['Unknown senders apart','Delete codes after a day','Delivered sign']),
       ('Keyboard',['Light or dark','Size','Vibration'],['Comma and full stop','Numbers on the top row','Next words','Fix typing mistakes','Slide to type','Capital letters by itself','Two spaces make a full stop','Sound','Large letter over the finger','Learn my words','Copied words']),
       ('Keyboard>Short words',[],[]),('Charging',[],['Charging clock'])]
-PAGES['m']=[('Movement and touch',[],['Tap the back twice']),('Home screen',[],['Earphones card']),('iPhone status bar',[],['Fill the empty space']),('Focus>Work',['Wallpaper'],[]),('Keyboard',[],['Comma and full stop','Numbers on the top row','Next words','Fix typing mistakes','Copied words']),('Keyboard>Short words',[],[])]
-PAGES['y']=[('Control Center',[],['Volume keys']),('Widgets',[],[])]
+PAGES['m']=[('Movement and touch',['Tap the back twice'],[]),('Home screen',[],['Earphones card']),('iPhone status bar>Empty space',[],['Fill the empty space']),('Focus>Work',['Wallpaper'],[]),('Keyboard',[],['Comma and full stop','Numbers on the top row','Next words','Fix typing mistakes','Copied words']),('Keyboard>Short words',[],[])]
+PAGES['r']=[('iPhone status bar>Empty space',[],['Fill the empty space'])]
+PAGES['y']=[('Control Center',[],[]),('Widgets',[],[])]
 def first(top=True):
     """Settings on its first page, at its top."""
     for k in range(12):
@@ -117,7 +118,7 @@ def go(part):
             for s in switches: passed(f'{way}|switch {s}') or switch(way,s,b)
             for s in SLIDES.get(way,[]) if part=='y' else []: passed(f'{way}|slide {s}') or slide(way,s,b)
         except Exception as e: says(False,way,f'{type(e).__name__}: {e}'); b.add(look(),'?? '+way); at=(); continue
-        says(True,'page '+(way or 'Settings'),f'{time.time()-t:.0f}s'); b.save()
+        says(True,'page '+(way or 'Settings'),f'{time.time()-t:.0f}s'); b.p and b.save()
 if __name__=='__main__':
     for p in sys.argv[1:]: go(p)
     print('crashes',sh("logcat -b crash -d | grep -c 'Process: com.phonethemes'"),'errors',log('E ReactNativeJS|FATAL|ANR in com.phone',6)); print('done',FAILS)

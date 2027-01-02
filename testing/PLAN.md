@@ -1,66 +1,72 @@
 # Testing plan
 
-For whoever tests this app next, also from another account. What has passed and what comes next is in [STATUS.md](STATUS.md);
-the prompt for a new session is in [CONTINUE.md](CONTINUE.md);
-that page is renewed every 2 minutes while a session works.
+For whoever tests this app next, also from another account. What is open and what has passed: [STATUS.md](STATUS.md).
+The prompt for a new session: [CONTINUE.md](CONTINUE.md).
 
 ## Orders of the owner
 
-- Work until every test has passed, without asking. Then build the APK and send its link (allowed by the owner on 30 Dec, 0:47 am).
-- Code first, then one test: write everything that belongs together, with a second way ready where the first may fail, build once,
-  try it all in one bulk run. Keep the way that works, delete the others. Never repeat a test that has passed.
+- Run only what is open in STATUS.md. **Never repeat a test that has passed** ("If it is already passed, please ignore.").
 - Test on the session's own machine, never with GitHub's `emulator-test.yml`. Never ask the owner to test.
-- One virtual phone at a time. With two on four processors everything came up to a minute late: neither PASS nor FAIL meant anything.
-- Commit and push only on `claude/bold-mendel-844xd7`, no pull request. No air update unless the owner asks for one.
+- If a test fails: find the cause, repair it, try that test again, until all have passed
+  ("If any errors or bugs found we need to repeat loop until all success.").
+- **Ask before an air update and before an APK.** As much as possible goes out by air update; what needs native code waits as a
+  patch in `pending/` for the next APK, which starts only after the owner's yes.
+- New features and new looks: first a preview, then the owner's yes, then the code. Repairs need no preview.
+- Pictures for the owner only with this theme on them, never Android's own pages.
 - The repository is public: no picture, film, name or number of the owner goes into it.
+- Commit and push only on `claude/bold-mendel-844xd7`, no pull request. Short answers in simple words.
 
-## Go on where the last session stopped
+## Begin
 
-1. Read [STATUS.md](STATUS.md) ("Now", "Next steps"), then `AGENTS.md`, `pending/HANDOVER.md` and `pending/README.md`.
-2. `git fetch origin claude/bold-mendel-844xd7 && git checkout claude/bold-mendel-844xd7 && npm ci`.
-3. The newest native code is in the tree already; nothing is parked as a patch.
-4. Set up the virtual phone (below), build the test version, run only the tests that are not ✅ yet.
-5. Let `python3 testing/status.py keep &` run: it pushes the status every 2 minutes. Write each result down at once:
-   `python3 testing/status.py set R4 pass "one or two words"`.
+1. `git fetch origin claude/bold-mendel-844xd7 && git checkout claude/bold-mendel-844xd7 && npm ci`. All code is there, nothing is parked.
+2. The machine: 4 cores and 16 GB are enough; about 30 GB of free disk. Its network must allow `dl.google.com` (Android's tools) and
+   `docs.expo.dev`. There is no `/dev/kvm`, so the virtual phone is about 60 times slower than a real one.
+3. Set it up, once (about an hour, most of it the first build; it goes on by itself):
+
+   ```bash
+   export S=<a folder outside the project> P=$PWD PROJECT=$PWD
+   mkdir -p $S && cp -r pending/virtual-phone/. $S/
+   (cd $S && setsid bash first.sh tools copy small app phone > first.txt 2>&1 &)
+   ```
+
+   `first.txt` says which part is running; it ends with "first.sh ended". Each part can be run again by itself. **This script was put
+   together on 2 January out of the steps that had been typed by hand on the machine before; it has not been run from nothing yet.**
+4. Put the open tests in a line and let them run:
+
+   ```bash
+   cp $S/queue-1.txt $S/q-1.txt && cp $S/queue-2.txt $S/q-2.txt
+   (cd $S && setsid bash queue3.sh 1 > /dev/null 2>&1 &)
+   ```
+
+   Every line is `<name of the log> <script> <part> …`. `queue3.sh` takes them one after the other, writes `$S/<log>.txt`, and what passed
+   or failed into `testing/` (`status.py read`). With one phone only: add the lines of `q-2.txt` to `q-1.txt`. A second phone:
+   `first.sh second`, then `queue3.sh 2`.
+5. `python3 testing/status.py keep &` pushes the list every 2 minutes when something has changed, so nothing is lost when a session ends.
 
 ## The loop
 
-1. **Look**: every fault gets a number in STATUS.md (`status.py add V7 "what is wrong" "how it is tried"`).
-2. **Repair** all of them in the code. State: 🟡 repaired, try again.
-3. **Computer checks**: `bash scripts/check.sh` (types, lint, all tests, app bundle; about two minutes).
-4. **One test version**: `mk.sh <name>` (about 4 minutes).
-5. **One bulk run** on the virtual phone. Each test says PASS or FAIL in one line and leaves a sheet of pictures; look at the
-   sheets too, a PASS only proves what it asked.
-6. Something failed: find the cause, repair, then run only the failed parts again. Back to 2 until nothing is ❌, 🟡 or ⬜.
-7. **APK**: commit, push, then
-   `gh api -X POST repos/mysoftwares1996/phone-themes/actions/workflows/android-apk.yml/dispatches -f ref=claude/bold-mendel-844xd7`.
-   It takes about 12 minutes; send the owner the link of the file at once.
+1. A test ends with FAIL: look at its sheet of pictures (`$S/snap/`) and its log. Slowness of the virtual phone or a wrong test is not a
+   fault of the app: then mend the test. Otherwise repair the app.
+2. `bash scripts/check.sh` (types, lint, all tests, bundle; about two minutes, with no phone running beside it).
+3. The test build with the repair: TypeScript only: `bash $S/rejs.sh $S/test1.apk $S/test2.apk` (half a minute). Native code: `bash $S/sync.sh`,
+   then `bash $S/build.sh` (4 minutes, with no test running), or `lean.sh` beside a phone. Put it on: a line `fit test2` in the queue.
+4. Run only the failed test again. Commit and push each repair.
+5. By hand: `python3 testing/status.py set M16 pass "a few words"`, `now "what is being done"`, `add Z7 "what" "command"`.
 
-## What is tested, and with what
-
-| Part | What has to be true | Script (all in `pending/virtual-phone/`) |
-|---|---|---|
-| C – computer | types, lint, more than a thousand tests, bundle; every page drawn without a cut word | `scripts/check.sh` |
-| R – recent apps | swipe up and hold opens it without a flicker; up closes, down locks; menu; Close all; every way out | `t_rec.py recents cards menu ways_out from_app` |
-| O – opening apps | out of the icon, no black, no jump; phone app in its own colour | `t_rec.py opening` |
-| N – both centres | the swipes the owner asked for and no others, soft, no loop; the phone's own panel never stays open | `t_rec.py centres switch`, `turns.py`, `blurlog.py` |
-| S – status bar, pill | right colour and letters over every page; a symbol for everything that runs; card and buttons | `t_rec.py running`, `kinds.sh`, `t_pill.py`, `pt.py`, `batt.py`, `sizes.py` |
-| V – the owner's films | every fault seen in them, one number each | named with each test |
-| A – the whole | random use without a crash; nothing in the phone's log; then the APK | `bulk.sh`, `stress.py` |
-
-What each test looks for besides its own question: `FATAL EXCEPTION`, "isn't responding" (a deadlock shows up as that), a page
-that stays black, letters nobody can read, something cut off, a finger that is not followed.
+A PASS only proves what it asked: look at the sheets too. What each test looks for besides its own question: `FATAL EXCEPTION`, "isn't
+responding", a page that stays black, letters nobody can read, something cut off, a finger that is not followed.
 
 ## The virtual phone
 
-Everything about it (setting up, starting, building, what is slow, what cannot be tried there) is in `pending/HANDOVER.md`,
-"The virtual phone". In short, with `S` = a folder outside the project that holds a copy of `pending/virtual-phone/`:
-
-```
-bash $S/up.sh 1 5556                      # start phone t1 (8 to 10 minutes), at most two at once
-P=<project> bash $S/mk.sh rec4            # build the test version $S/rec4.apk
-bash $S/go.sh $S/rec4.apk > $S/run.log    # install it, then everything; or go.sh "" cards menu for single parts
-```
-
-It is slow: wait for what must come, never for a fixed time, and judge behaviour there, not smoothness. What only the owner's
-phone has (ColorOS: floating windows, its own panel, its Clock) cannot be tried here; those places have a second way in the code.
+- `vp.py` and `eyes.py` are the hand and the eye: they tap, drag and read the names on the screen. Pages may rest for seconds in the
+  middle of a movement: wait for what must come, never for a fixed time.
+- **The first 15 minutes after a start it is far too slow for tests.** Wait until `cat /proc/loadavg` on the phone begins with less than 9
+  and its home screen answers (`settle.py`). If Android's lock screen is up: `adb shell wm dismiss-keyguard`.
+- After every install or force-stop: `on.sh` (both accesses are switched off by them; `fit.sh` does it).
+- **Memory:** each phone takes 6 GB and one core. Never more than two at once; no build while tests run or a phone starts.
+- `start2.sh 1 5556` starts phone 1 again. To stop it: `adb -s emulator-5556 emu kill`. Do not use `up.sh`, `fork.sh`, `forkof.sh`:
+  they delete files of a phone. `first.sh` and `start2.sh` delete nothing.
+- Movements are off in most tests (`fit.sh`); those of opening and closing need them: `MOVE=1` or `fit <apk> 1`.
+- Cannot be tried there: ColorOS itself (its recent apps, lock screen, recorder, galleries), a real Bluetooth device, real weather,
+  smoothness. Those places have a second way in the code; only the owner's phone shows them.
+- More about it, and about every script: `pending/HANDOVER.md`, "The virtual phone".

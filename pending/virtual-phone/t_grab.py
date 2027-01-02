@@ -139,7 +139,9 @@ def carded(most=40,every=.5):
     """The cards are on the screen and Android gives them the finger. This phone is twenty times slower than a real one: what takes one
     picture there takes half a second here, and a tap in between says nothing of the app."""
     def ready():
-        if not (ours() and ' cards ' in sh("logcat -d -s PhoneThemes | grep 'recents:'")): return False
+        # A list that comes over the phone's own one (no finger heard) writes no line with "cards".
+        l=sh("logcat -d -s PhoneThemes | grep 'recents:'")
+        if not (ours() and (' cards ' in l or "over the phone's own list" in l)): return False
         w=[l for l in sh("dumpsys -t 20 input | grep -a PhoneThemesRecents").split('\n') if 'inputConfig' in l]
         return bool(w) and not any('NOT_TOUCHABLE' in l for l in w)
     return until(ready,most,every)
@@ -187,6 +189,18 @@ def three_():
     for name,go in (('home',leave),('app',openapp)):
         go(); b.add(look(),name); note('three buttons, '+name); tap(*sq); r=film(b,name); im=judge(f'three buttons, {name}: the square one',r,'ours'); b.add(im,'there'); note('again'); tap(*sq); r=film(b,'again',n=4); judge(f'three buttons, {name}: once more shuts it',r,'home' if name=='home' else 'pillbox'); leave()
     sh('cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural'); time.sleep(12); leave(); b.save()
+def keysee_():
+    """What the theme knows of the square button: its window over it, its own words, and where each tap goes."""
+    b=Sheet(f'grab-{KIND}-keysee',9); note('three buttons come'); sh('cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton')
+    lies=lambda: sh("dumpsys window windows | grep -A3 'PhoneThemesKey}:' | head -4; dumpsys window windows | grep -E 'Window #.*(Key|NavigationBar|Taskbar|PhoneThemesFoot|PhoneThemesRecents)'")
+    for k in range(6):
+        time.sleep(10); print(f'   {10*k+10} s: mode',sh('settings get secure navigation_mode').strip(),'|',log("phone's button|nothing over",3).strip()[-200:],'|',' '.join(re.findall(r'PhoneThemesKey|NavigationBar0|Taskbar',lies())),flush=True)
+    print(lies())
+    sq=(W*.79,H-24)
+    for name,go in (('home',leave),('app',openapp)):
+        go(); time.sleep(8); note('tap, '+name); tap(*sq); until(ours,40,1); time.sleep(12); b.add(look(),name+' 1'); print(log('PhoneThemes|wm_|own list',40,240)); print('   list',ours(),top()[-50:]); print(lies())
+        note('once more, '+name); tap(*sq); time.sleep(20); b.add(look(),name+' 2'); print(log('PhoneThemes',40,240)); print('   list',ours(),top()[-50:]); leave()
+    sh('cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural'); time.sleep(12); leave(); b.save()
 def other_():
     """Something else comes to the front while the list is open, as a call does: the list goes and that is seen. And the home screen out of the phone's own list opens none."""
     b=Sheet(f'grab-{KIND}-other',9); openapp(); hold_(b,'the list is open',n=3); note('another page comes'); sh('cmd activity start-activity -n com.google.android.documentsui/com.android.documentsui.LauncherActivity >/dev/null'); r=film(b,'another page',n=5)
@@ -219,3 +233,6 @@ if __name__=='__main__':
         try: (globals().get(p+'_') or globals()[p])()
         except Exception as e: says(False,p,f'{type(e).__name__}: {e}'); lift()
     print('done',flush=True)
+# the helper goes: left there it keeps every finger at the foot, and the eye out, from the tests that follow.
+for l in sh("ps -A -o PID,NAME,ARGS | grep 'Grab 24' | grep app_process | grep -v ' sh '").split('\n'):
+    if l.split() and l.split()[0].isdigit(): sh('su 0 kill '+l.split()[0])
