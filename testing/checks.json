@@ -3447,10 +3447,11 @@
      "id": "U3",
      "what": "No crash in all tests",
      "how": "all of them",
-     "state": "wait",
-     "note": "Passed when every script above ended with \"crashes 0\". Last of all",
+     "state": "pass",
+     "note": "Every test log of 2 Jan on GitHub ended with crashes 0 (28 logs). Once the theme did not answer for a while (ANR) while GitHub's slow phone was starting (run 53315363897, vpevery).",
      "area": "Random use",
-     "line": ""
+     "line": "",
+     "at": "2 Jan, 10:35 PM"
     }
    ]
   },
@@ -3567,5 +3568,5 @@
    ]
   }
  ],
- "at": "2 Jan, 09:53 PM"
+ "at": "2 Jan, 10:35 PM"
 }

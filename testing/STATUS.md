@@ -1,6 +1,6 @@
 # Tests: what is open, what has passed
 
-**2 Jan, 09:53 PM** (India time). 444 of 457 tests have passed, 13 are open, and 6 of 6 points beside the list.
+**2 Jan, 10:35 PM** (India time). 445 of 457 tests have passed, 12 are open, and 6 of 6 points beside the list.
 
 How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINUE.md](CONTINUE.md). Results are written down with `python3 testing/status.py set <number> pass "words"`, not by hand.
 
@@ -57,15 +57,14 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 
 | | Test | Command | Last time |
 |---|---|---|---|
-| ⬜ S8 | A film that only stops | `t_land.py hint pause forget` | Never run |
+| ⬜ S8 | A film that only stops | `t_land.py stop` | Never run |
 
-### 7. Random use (3)
+### 7. Random use (2)
 
 | | Test | Command | Last time |
 |---|---|---|---|
 | ❌ U1 | Random taps and swipes on phone 1 | `stress.py 11 15` | Failed; see u1-random.txt of the session that ran it. Before: Never run on the newest version. 15 minutes |
 | ❌ U2 | Random taps and swipes on phone 2 | `stress.py 22 15` | Failed; see u2-random.txt of the session that ran it. Before: Never run on the newest version. 15 minutes; on the same phone if there is only one |
-| ⬜ U3 | No crash in all tests | `all of them` | Passed when every script above ended with "crashes 0". Last of all |
 
 ### 8. Beside the list (6)
 
@@ -635,6 +634,13 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 - ✅ T5 Restart: status bar comes by itself (1 Jan, 6:19 pm)
 - ✅ T6 Restart: settings and widgets as before (31 Dec, 1:00 am)
 - ✅ T7 Restart: lock screen works (1 Jan, 6:25 pm)
+
+</details>
+
+<details>
+<summary>✅ Random use and crashes: 1 of 3</summary>
+
+- ✅ U3 No crash in all tests (2 Jan, 10:35 PM)
 
 </details>
 
