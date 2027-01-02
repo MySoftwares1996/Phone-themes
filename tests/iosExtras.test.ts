@@ -14,7 +14,7 @@ test('settings search needs every typed word', () => {
 
 test('settings search puts what is called that before what only has to do with it', () => {
   expect(found('notification')).toEqual(['Lock screen notifications', 'Notification Center', 'Notification history', 'Notification icons']);
-  expect(found('wallpaper')).toEqual(['Wallpaper', 'Live weather', 'Lock screen']);
+  expect(found('wallpaper')).toEqual(['Wallpaper', 'Live weather', 'Lock screen', 'Behind the bar']);
   expect(found('battery')).toEqual(['Battery percentage', 'Battery size', 'Bluetooth battery', 'iPhone status bar', 'Charging', 'Phone check']);
 });
 
@@ -24,8 +24,8 @@ test('settings search finds each choice for the status bar and the pill, where t
   // An app that draws the battery in one size only does not offer three.
   expect(found('battery', { batterySize: false, bluetoothBattery: false })).toEqual(['Battery percentage', 'iPhone status bar', 'Charging', 'Phone check']);
   // The Control Center can be see-through too.
-  expect(found('transparent')).toEqual(['Status bar background', 'Control Center']);
-  expect(found('transparent', { blackBar: false })).toEqual(['Control Center']);
+  expect(found('transparent')).toEqual(['Behind the bar', 'Status bar background', 'Control Center']);
+  expect(found('transparent', { blackBar: false })).toEqual(['Behind the bar', 'Control Center']);
   expect(found('free room')).toEqual(['Empty space']);
   expect(found('free room', { barRoom: false })).toEqual([]);
   expect(found('speed')).toEqual(['Highest screen speed', 'Internet speed', 'Movement and touch']);

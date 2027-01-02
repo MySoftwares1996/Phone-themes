@@ -5,6 +5,7 @@ import { useOwnBar } from '../design/SafeArea';
 import { backdropOf, shadeOf } from '../scenery';
 import { useLauncherSettings } from '../settings/LauncherSettings';
 import { usePhotoStripes } from '../wallpaper/photoColours';
+import { useWallpaperBehind, WallpaperStrip } from './WallpaperStrip';
 
 /** A colour made darker as the home screen's shade makes the photo under it. */
 function shaded(colour: string, shade: number) {
@@ -17,14 +18,19 @@ function shaded(colour: string, shade: number) {
  * The strip where the clock and battery are, for the top of a light sheet. Behind Android's own bar it is dark: asking
  * Android for dark icons did not work reliably on the owner's phone, so they stay white. The launcher's own bar is clear
  * glass, over the home screen as it is. With a photo of one's own, it has the colour of the photo's top (not that of the
- * picture hung before).
+ * picture hung before). With "Behind the bar: Wallpaper" the wallpaper itself is there instead.
  */
 export function StatusBarBand() {
   const { settings } = useLauncherSettings();
   const { top } = useSafeAreaInsets();
   const own = useOwnBar();
+  const wallpaper = useWallpaperBehind();
   const ground = backdropOf(settings, new Date());
   const stripes = usePhotoStripes(ground.photo);
   const colour = ground.photo ? (stripes ? shaded(stripes[0]!, shadeOf(ground)) : '#141824') : ground.picture.colors[0];
-  return <View pointerEvents="none" style={{ height: top, backgroundColor: own ? 'transparent' : colour }} />;
+  return (
+    <View pointerEvents="none" style={{ height: top, backgroundColor: own || wallpaper ? 'transparent' : colour }}>
+      {wallpaper && <WallpaperStrip />}
+    </View>
+  );
 }

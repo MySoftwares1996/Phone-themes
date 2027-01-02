@@ -36,6 +36,7 @@ import { EmergencySettings } from './help/emergency';
 import { FirstPage, ThemePage } from './help/FirstPage';
 import { DockApp, DockSettings, dockTitle, DrawerSettings, HiddenApps, HomeSettings, RecentsSettings, WidgetSettings, WorkSettings } from './help/homeScreen';
 import { Level } from './help/Level';
+import { useWallpaperBehind, WallpaperStrip } from './WallpaperStrip';
 import { LockNotes, LockScreenSettings } from './help/lockScreen';
 import { MovementSettings } from './help/movement';
 import { PagesContext, type SettingsPage } from './help/nav';
@@ -181,6 +182,7 @@ export function HelpSheet({ visible, asked = null, updates, onAddWidgets }: { vi
   const [pages, setPages] = useState<Open[]>([]);
   const [query, setQuery] = useState('');
   const light = useLightScheme();
+  const wallpaperBehind = useWallpaperBehind();
   const front = pages.findLast((p) => !p.leaving);
 
   const open = useCallback((page: SettingsPage, at = 0) => {
@@ -231,7 +233,7 @@ export function HelpSheet({ visible, asked = null, updates, onAddWidgets }: { vi
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={visible ? 'auto' : 'none'}>
       {/* The clock and battery stand out from the page. */}
-      {visible && <BarWords dark={light} />}
+      {visible && <BarWords dark={light && !wallpaperBehind} />}
       <Animated.View
         style={[
           styles.fill,
@@ -255,6 +257,8 @@ export function HelpSheet({ visible, asked = null, updates, onAddWidgets }: { vi
             </Level>
           ))}
         </PagesContext.Provider>
+        {/* The wallpaper itself behind the clock and battery, over every page as they slide. */}
+        {wallpaperBehind && <WallpaperStrip />}
         <ChoiceSheet />
       </Animated.View>
     </View>

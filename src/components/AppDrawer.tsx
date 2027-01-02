@@ -43,6 +43,7 @@ import { GroupPopup } from './GroupPopup';
 import { InstalledAppIcon } from './InstalledAppIcon';
 import { SearchBar } from './SearchBar';
 import { StatusBarBand } from './StatusBarBand';
+import { useWallpaperBehind, WallpaperStrip } from './WallpaperStrip';
 
 type Props = {
   /** Whether the drawer is (or is settling) open. */
@@ -162,6 +163,7 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
   // The dark drawer fills the whole screen: the boxes pass under the clock and the Search button, fading out.
   // The light one keeps its strip behind the clock, whose figures are always white.
   const seamless = !light;
+  const wallpaperBehind = useWallpaperBehind();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const hasSearch = available && settings.searchBar;
@@ -414,6 +416,8 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
             )}
           </Clear>
         </Frost>
+        {/* Dark: the sheet runs up under the bar; its strip shows the wallpaper itself, not the frost. */}
+        {seamless && wallpaperBehind && <WallpaperStrip top={lip} />}
       </Animated.View>
     </ThemeProvider>
   );

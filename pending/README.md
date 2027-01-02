@@ -726,3 +726,9 @@ only (frame by frame, on the computer); **not tried on a phone**.
 GitHub → Actions → "Roll back the last over-the-air update" → Run workflow. Blank group = the latest update on the
 channel; phones then get the update before it (or the version inside the APK). Not exercised yet: the first real use
 will show whether finding the latest group needs a tweak (the publish run's log prints its "Update group ID").
+
+## Wished for the next APK: "Over apps: Like the app / Wallpaper" (2 Jan)
+
+The owner saw the preview of a strip of the wallpaper behind the status bar over other apps (chat, browser, music). Not
+written yet: StatusStrip.kt would paint a slice of the wallpaper instead of the app's colour. The App drawer and Settings
+part went in by JavaScript ("Behind the bar", key `barBehind`).

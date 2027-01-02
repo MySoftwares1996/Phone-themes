@@ -7,7 +7,8 @@ import { useInstalledApps } from '../../hooks/useInstalledApps';
 import { themed } from '../../pixel/md';
 import { DIALER_ID, MESSAGES_ID } from '../../recents';
 import { BAR_CHOICES, BATTERY_SIZES, PILL_KINDS, PLACES, ROOM_KINDS, showInPill, useBarLook, usePillApps, type BarLook, type PillKind, type RoomKind } from '../../settings/barLook';
-import { useKept } from '../../settings/kept';
+import { setKept, useKept } from '../../settings/kept';
+import { BEHIND_CHOICES, BEHIND_KEY, BEHIND_NAMES, behindOf } from '../WallpaperStrip';
 import { SmallIcon } from './AppList';
 import { Choice } from './choice';
 import { Go } from './Go';
@@ -94,6 +95,26 @@ function IconsPicture({ look }: { look: BarLook['apps'] }) {
 }
 
 /** Settings → iPhone status bar. The bar itself is at the top of the screen all the while and shows each choice. */
+/** The wallpaper itself, or a colour, behind the clock and battery on the App drawer and the Settings pages. */
+function BehindTheBar() {
+  const behind = behindOf(useKept(BEHIND_KEY));
+  return (
+    <Card icons>
+      <Choice
+        title="Behind the bar"
+        subtitle="App drawer and Settings"
+        note="Wallpaper: the top of your wallpaper stands behind the clock and battery, so it always matches."
+        icon="image"
+        tint={TINTS.blue}
+        options={BEHIND_CHOICES}
+        value={behind}
+        name={(b) => BEHIND_NAMES[b]}
+        onChange={(b) => setKept(BEHIND_KEY, b)}
+      />
+    </Card>
+  );
+}
+
 export function StatusBarSettings() {
   const on = useKept('statusBar') !== 'off';
   const [allowed] = useService();
@@ -104,6 +125,7 @@ export function StatusBarSettings() {
         <StatusBarSwitch />
         {on && !allowed && <OneMoreStep />}
       </Card>
+      <BehindTheBar />
       {on && (
         <>
           <Card icons>
