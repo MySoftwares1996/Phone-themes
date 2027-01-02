@@ -34,9 +34,10 @@ declare -A PARTS_OF=(
   # The same two, under other names: with the parked native changes beside a run without them (a part's name is its queue).
   [vpbara]="u1-random:stress.py:11,15"
   [vpbarb]="u2-random:stress.py:22,15"
-  # The bar over the home screen, as a picture: today's APK (vpbarlook) beside the parked changes (vpbarlook2).
+  # The bar over the home screen, as a picture, under two names so that two runs side by side do not stop each other (today's
+  # APK and the parked changes). Only letters: the workflow drops every other sign from a part's name.
   [vpbarlook]="z3-barlook:t_barlook.py:home"
-  [vpbarlook2]="z3-barlook:t_barlook.py:home"
+  [vpbarlooknow]="z3-barlook:t_barlook.py:home"
   [vplight]="v3-light:t_dec.py:light"
   [vpover]="z1-setup:t_rec.py:setup z1-over:t_phone.py:overlist"
   [vpwall]="z2-several:wall.py:several z2-wall:wall.py:mended"
