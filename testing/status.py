@@ -97,7 +97,8 @@ open(f'{HERE}/CONTINUE.md', 'w').write(f"""# Go on in another session
 State of **{clock}** (India time).
 
 Copy all of the text in the box into a new Claude Code session whose GitHub account may write to this repository. Its network
-must allow `dl.google.com` (Android's tools) and `docs.expo.dev`; everything else is in the normal list.
+must allow `dl.google.com` (Android's tools) and `docs.expo.dev`; everything else is in the normal list. Where Claude asks there to
+allow them, say yes.
 
 ```text
 {prompt}
