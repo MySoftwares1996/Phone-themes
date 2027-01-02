@@ -14,6 +14,7 @@ import { VolumePanel } from './VolumePanel';
 
 /** One that is pulled down in the moment this one goes stays: closed by its number, not as "the one in front". */
 function close(page?: number) {
+  console.log(`Centre: closed (${page ?? 'the one in front'})`);
   if (page !== undefined && LauncherKit?.panelGone) LauncherKit.panelGone(page);
   else BackHandler.exitApp();
 }

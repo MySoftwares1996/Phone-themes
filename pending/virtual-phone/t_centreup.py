@@ -25,7 +25,10 @@ def many():
         if gone(4): print(f'  #{i} closed by Back',flush=True); continue
         back+=1; print(f'  #{i} still open after Back',flush=True)
         print(sh("logcat -d | grep -E 'PhoneThemes|ReactNativeJS|PanelActivity' | tail -12"),flush=True)
-        sh('input keyevent KEYCODE_BACK'); time.sleep(1.5); sh('input keyevent KEYCODE_HOME'); time.sleep(2)
+        sh('input keyevent KEYCODE_BACK')
+        print(f'  #{i} '+('closed by a second Back' if gone(4) else 'still open after two Backs'),flush=True)
+        print(sh("logcat -d | grep -E 'ReactNativeJS|PanelActivity' | tail -8"),flush=True)
+        sh('input keyevent KEYCODE_HOME'); time.sleep(2)
     says(back==0,'the Control Center pulled down and swiped up at once: Back closes it where the swipe did not',f'{stuck} of 20 stayed open after the swipe, {back} after one Back')
 if __name__=='__main__':
     for p in sys.argv[1:]:

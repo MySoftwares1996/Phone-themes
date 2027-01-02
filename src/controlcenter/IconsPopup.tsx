@@ -316,7 +316,7 @@ export function IconsPopup({ onClose }: { onClose: () => void }) {
     LauncherKit?.panelBlur?.(0, paced(LEAVES_MS));
     Animated.spring(come, { ...soft(19), ...RESTS_PART, restDisplacementThreshold: 0.03, restSpeedThreshold: 1, toValue: 0 }).start(() => onClose());
   }, [come, onClose]);
-  useStepBack(true, leave);
+  useStepBack(true, leave, 'the icons');
 
   const open = (n: AppNotification) => {
     if (!LauncherKit?.openNotification?.(n.key)) return;

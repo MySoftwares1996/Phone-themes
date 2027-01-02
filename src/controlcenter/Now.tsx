@@ -256,7 +256,7 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
     if (expanded) list?.to(expanded.from);
     setExpanded(null);
   };
-  useStepBack(onShow && !!open, shut);
+  useStepBack(onShow && !!open, shut, 'an open stack');
 
   // The app whose music is playing this moment. The phone is asked once, and only when something here can be that.
   const music = shown.some((n) => !n.clearable) ? LauncherKit?.getNowPlaying?.() : null;

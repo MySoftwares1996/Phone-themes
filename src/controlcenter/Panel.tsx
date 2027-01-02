@@ -280,7 +280,8 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
   }, [lift, behind]);
   const leave = useCallback(
     (vy = 0) => {
-      if (!closing.first()) return;
+      if (!closing.first()) return console.log('Centre: asked to go, and it is going already');
+      console.log('Centre: goes');
       if (reduceMotion()) return onClose();
       const tall = Dimensions.get('window').height;
       setFlat(true);
@@ -304,7 +305,7 @@ export function Panel({ kind: opened, onClose: closed, blurred, ground }: { kind
   }, [leave]);
   useEffect(() => () => clearTimeout(late.current), []);
   // Back puts it away as softly as a swipe does. What is open in it comes first.
-  useStepBack(true, leave);
+  useStepBack(true, leave, 'the page');
   // Swiped back from the side of the screen, it comes along with the finger already, where Android tells how far that is.
   useEffect(() => {
     if (!LauncherKit?.panelBlur) return;

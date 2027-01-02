@@ -296,12 +296,13 @@ export function Controls({ cc, onClose, onOpened, row: given, shown = true }: {
   const [tall, setTall] = useState({ music: 0, links: 0 });
   // Back goes a step, the nearest first: a tool's sheet, then the editor or the further settings.
   const back = useCallback(() => {
+    console.log(`Centre: back on the controls, sheet ${!!sheet}, editing ${editing}, more ${more}, face ${face}`);
     if (sheet) return setSheet(null);
     setEditing(false);
     setMore(false);
     setFace('main');
-  }, [sheet, setFace]);
-  useStepBack(shown && (editing || more || !!sheet || face !== 'main'), back);
+  }, [sheet, setFace, editing, more, face]);
+  useStepBack(shown && (editing || more || !!sheet || face !== 'main'), back, 'the controls');
   // These have the page to themselves: no swipe leads away from them.
   const alone = editing || more || !!sheet;
   // What is on show now. The first one comes in with the centre itself, the others softly in its place.

@@ -1657,7 +1657,11 @@ export default function LockScreenRoot() {
     return () => sub.remove();
   }, []);
   useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => !front() && !messagesInFront());
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      const keeps = !front() && !messagesInFront();
+      if (keeps) console.log('Back: kept by the lock screen');
+      return keeps;
+    });
     return () => sub.remove();
   }, []);
   return (
