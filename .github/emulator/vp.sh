@@ -5,7 +5,7 @@
 set -u
 P=$PWD; OUT=$P/${OUT:-out}; mkdir -p "$OUT"; REPORT=$OUT/report.txt; : > "$REPORT"
 export S=$P/vpwork PROJECT=$P ANDROID_SERIAL=emulator-5554
-mkdir -p "$S"; cp -r "$P/pending/virtual-phone/." "$S/"; ln -sfn "$ANDROID_HOME" "$S/sdk"; cd "$S"
+mkdir -p "$S"; cp -r "$P/pending/virtual-phone/." "$S/"; ln -sfn "$ANDROID_HOME" "$S/sdk"; cd "$S"; mkdir -p snap host
 say() { echo "$(date +%T) $*" | tee -a "$REPORT"; }
 
 declare -A PARTS_OF=(
