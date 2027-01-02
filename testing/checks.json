@@ -559,10 +559,11 @@
      "id": "D10",
      "what": "Bank mode off again: everything comes back",
      "how": "start.py bank",
-     "state": "wait",
+     "state": "pass",
      "note": "Never run",
      "area": "First start and Bank mode",
-     "line": "and Android’s page brings it back"
+     "line": "and Android’s page brings it back",
+     "at": "2 Jan, 09:53 PM"
     }
    ]
   },
@@ -1658,10 +1659,11 @@
      "id": "I4",
      "what": "A group gets a new name",
      "how": "lib.py groups",
-     "state": "wait",
+     "state": "pass",
      "note": "Never run",
      "area": "App drawer and groups",
-     "line": "renamed"
+     "line": "renamed",
+     "at": "2 Jan, 09:53 PM"
     },
     {
      "id": "I5",
@@ -2043,7 +2045,7 @@
      "note": "Failed; see k-side.txt of the session that ran it. Before: Never run as a whole. `sidebar/` stands in for the recorder of a phone with ColorOS",
      "area": "Recorder like OPPO’s",
      "line": "app: Stop stops it",
-     "at": "2 Jan, 09:07 PM"
+     "at": "2 Jan, 09:53 PM"
     },
     {
      "id": "K21",
@@ -2053,7 +2055,7 @@
      "note": "Failed; see k-side.txt of the session that ran it. Before: As above",
      "area": "Recorder like OPPO’s",
      "line": "app: Resume goes on",
-     "at": "2 Jan, 09:07 PM"
+     "at": "2 Jan, 09:53 PM"
     },
     {
      "id": "K22",
@@ -2063,7 +2065,7 @@
      "note": "Failed; see k-side.txt of the session that ran it. Before: As above",
      "area": "Recorder like OPPO’s",
      "line": "the Control Center stops it",
-     "at": "2 Jan, 09:07 PM"
+     "at": "2 Jan, 09:53 PM"
     },
     {
      "id": "K23",
@@ -3429,7 +3431,7 @@
      "note": "Failed; see u1-random.txt of the session that ran it. Before: Never run on the newest version. 15 minutes",
      "area": "Random use",
      "line": "random",
-     "at": "2 Jan, 09:07 PM"
+     "at": "2 Jan, 09:53 PM"
     },
     {
      "id": "U2",
@@ -3439,7 +3441,7 @@
      "note": "Failed; see u2-random.txt of the session that ran it. Before: Never run on the newest version. 15 minutes; on the same phone if there is only one",
      "area": "Random use",
      "line": "random",
-     "at": "2 Jan, 09:07 PM"
+     "at": "2 Jan, 09:53 PM"
     },
     {
      "id": "U3",
@@ -3474,11 +3476,11 @@
      "id": "V3",
      "what": "Auto brightness: dark room, day, sun, night",
      "how": "t_dec.py swipe light",
-     "state": "fail",
+     "state": "pass",
      "note": "Failed; see v3-light.txt of the session that ran it. Before: Never run. The script tells the virtual phone how light it is",
      "area": "From 31 December",
      "line": "new light",
-     "at": "2 Jan, 09:07 PM"
+     "at": "2 Jan, 09:53 PM"
     },
     {
      "id": "V4",
@@ -3565,5 +3567,5 @@
    ]
   }
  ],
- "at": "2 Jan, 09:07 PM"
+ "at": "2 Jan, 09:53 PM"
 }

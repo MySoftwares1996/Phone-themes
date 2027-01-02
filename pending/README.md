@@ -747,3 +747,9 @@ Over the theme's home screen Android's own bar stays listed among the windows on
 keeps SOLID there (with `unlists` set once, `listedAnyway` never comes): a solid band (101,11,28) over a wallpaper whose top
 is (63,37,44)–(124,57,58). The owner's film of 2 Jan shows the home bar steady on the real phone. For the next APK: over an own
 screen that hides Android's bar itself, trust the screen rather than the list.
+
+## Recorder Stop: the last way opens Android's own recorder (2 Jan, GitHub run 53320665193, K20–K22)
+With a ColorOS-style recorder whose card does not come, Stop goes "Saving…", then "didn't stop", and then `byTile` presses
+the phone's Screen record switch: on plain Android that is Android's own recorder, whose "Start Recording?" box comes up over
+the theme. For the next APK, with the ColorOS Stop fix from the owner's film: `byTile` only for a recorder that is the switch's
+own (systemui's for systemui's), never to stop another one.

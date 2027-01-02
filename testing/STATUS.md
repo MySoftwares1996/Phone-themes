@@ -1,6 +1,6 @@
 # Tests: what is open, what has passed
 
-**2 Jan, 09:07 PM** (India time). 441 of 457 tests have passed, 16 are open, and 6 of 6 points beside the list.
+**2 Jan, 09:53 PM** (India time). 444 of 457 tests have passed, 13 are open, and 6 of 6 points beside the list.
 
 How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINUE.md](CONTINUE.md). Results are written down with `python3 testing/status.py set <number> pass "words"`, not by hand.
 
@@ -39,20 +39,13 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 |---|---|---|---|
 | ⬜ H21 | Home screens change places | `w1.py edit` | Never run |
 
-### 4. App drawer and groups (1)
-
-| | Test | Command | Last time |
-|---|---|---|---|
-| ⬜ I4 | A group gets a new name | `lib.py groups` | Never run |
-
-### 5. First start and Bank mode (2)
+### 4. First start and Bank mode (1)
 
 | | Test | Command | Last time |
 |---|---|---|---|
 | ⬜ D8 | Lock screen switched on out of Phone check | `start.py lockcheck` | Never run |
-| ⬜ D10 | Bank mode off again: everything comes back | `start.py bank` | Never run |
 
-### 6. Recorder like OPPO’s (3)
+### 5. Recorder like OPPO’s (3)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -60,19 +53,13 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ❌ K21 | The same: Pause and Resume | `t_side.py setup start record centre_stop clean` | Failed; see k-side.txt of the session that ran it. Before: As above |
 | ❌ K22 | The same: stopped by the button in the Control Center | `t_side.py setup start record centre_stop clean` | Failed; see k-side.txt of the session that ran it. Before: As above |
 
-### 7. Films on their side (1)
+### 6. Films on their side (1)
 
 | | Test | Command | Last time |
 |---|---|---|---|
 | ⬜ S8 | A film that only stops | `t_land.py hint pause forget` | Never run |
 
-### 8. From 31 December (1)
-
-| | Test | Command | Last time |
-|---|---|---|---|
-| ❌ V3 | Auto brightness: dark room, day, sun, night | `t_dec.py swipe light` | Failed; see v3-light.txt of the session that ran it. Before: Never run. The script tells the virtual phone how light it is |
-
-### 9. Random use (3)
+### 7. Random use (3)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -80,7 +67,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ❌ U2 | Random taps and swipes on phone 2 | `stress.py 22 15` | Failed; see u2-random.txt of the session that ran it. Before: Never run on the newest version. 15 minutes; on the same phone if there is only one |
 | ⬜ U3 | No crash in all tests | `all of them` | Passed when every script above ended with "crashes 0". Last of all |
 
-### 10. Beside the list (6)
+### 8. Beside the list (6)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -174,7 +161,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ First start and permissions: 8 of 10</summary>
+<summary>✅ First start and permissions: 9 of 10</summary>
 
 - ✅ D1 First start on a fresh phone (30 Dec, 6:35 pm)
 - ✅ D2 Phone Themes becomes the home app (30 Dec, 6:36 pm)
@@ -184,6 +171,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 - ✅ D6 Permission for notifications and music (30 Dec, 6:43 pm)
 - ✅ D7 Battery without limits (1 Jan, 7:56 pm)
 - ✅ D9 Bank mode: switches the service off (2 Jan, 07:25 PM)
+- ✅ D10 Bank mode off again: everything comes back (2 Jan, 09:53 PM)
 
 </details>
 
@@ -350,11 +338,12 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ App drawer, groups and hidden apps: 13 of 14</summary>
+<summary>✅ App drawer, groups and hidden apps: 14 of 14</summary>
 
 - ✅ I1 All apps in one list, A to Z (2 Jan, 07:25 PM)
 - ✅ I2 An app opens out of the list (2 Jan, 07:25 PM)
 - ✅ I3 A group opens (2 Jan, 03:16 PM)
+- ✅ I4 A group gets a new name (2 Jan, 09:53 PM)
 - ✅ I5 An app is hidden (31 Dec, 5:50 am)
 - ✅ I6 Hidden folder is locked (31 Dec, 5:52 am)
 - ✅ I7 It asks for the phone’s lock (31 Dec, 5:52 am)
@@ -650,10 +639,11 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ From 31 December: 5 of 6</summary>
+<summary>✅ From 31 December: 6 of 6</summary>
 
 - ✅ V1 DND, Clear and Camera in one row (1 Jan, 8:12 pm)
 - ✅ V2 New clocks and dates (1 Jan, 3:06 pm)
+- ✅ V3 Auto brightness: dark room, day, sun, night (2 Jan, 09:53 PM)
 - ✅ V4 Swipe right clears one notification of the small list (2 Jan, 07:25 PM)
 - ✅ V5 Internet speed on the battery side (1 Jan, 5:12 am)
 - ✅ V6 Both copies of one app side by side (2 Jan, 07:25 PM)
