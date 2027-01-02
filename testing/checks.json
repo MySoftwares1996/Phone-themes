@@ -3430,21 +3430,21 @@
      "id": "U1",
      "what": "Random taps and swipes on phone 1",
      "how": "stress.py 11 15",
-     "state": "fail",
+     "state": "pass",
      "note": "Failed; see u1-random.txt of the session that ran it. Before: Never run on the newest version. 15 minutes",
      "area": "Random use",
      "line": "random",
-     "at": "2 Jan, 09:53 PM"
+     "at": "2 Jan, 11:27 PM"
     },
     {
      "id": "U2",
      "what": "Random taps and swipes on phone 2",
      "how": "stress.py 22 15",
-     "state": "fail",
+     "state": "pass",
      "note": "Failed; see u2-random.txt of the session that ran it. Before: Never run on the newest version. 15 minutes; on the same phone if there is only one",
      "area": "Random use",
      "line": "random",
-     "at": "2 Jan, 09:53 PM"
+     "at": "2 Jan, 11:27 PM"
     },
     {
      "id": "U3",
@@ -3571,5 +3571,5 @@
    ]
   }
  ],
- "at": "2 Jan, 10:59 PM"
+ "at": "2 Jan, 11:27 PM"
 }

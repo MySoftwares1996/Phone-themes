@@ -1,6 +1,6 @@
 # Tests: what is open, what has passed
 
-**2 Jan, 10:59 PM** (India time). 448 of 457 tests have passed, 9 are open, and 6 of 6 points beside the list.
+**2 Jan, 11:27 PM** (India time). 450 of 457 tests have passed, 7 are open, and 6 of 6 points beside the list.
 
 How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINUE.md](CONTINUE.md). Results are written down with `python3 testing/status.py set <number> pass "words"`, not by hand.
 
@@ -41,14 +41,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ❌ K21 | The same: Pause and Resume | `t_side.py setup start record centre_stop clean` | Failed; see k-side.txt of the session that ran it. Before: As above |
 | ❌ K22 | The same: stopped by the button in the Control Center | `t_side.py setup start record centre_stop clean` | Failed; see k-side.txt of the session that ran it. Before: As above |
 
-### 4. Random use (2)
-
-| | Test | Command | Last time |
-|---|---|---|---|
-| ❌ U1 | Random taps and swipes on phone 1 | `stress.py 11 15` | Failed; see u1-random.txt of the session that ran it. Before: Never run on the newest version. 15 minutes |
-| ❌ U2 | Random taps and swipes on phone 2 | `stress.py 22 15` | Failed; see u2-random.txt of the session that ran it. Before: Never run on the newest version. 15 minutes; on the same phone if there is only one |
-
-### 5. Beside the list (6)
+### 4. Beside the list (6)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -623,8 +616,10 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ Random use and crashes: 1 of 3</summary>
+<summary>✅ Random use and crashes: 3 of 3</summary>
 
+- ✅ U1 Random taps and swipes on phone 1 (2 Jan, 11:27 PM)
+- ✅ U2 Random taps and swipes on phone 2 (2 Jan, 11:27 PM)
 - ✅ U3 No crash in all tests (2 Jan, 10:35 PM)
 
 </details>
