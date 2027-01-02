@@ -1,6 +1,6 @@
 # Tests: what is open, what has passed
 
-**2 Jan, 07:25 PM** (India time). 439 of 457 tests have passed, 18 are open, and 6 of 6 points beside the list.
+**2 Jan, 07:29 PM** (India time). 439 of 457 tests have passed, 18 are open, and 6 of 6 points beside the list.
 
 How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINUE.md](CONTINUE.md). Results are written down with `python3 testing/status.py set <number> pass "words"`, not by hand.
 
@@ -78,8 +78,8 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 
 | | Test | Command | Last time |
 |---|---|---|---|
-| ⬜ U1 | Random taps and swipes on phone 1 | `stress.py 11 15` | Never run on the newest version. 15 minutes |
-| ⬜ U2 | Random taps and swipes on phone 2 | `stress.py 22 15` | Never run on the newest version. 15 minutes; on the same phone if there is only one |
+| ❌ U1 | Random taps and swipes on phone 1 | `stress.py 11 15` | Failed; see u1-random.txt of the session that ran it. Before: Never run on the newest version. 15 minutes |
+| ❌ U2 | Random taps and swipes on phone 2 | `stress.py 22 15` | Failed; see u2-random.txt of the session that ran it. Before: Never run on the newest version. 15 minutes; on the same phone if there is only one |
 | ⬜ U3 | No crash in all tests | `all of them` | Passed when every script above ended with "crashes 0". Last of all |
 
 ### 10. Beside the list (6)
