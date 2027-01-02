@@ -6,7 +6,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 
 - Now: Nothing is running. The owner goes on from another account (2 January, 1:35 pm)
 - Test version: the code of this branch as it stands; the test version of the session before is gone with it: build your own (PLAN.md, "Begin")
-- APK and air update: newest APK: 1 January, 9:26 pm, https://github.com/MySoftwares1996/Phone-themes/actions/runs/53160908804/artifacts/18410821204 (not known whether the owner has installed it). Newest air update: 2 January, 3:37 pm (run 53282265293, b574daa): Backup and Restore, two taps to lock on a busy phone; for that APK only
+- APK and air update: newest APK: 1 January, 9:26 pm, https://github.com/MySoftwares1996/Phone-themes/actions/runs/53160908804/artifacts/18410821204 (not known whether the owner has installed it). Newest air update: 2 January, 4:50 pm (run 53290157318, 19d1d39): Backup and Restore with automatic backups into a folder and Android's Google backup; for that APK only
 
 ## Next steps
 
