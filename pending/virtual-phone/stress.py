@@ -34,7 +34,9 @@ def act():
     if k<.78: sh('input keyevent KEYCODE_HOME'); return 'home'
     if k<.86: sh('input keyevent KEYCODE_APP_SWITCH; sleep 3; input keyevent KEYCODE_HOME'); return 'recents, home'
     if k<.93: sh('dumpsys battery set ac 1; dumpsys battery set status 2; sleep 2; dumpsys battery unplug; dumpsys battery set status 3'); return 'charger in and out'
-    sh('input keyevent KEYCODE_SLEEP; sleep 2; input keyevent KEYCODE_WAKEUP'); return 'off and on'
+    # Woken, the lock is opened as the owner opens it, so that the theme's own screens are what is looked at after (owner's
+    # rule): left shut, Android's keyguard stood over the next six steps on GitHub's phone (2 Jan).
+    sh('input keyevent KEYCODE_SLEEP; sleep 2; input keyevent KEYCODE_WAKEUP; sleep 2; wm dismiss-keyguard; sleep 1'); return 'off and on'
 def crashes(): return int(sh("logcat -b crash -d | grep -c 'Process: com.phonethemes'") or 0)
 CR=crashes()
 bar=BAR
