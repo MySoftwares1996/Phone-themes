@@ -39,6 +39,8 @@ def watch(what,name):
     for t,w in got: print('   ',w[:200],flush=True)
     came=[t for t,w in got if w.startswith('Status bar: MainActivity came')]
     if not came: return says(False,f'{what}: the home screen came','not told of by the bar')
+    told=[w for t,w in got if w.startswith('Status bar: MainActivity came')][0]
+    says('said null' not in told,f'{what}: the home screen hears from Android whether it has the say over its bar',told[told.find('said'):])
     after=[(t,w) for t,w in got if t>=came[0] and (w.startswith('Status bar: clear') or w.startswith('Status bar: solid') or w.startswith('Status bar: away'))]
     clear=[t for t,w in after if w.startswith('Status bar: clear')]
     if clear: ms=int((clear[0]-came[0])*1000)
