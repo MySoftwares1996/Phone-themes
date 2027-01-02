@@ -21,7 +21,7 @@ declare -A PARTS_OF=(
   # One check each, so that all that are open run at once, each on its own phone (owner's wish, 2 Jan).
   [vplock]="d8-lock:start.py:lockcheck"
   [vpbank]="d10-bank:start.py:bank"
-  [vpwedit]="h23-photos:w1.py:photos h21-edit:w1.py:edit"
+  [vpwedit]="h21-second:w1.py:second h21-edit:w1.py:edit"
   [vpwphotos]="h23-photos:w1.py:photos,unhost"
   [vpgroups]="i4-groups:lib.py:groups"
   [vprecorder]="k-side:t_side.py:setup,start,record,centre_stop,clean"

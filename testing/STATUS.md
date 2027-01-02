@@ -1,6 +1,6 @@
 # Tests: what is open, what has passed
 
-**2 Jan, 10:35 PM** (India time). 445 of 457 tests have passed, 12 are open, and 6 of 6 points beside the list.
+**2 Jan, 10:50 PM** (India time). 446 of 457 tests have passed, 11 are open, and 6 of 6 points beside the list.
 
 How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINUE.md](CONTINUE.md). Results are written down with `python3 testing/status.py set <number> pass "words"`, not by hand.
 
@@ -43,7 +43,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 
 | | Test | Command | Last time |
 |---|---|---|---|
-| ⬜ D8 | Lock screen switched on out of Phone check | `start.py lockcheck` | Never run |
+| ❌ D8 | Lock screen switched on out of Phone check | `start.py lockcheck` | Failed; see d8-lock.txt of the session that ran it. Before: Never run |
 
 ### 5. Recorder like OPPO’s (3)
 
@@ -53,20 +53,14 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ❌ K21 | The same: Pause and Resume | `t_side.py setup start record centre_stop clean` | Failed; see k-side.txt of the session that ran it. Before: As above |
 | ❌ K22 | The same: stopped by the button in the Control Center | `t_side.py setup start record centre_stop clean` | Failed; see k-side.txt of the session that ran it. Before: As above |
 
-### 6. Films on their side (1)
-
-| | Test | Command | Last time |
-|---|---|---|---|
-| ⬜ S8 | A film that only stops | `t_land.py stop` | Never run |
-
-### 7. Random use (2)
+### 6. Random use (2)
 
 | | Test | Command | Last time |
 |---|---|---|---|
 | ❌ U1 | Random taps and swipes on phone 1 | `stress.py 11 15` | Failed; see u1-random.txt of the session that ran it. Before: Never run on the newest version. 15 minutes |
 | ❌ U2 | Random taps and swipes on phone 2 | `stress.py 22 15` | Failed; see u2-random.txt of the session that ran it. Before: Never run on the newest version. 15 minutes; on the same phone if there is only one |
 
-### 8. Beside the list (6)
+### 7. Beside the list (6)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -612,7 +606,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ Films on their side: 7 of 8</summary>
+<summary>✅ Films on their side: 8 of 8</summary>
 
 - ✅ S1 Swipe down on the left (31 Dec, 1:31 am)
 - ✅ S2 Swipe down in the middle (31 Dec, 1:33 am)
@@ -621,6 +615,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 - ✅ S5 Once more on the left (31 Dec, 1:38 am)
 - ✅ S6 Closed again: the film is there as before (31 Dec, 1:39 am)
 - ✅ S7 An app whose film shrinks all the same is remembered (2 Jan, 07:25 PM)
+- ✅ S8 A film that only stops (2 Jan, 10:50 PM)
 
 </details>
 

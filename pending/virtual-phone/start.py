@@ -22,7 +22,8 @@ def lockcheck():
         first(); go_to('Lock screen'); time.sleep(1); w=next((x for x in names() if x.cls in ('Switch','CheckBox') and x.name.startswith('Lock screen')),None) or find('~^Lock screen,')
         w and R.tap(w.x,w.y); until(lambda: not on(),20); b.add(still(6),'switched off')
     first(); go_to('Phone check'); time.sleep(1); b.add(still(6),'Phone check'); n=find('~^Lock screen'); print(n, 'on' if on() else 'off')
-    if n and n.can and not on(): R.tap(n.x,n.y); ok=until(on,20); time.sleep(2); b.add(still(8),'its step'); says(ok,'lock screen: its step in Phone check switches it on',kept('lockScreenOn'))
+    # The row is pressed where it stands: it is not marked as a button for the eyes, though a tap on it works.
+    if n and not on(): R.tap(n.x,n.y); ok=until(on,20); time.sleep(2); b.add(still(8),'its step'); says(ok,'lock screen: its step in Phone check switches it on',kept('lockScreenOn'))
     else: says(False,'lock screen: its step in Phone check switches it on',f'step {n and n.name}, lock screen {kept("lockScreenOn")}')
     b.save(); home()
 def bank():

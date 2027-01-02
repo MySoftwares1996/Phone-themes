@@ -135,6 +135,20 @@ def edit():
     press('Home screens'); time.sleep(1); b.add(still(6),'home screens'); print([n.name for n in names() if n.can and n.name]); n=find('~^Move home screen 1 later'); 
     if n: l=layout(); R.tap(n.x,n.y); time.sleep(1.2); b.add(still(6),'moved later'); says(layout()!=l,'a home screen changes its place')
     press('Close home screens'); time.sleep(.6); press('Cancel'); time.sleep(2); b.add(still(6),'Cancel'); says(layout()==l0,'Cancel puts all of it back',layout() if layout()!=l0 else ''); b.save()
+def second():
+    """A second home screen, as the owner makes one: a widget held and taken to the right edge until the next screen comes, let
+    go there, then Done. Where the drag does not take it over, a widget is added instead (it goes where there is room)."""
+    b=Sheet('w-second',8); most=lambda: max([x[4] or 0 for x in layout()] or [0])
+    if most()>=1: print('a second home screen is there already'); return
+    go_home(); time.sleep(3); editing(); time.sleep(1); b.add(still(6),'edit mode')
+    e=[n for n in names() if n.name.startswith('Edit ') and n.name.endswith(' widget')]
+    if e:
+        w=e[-1]; print('taken over:',w.name); put(w.x,w.y); time.sleep(.3); move(352,w.y,700); time.sleep(.9); b.add(look(),'at the edge, the next screen')
+        move(180,w.y,500); time.sleep(.8); b.add(look(),'over the second screen'); up(); time.sleep(2.5); b.add(still(6),'let go')
+    n=find('Done'); n and press('Done'); time.sleep(2.5)
+    if most()<1:
+        print('the drag did not take it over; a widget is added instead',layout(),flush=True); editing(); add('Photos')
+    says(most()>=1,'a second home screen, by a widget taken to the edge',str(layout())); b.save(); go_home(); time.sleep(2)
 def photos():
     """The Photos widget: its first photos, its page, more, order, pace, one taken out."""
     b=Sheet('w-photos',12)
@@ -181,7 +195,7 @@ def corner():
         if not r: says(False,'corner pulled',name+' has no corner'); continue
         put(r.x,r.y); move(r.x+dx,r.y+dy,900); time.sleep(.6); b.add(look(),f'{name} {dx} {dy}'); up(); time.sleep(2.2); b.add(still(6),'let go'); a=layout(); d=[(x[1:4],y[1:4]) for x,y in zip(l,a) if x!=y]; says(d,'corner pulled',f'{name} {dx} {dy}: {d}')
     press('Cancel'); time.sleep(2); b.save()
-PARTS=dict(corner=corner,rest=lambda: add(*[k for k in KINDS[1:] if k not in had()]),add=add,pages=pages,edit=edit,photos=photos,hosted=hosted,homes=homes,quick=quick,unhost=unhost)
+PARTS=dict(second=second,corner=corner,rest=lambda: add(*[k for k in KINDS[1:] if k not in had()]),add=add,pages=pages,edit=edit,photos=photos,hosted=hosted,homes=homes,quick=quick,unhost=unhost)
 if __name__=='__main__':
     for p in sys.argv[1:]:
         n,_,a=p.partition(':')

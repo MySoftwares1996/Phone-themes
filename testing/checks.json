@@ -540,10 +540,11 @@
      "id": "D8",
      "what": "Lock screen switched on out of Phone check",
      "how": "start.py lockcheck",
-     "state": "wait",
-     "note": "Never run",
+     "state": "fail",
+     "note": "Failed; see d8-lock.txt of the session that ran it. Before: Never run",
      "area": "First start and Bank mode",
-     "line": "lock screen: its step"
+     "line": "lock screen: its step",
+     "at": "2 Jan, 10:50 PM"
     },
     {
      "id": "D9",
@@ -3357,10 +3358,11 @@
      "id": "S8",
      "what": "A film that only stops",
      "how": "t_land.py stop",
-     "state": "wait",
+     "state": "pass",
      "note": "Never run",
      "area": "Films on their side",
-     "line": "stop, left: the theme’s centre opens"
+     "line": "stop, left: the theme’s centre opens",
+     "at": "2 Jan, 10:50 PM"
     }
    ]
   },
@@ -3568,5 +3570,5 @@
    ]
   }
  ],
- "at": "2 Jan, 10:35 PM"
+ "at": "2 Jan, 10:50 PM"
 }
