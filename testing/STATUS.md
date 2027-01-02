@@ -1,10 +1,10 @@
 # Tests: what is open, what has passed
 
-**2 Jan, 11:27 PM** (India time). 450 of 457 tests have passed, 7 are open, and 6 of 6 points beside the list.
+**3 Jan, 12:17 AM** (India time). 454 of 461 tests have passed, 7 are open, and 6 of 6 points beside the list.
 
 How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINUE.md](CONTINUE.md). Results are written down with `python3 testing/status.py set <number> pass "words"`, not by hand.
 
-- Now: Nothing is running. The owner goes on from another account (2 January, 1:35 pm)
+- Now: Nothing is running. The status bar patch passed on GitHub's phone (U1, U2, U4 to U7); it waits for the owner's yes to an APK
 - Test version: the code of this branch as it stands; the test version of the session before is gone with it: build your own (PLAN.md, "Begin")
 - APK and air update: newest APK: 1 January, 9:26 pm, https://github.com/MySoftwares1996/Phone-themes/actions/runs/53160908804/artifacts/18410821204 (not known whether the owner has installed it). Newest air update: 2 January, 7:49 pm (run 53309182046, b370e33): the wallpaper strip behind the status bar stands still while the App drawer and Settings slide; before it 7:23 pm (e4ccf09): the wallpaper itself behind the status bar on the App drawer and Settings (Behind the bar), and the colours of one's own photo; before it 4:50 pm (19d1d39): Backup and Restore; for that APK only
 
@@ -616,11 +616,15 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ Random use and crashes: 3 of 3</summary>
+<summary>✅ Random use and crashes: 7 of 7</summary>
 
 - ✅ U1 Random taps and swipes on phone 1 (2 Jan, 11:27 PM)
 - ✅ U2 Random taps and swipes on phone 2 (2 Jan, 11:27 PM)
 - ✅ U3 No crash in all tests (2 Jan, 10:35 PM)
+- ✅ U4 Home pressed on the home screen: the status bar is clear glass within 1.8 s (3 Jan, 12:17 AM)
+- ✅ U5 Home pressed on the home screen: no lighter band at the top of the status bar (3 Jan, 12:17 AM)
+- ✅ U6 Home from an app: the status bar is clear glass within 1.8 s (3 Jan, 12:17 AM)
+- ✅ U7 Home from an app: no lighter band at the top of the status bar (3 Jan, 12:17 AM)
 
 </details>
 

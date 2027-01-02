@@ -1,5 +1,5 @@
 {
- "now": "Nothing is running. The owner goes on from another account (2 January, 1:35 pm)",
+ "now": "Nothing is running. The status bar patch passed on GitHub's phone (U1, U2, U4 to U7); it waits for the owner's yes to an APK",
  "areas": [
   "Calls",
   "Control Center",
@@ -3455,6 +3455,46 @@
      "area": "Random use",
      "line": "",
      "at": "2 Jan, 10:35 PM"
+    },
+    {
+     "id": "U4",
+     "what": "Home pressed on the home screen: the status bar is clear glass within 1.8 s",
+     "how": "t_barlook.py home",
+     "state": "pass",
+     "area": "Random use",
+     "line": "Home pressed on the home screen: the bar is clear glass soon",
+     "note": "Needs the next APK: passes with pending/status-bar-clear.patch (run 53339780597, 0.96 s, lighter by -3). Today's APK: solid 6 s after each Home, and the top of the bar lighter by about 100 (148 against the wallpaper's 50).",
+     "at": "3 Jan, 12:17 AM"
+    },
+    {
+     "id": "U5",
+     "what": "Home pressed on the home screen: no lighter band at the top of the status bar",
+     "how": "t_barlook.py home",
+     "state": "pass",
+     "area": "Random use",
+     "line": "Home pressed on the home screen: no lighter band",
+     "note": "Needs the next APK: passes with pending/status-bar-clear.patch (run 53339780597, 0.96 s, lighter by -3). Today's APK: solid 6 s after each Home, and the top of the bar lighter by about 100 (148 against the wallpaper's 50).",
+     "at": "3 Jan, 12:17 AM"
+    },
+    {
+     "id": "U6",
+     "what": "Home from an app: the status bar is clear glass within 1.8 s",
+     "how": "t_barlook.py back",
+     "state": "pass",
+     "area": "Random use",
+     "line": "Home from an app: the bar is clear glass soon",
+     "note": "Needs the next APK: passes with pending/status-bar-clear.patch (run 53339780597, 0.96 s, lighter by -3). Today's APK: solid 6 s after each Home, and the top of the bar lighter by about 100 (148 against the wallpaper's 50).",
+     "at": "3 Jan, 12:17 AM"
+    },
+    {
+     "id": "U7",
+     "what": "Home from an app: no lighter band at the top of the status bar",
+     "how": "t_barlook.py back",
+     "state": "pass",
+     "area": "Random use",
+     "line": "Home from an app: no lighter band",
+     "note": "Needs the next APK: passes with pending/status-bar-clear.patch (run 53339780597, 0.96 s, lighter by -3). Today's APK: solid 6 s after each Home, and the top of the bar lighter by about 100 (148 against the wallpaper's 50).",
+     "at": "3 Jan, 12:17 AM"
     }
    ]
   },
@@ -3571,5 +3611,5 @@
    ]
   }
  ],
- "at": "2 Jan, 11:27 PM"
+ "at": "3 Jan, 12:17 AM"
 }
