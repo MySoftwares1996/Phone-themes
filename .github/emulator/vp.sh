@@ -31,8 +31,8 @@ declare -A PARTS_OF=(
   [vprandoma]="u1-random:stress.py:11,15"
   [vprandomb]="u2-random:stress.py:22,15"
   [vplight]="v3-light:t_dec.py:light"
-  [vpover]="z1-over:t_phone.py:overlist"
-  [vpwall]="z2-wall:wall.py:mended"
+  [vpover]="z1-setup:t_rec.py:setup z1-over:t_phone.py:overlist"
+  [vpwall]="z2-several:wall.py:several z2-wall:wall.py:mended"
   [vpevery]="z3-every:every.py:r"
   [vpsmall]="z5-small:small.py:"
   [vplarge]="z6-large:dark.py:large"
@@ -53,7 +53,7 @@ $A shell "settings put global verifier_verify_adb_installs 0; settings put globa
 for f in pillbox/pillbox pillbox/alarmclock pillbox/gallery pillbox/gallery2 pillbox/quietbox pillbox/calculator films/films; do [ -f $f.apk ] && $A install --no-incremental -r -g $f.apk 2>&1 | tail -1; done
 case $part in vpfilm*) ;; *) $A shell pm disable-user --user 0 com.example.films > /dev/null 2>&1;; esac
 $A push eyes/eyes.dex /data/local/tmp/eyes.dex | tail -1; $A install --no-incremental -r -g test.apk 2>&1 | tail -1
-$A shell "wm size 1080x2374; wm density 480; cmd overlay enable com.android.internal.display.cutout.emulation.hole; settings put secure screensaver_enabled 0; cmd role add-role-holder android.app.role.HOME com.phonethemes.launcher; dumpsys deviceidle whitelist +com.phonethemes.launcher >/dev/null; locksettings set-disabled false"
+$A shell "wm size 1080x2374; wm density 480; cmd overlay enable com.android.internal.display.cutout.emulation.hole; settings put secure screensaver_enabled 0; cmd role add-role-holder android.app.role.HOME com.phonethemes.launcher; dumpsys deviceidle whitelist +com.phonethemes.launcher >/dev/null; locksettings set-disabled false; settings put secure stylus_handwriting_enabled 0; settings put secure stylus_handwriting_onboarding_shown 1"
 bash fit.sh 5554 test.apk > "$OUT/fit.txt" 2>&1; sleep 30
 $A shell "input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; input keyevent KEYCODE_HOME"; sleep 10
 timeout 600 python3 -u settle.py > "$OUT/settle.txt" 2>&1
@@ -62,6 +62,9 @@ say "phone ready"
 for t in $list; do
   IFS=: read -r name script args <<< "$t"
   # Each test starts on the theme's own home screen, never on one of Android's (owner's rule: only the theme's screens).
+  # The theme as home app and its service on, where an earlier test or the phone took them away.
+  $A shell "cmd role add-role-holder android.app.role.HOME com.phonethemes.launcher; cmd package set-home-activity com.phonethemes.launcher/.MainActivity" > /dev/null 2>&1
+  case "$($A shell settings get secure enabled_accessibility_services)" in *phonethemes*) ;; *) bash on.sh > /dev/null 2>&1;; esac
   $A shell "input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; input keyevent KEYCODE_HOME" > /dev/null 2>&1; sleep 3
   front=$($A shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|topResumedActivity' | grep -o '[a-z0-9.]*/[A-Za-z0-9.$]*')
   case $front in com.phonethemes.launcher/*) ;; *) $A shell "am start -a android.intent.action.MAIN -c android.intent.category.HOME -n com.phonethemes.launcher/.MainActivity" > /dev/null 2>&1; sleep 5;; esac

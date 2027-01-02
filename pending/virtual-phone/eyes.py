@@ -148,7 +148,13 @@ def go_to(*way,most=40):
         if not until(there,9,.2): press(w,most=most); until(there,9,.2)
         time.sleep(.6)
 def back(): sh('input keyevent KEYCODE_BACK')
-def go_home(): sh('input keyevent KEYCODE_WAKEUP; input keyevent KEYCODE_HOME')
+def go_home():
+    sh('input keyevent KEYCODE_WAKEUP; input keyevent KEYCODE_HOME')
+    # Android asks which home app, where the phone forgot the theme (GitHub, 2 Jan): the theme, always. Only the theme's screens.
+    if 'ResolverActivity' in sh('dumpsys window | grep -m1 mCurrentFocus'):
+        sh('cmd role add-role-holder android.app.role.HOME com.phonethemes.launcher; cmd package set-home-activity com.phonethemes.launcher/.MainActivity')
+        t=find('Phone Themes Launcher'); t and R.tap(t.x,t.y); time.sleep(1); a=find('Always'); a and R.tap(a.x,a.y); time.sleep(3)
+        print('home app: the theme chosen again',flush=True)
 def says(ok,what,more=''): print(f'{time.time()-T0:5.0f}s','PASS' if ok else 'FAIL',what,more,flush=True); FAILS.append(what) if not ok else None; return ok
 FAILS=[]
 def top():
