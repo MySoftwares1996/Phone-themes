@@ -19,6 +19,13 @@ from eyes import top
 T=time.time(); say=lambda *a: print(f'{time.time()-T:5.0f}',*a,flush=True)
 APPS=['com.android.settings/.Settings','com.google.android.contacts/com.android.contacts.activities.PeopleActivity','com.google.android.deskclock/com.android.deskclock.DeskClock','com.google.android.calculator/com.android.calculator2.Calculator']
 def pull(side): sh(f"input swipe {200 if side=='n' else 880} 6 {200 if side=='n' else 880} 600 1000")
+def unlock():
+    """Opens the lock as the owner does after waking the phone; tried again, with a swipe up, while Android's keyguard stays."""
+    for k in range(4):
+        time.sleep(2); sh('wm dismiss-keyguard')
+        time.sleep(1.5)
+        if 'isKeyguardShowing=true' not in sh("dumpsys window | grep -m1 -o 'isKeyguardShowing=[a-z]*'") and 'mShowingLockscreen=true' not in sh("dumpsys window policy | grep -m1 -o 'mShowingLockscreen=[a-z]*'"): return
+        sh('input swipe 540 2000 540 600 250')
 def act():
     k=R.random()
     if k<.42:
@@ -27,7 +34,7 @@ def act():
         if out in('BACK','HOME'): sh('input keyevent KEYCODE_'+out)
         elif out=='up': sh('input swipe 540 2250 540 900 1100')
         elif out=='app': sh('am start -n '+R.choice(APPS))
-        elif out=='sleep': sh('input keyevent KEYCODE_SLEEP; sleep 2; input keyevent KEYCODE_WAKEUP')
+        elif out=='sleep': sh('input keyevent KEYCODE_SLEEP; sleep 2; input keyevent KEYCODE_WAKEUP'); unlock()
         else: pull(side); time.sleep(R.choice([1,4])); sh('input keyevent KEYCODE_BACK')
         return f'centre {side} {wait}s {out}'
     if k<.62: a=R.choice(APPS); sh('am start -n '+a); return 'app '+a.split('/')[0]
@@ -36,7 +43,7 @@ def act():
     if k<.93: sh('dumpsys battery set ac 1; dumpsys battery set status 2; sleep 2; dumpsys battery unplug; dumpsys battery set status 3'); return 'charger in and out'
     # Woken, the lock is opened as the owner opens it, so that the theme's own screens are what is looked at after (owner's
     # rule): left shut, Android's keyguard stood over the next six steps on GitHub's phone (2 Jan).
-    sh('input keyevent KEYCODE_SLEEP; sleep 2; input keyevent KEYCODE_WAKEUP; sleep 2; wm dismiss-keyguard; sleep 1'); return 'off and on'
+    sh('input keyevent KEYCODE_SLEEP; sleep 2; input keyevent KEYCODE_WAKEUP'); unlock(); return 'off and on'
 def crashes(): return int(sh("logcat -b crash -d | grep -c 'Process: com.phonethemes'") or 0)
 CR=crashes()
 bar=BAR
