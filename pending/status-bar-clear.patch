@@ -1,14 +1,22 @@
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
-index 29f269d..e334ff8 100644
+index 29f269d..5b391ac 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
-@@ -183,11 +183,24 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+@@ -177,17 +177,43 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+     if (activity is PanelActivity) return
+     page.viewTreeObserver.addOnWindowFocusChangeListener {
+       if (strip?.working == true) settle(activity)
++      if (it) strip?.focused(activity)
+       if (activity.javaClass.simpleName == "MainActivity") runCatching { RecentApps.homeFocus(activity, it) }
+     }
+     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
      val screen = WeakReference(activity)
      runCatching {
        activity.window.insetsController?.addOnControllableInsetsChangedListener { _, types ->
 -        screen.get()?.let { strip?.decides(it, types and WindowInsets.Type.statusBars() != 0) }
 +        val has = types and WindowInsets.Type.statusBars() != 0
 +        screen.get()?.let {
++          if (says[it] != has) Log.i(TAG, "Bar: ${it.javaClass.simpleName} ${if (has) "has" else "has not"} the say over Android's bar")
 +          says[it] = has
 +          strip?.decides(it, has)
 +        }
@@ -25,24 +33,59 @@ index 29f269d..e334ff8 100644
 +  /** This screen has the say over Android's bar and keeps it away: then it is surely gone, whatever a list of windows says. */
 +  fun keepsBarAway(activity: Activity): Boolean = says[activity] == true && !asksForBar(activity)
 +
++  /** As Android last told of this screen's say over its bar: null while it has told nothing. */
++  fun said(activity: Activity): Boolean? = says[activity]
++
++  /**
++   * This screen has the focus and Android's bar is away on it: it has the say, told or not. Home pressed on the home screen
++   * pauses and resumes it, and Android tells nothing then, for nothing changed (GitHub's phone, 2 Jan: six seconds solid).
++   */
++  fun hidesBar(activity: Activity): Boolean =
++    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && activity.hasWindowFocus() &&
++      activity.window?.peekDecorView()?.rootWindowInsets?.isVisible(WindowInsets.Type.statusBars()) == false
++
    /**
     * Sees a finger that comes down from the top edge, where Android may answer with its own bar. On the [home] screen one that
     * comes up from the bottom edge is on its way to recent apps, and is that list's from then on.
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
-index 06f7218..82e719e 100644
+index 06f7218..3896c74 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
-@@ -730,7 +730,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -730,7 +730,11 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
      if (!working) return
      OwnApps.of(activity)?.let(room::front)
      watch(activity)
 -    undecided = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && activity !is PanelActivity
-+    // The say over Android's bar may have come already, before this screen was said to be in front: not waited for again.
-+    undecided = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && activity !is PanelActivity && !OwnScreens.keepsBarAway(activity)
++    // The say over Android's bar may have come already, before this screen was said to be in front, or the screen had it all
++    // along (Home pressed on the home screen): not waited for again.
++    val away = OwnScreens.hidesBar(activity)
++    undecided = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && activity !is PanelActivity && !away && !OwnScreens.keepsBarAway(activity)
++    if (activity !is PanelActivity) Log.i(TAG, "Status bar: ${activity.javaClass.simpleName} came ${if (activity.hasWindowFocus()) "with" else "without"} the focus, Android's bar ${if (away) "away" else if (OwnScreens.asksForBar(activity)) "there" else "not told"}, said ${OwnScreens.said(activity)}${if (undecided) ", waits" else ""}")
      keep(OWN_MS)
      // It may have had the say all along (a question of Android's lay over it), and is not told again then.
      if (undecided) main.postDelayed({
-@@ -1294,7 +1295,12 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -844,6 +848,20 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+     page()
+   }
+ 
++  /**
++   * The screen in front has the focus now. Where Android's word that it has the say over its bar is late or never comes
++   * (GitHub's phone, 2 Jan: six seconds solid after most ways home), the bar being away on the screen says as much.
++   */
++  fun focused(activity: Activity) {
++    if (!undecided || activity is PanelActivity) return
++    for (after in FOCUS_LOOKS_MS) main.postDelayed({
++      if (undecided && OwnScreens.front === activity && OwnScreens.hidesBar(activity)) {
++        Log.i(TAG, "Status bar: ${activity.javaClass.simpleName} has the focus, and Android's bar is away on it")
++        decides(activity, true)
++      }
++    }, after)
++  }
++
+   /** A finger goes down from the top edge: Android may bring its own bar back for a few seconds. */
+   fun pulled() {
+     val own = OwnScreens.front ?: return
+@@ -1294,7 +1312,12 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
          look(400, 1000)
        }
        AccessibilityEvent.TYPE_VIEW_SCROLLED -> if (mode == Mode.SOLID) {
@@ -56,7 +99,7 @@ index 06f7218..82e719e 100644
          main.removeCallbacks(settled)
          main.postDelayed(settled, SETTLED_MS)
        }
-@@ -1373,6 +1379,9 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -1373,6 +1396,9 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
        // A centre is see-through itself: what is behind it, with Android's bar, would be seen through both.
        if (own is PanelActivity || undecided || now < coveredUntil) return Mode.SOLID
        if (!bar && barSeen) unlists = true
@@ -66,7 +109,7 @@ index 06f7218..82e719e 100644
        // In a call or under a banner Android may keep its bar up whatever the page asks for. The page itself is told of that.
        if ((!bar || listedAnyway) && !OwnScreens.asksForBar(own)) return Mode.CLEAR
        OwnScreens.bars(own)
-@@ -1472,7 +1481,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -1472,7 +1498,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
      val now = SystemClock.uptimeMillis()
      if (now < trustUntil) main.postDelayed(later, trustUntil - now + 20)
      else if (mode == Mode.AWAY && now < trustUntil + SURE_MS) main.postDelayed(later, trustUntil + SURE_MS - now + 20)
@@ -76,7 +119,7 @@ index 06f7218..82e719e 100644
    }
  
    private val later = Runnable {
-@@ -1523,14 +1533,16 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -1523,14 +1550,16 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
  
    private var lastShot = 0L
    private var shooting = 0L
@@ -95,7 +138,7 @@ index 06f7218..82e719e 100644
    }
  
    private val taking = Runnable { picture() }
-@@ -1593,7 +1605,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -1593,7 +1622,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
      if (of == app && mode == Mode.SOLID && (OwnScreens.front == null || panel)) {
        // With Android's panel over the app, it is the panel's.
        if (!panel) of?.let { looks[it] = look.short() }
@@ -105,7 +148,17 @@ index 06f7218..82e719e 100644
      }
      done()
    }
-@@ -1839,6 +1852,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+@@ -1805,6 +1835,9 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
+     /** From a screen's coming until Android's bar is surely gone: it goes as that screen gets the say, which can take a moment. */
+     private const val OWN_MS = 950L
+     private const val DECIDED_MS = 6000L
++
++    /** After the focus comes, when to look whether Android's bar is away: the word of it may come a little later. */
++    private val FOCUS_LOOKS_MS = longArrayOf(0L, 150L, 400L, 900L)
+     /** From when it goes. Android's own way takes a third of a second. */
+     private const val GOES_MS = 600L
+     /** How long the picture taken as a finger came down is good for. */
+@@ -1839,6 +1872,8 @@ internal class StatusStrip(private val service: AccessibilityService) : Island.H
      private const val SETTLED_MS = 160L
      /** Android takes no more than three pictures a second. */
      private const val SHOT_GAP_MS = 350L
