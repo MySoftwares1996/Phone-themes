@@ -1,6 +1,6 @@
 # Tests: what is open, what has passed
 
-**2 Jan, 04:31 PM** (India time). 414 of 457 tests have passed, 43 are open, and 6 of 6 points beside the list.
+**2 Jan, 04:36 PM** (India time). 415 of 457 tests have passed, 42 are open, and 6 of 6 points beside the list.
 
 How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINUE.md](CONTINUE.md). Results are written down with `python3 testing/status.py set <number> pass "words"`, not by hand.
 
@@ -44,11 +44,10 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ⬜ Q23 | Notification Center: comes in one piece | `t_rec.py opening centres` | Never run on the newest version (passed on 30 Dec) |
 | ⬜ Q24 | Control Center: comes in one piece | `t_rec.py opening centres` | Never run on the newest version (passed on 30 Dec) |
 
-### 3. Home screen and search (2)
+### 3. Home screen and search (1)
 
 | | Test | Command | Last time |
 |---|---|---|---|
-| ❌ G15 | A group of your own | `lib.py menu groups` | Failed; see home2.txt of the session that ran it. Before: Never run |
 | ❌ G19 | Two taps lock the phone | `lib.py twice` | Failed; see home2.txt of the session that ran it. Before: Did not lock, not known why: the two taps may have come too far apart on the slow phone. Needs Android’s own lock on: `locksettings set-disabled false` |
 
 ### 4. Widgets (4)
@@ -317,7 +316,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ Home screen, dock and search: 18 of 20</summary>
+<summary>✅ Home screen, dock and search: 19 of 20</summary>
 
 - ✅ G1 Bottom icon 1: Phone (2 Jan, 03:16 PM)
 - ✅ G2 Bottom icon 2: Messages (2 Jan, 03:16 PM)
@@ -333,6 +332,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 - ✅ G12 Remove from home screen (2 Jan, 03:51 PM)
 - ✅ G13 Rest this app (2 Jan, 03:51 PM)
 - ✅ G14 Stop resting (2 Jan, 03:51 PM)
+- ✅ G15 A group of your own (2 Jan, 04:36 PM)
 - ✅ G16 App info (1 Jan, 6:16 pm)
 - ✅ G17 Double tap to lock: switched on (31 Dec, 6:05 am)
 - ✅ G18 One tap alone does nothing (31 Dec, 1:59 am)

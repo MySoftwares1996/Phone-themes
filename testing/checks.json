@@ -1313,11 +1313,11 @@
      "id": "G15",
      "what": "A group of your own",
      "how": "lib.py menu groups",
-     "state": "fail",
+     "state": "pass",
      "note": "Failed; see home2.txt of the session that ran it. Before: Never run",
      "area": "Home screen and search",
      "line": "a group of one’s own",
-     "at": "2 Jan, 03:51 PM"
+     "at": "2 Jan, 04:36 PM"
     },
     {
      "id": "G16",
@@ -3530,5 +3530,5 @@
    ]
   }
  ],
- "at": "2 Jan, 04:31 PM"
+ "at": "2 Jan, 04:36 PM"
 }

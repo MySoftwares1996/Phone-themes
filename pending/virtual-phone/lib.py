@@ -63,7 +63,7 @@ def pick():
     return next(n.name for w in ('Clock','Files','Gmail','Calculator','Camera') for n in names() if n.can and n.name==w)
 def group():
     """G15 alone: Move to group, a new group with a name of one's own."""
-    b=Sheet('l-group',4); library(); app=pick(); hold_on(app,then='App info'); press('~^Move to group'); time.sleep(1.2); b.add(still(6),'groups'); g=[x.name for x in names() if x.can and x.name and x.name not in ('Close','Back')]; print(g); press('New group',then='Group name'); field('Mine'); press('~^(Add|Create|Save|Make)'); time.sleep(2); library(); says(find('~Mine'),'a group of one’s own',[x.name for x in names() if 'Mine' in x.name]); b.add(still(6),'own group'); home(); b.save()
+    b=Sheet('l-group',4); library(); app=pick(); hold_on(app,then='App info'); press('~^Move to group',then='New group'); time.sleep(1.2); b.add(still(6),'groups'); g=[x.name for x in names() if x.can and x.name and x.name not in ('Close','Back')]; print(g); press('New group',then='Group name'); field('Mine'); press('~^(Add|Create|Save|Make)'); time.sleep(2); library(); m=scroll_to('~Mine'); b.add(still(6),'own group'); says(m,'a group of one’s own',[x.name for x in names() if 'Mine' in x.name]); home(); b.save()
 def groups():
     b=Sheet('l-groups',8); library(); g=[n.name for n in names() if n.name.startswith('All of ')]; print(g)
     if g:
