@@ -61,7 +61,11 @@ say "phone ready"
 
 for t in $list; do
   IFS=: read -r name script args <<< "$t"
-  say "start $name: $script ${args//,/ }"
+  # Each test starts on the theme's own home screen, never on one of Android's (owner's rule: only the theme's screens).
+  $A shell "input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; input keyevent KEYCODE_HOME" > /dev/null 2>&1; sleep 3
+  front=$($A shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|topResumedActivity' | grep -o '[a-z0-9.]*/[A-Za-z0-9.$]*')
+  case $front in com.phonethemes.launcher/*) ;; *) $A shell "am start -a android.intent.action.MAIN -c android.intent.category.HOME -n com.phonethemes.launcher/.MainActivity" > /dev/null 2>&1; sleep 5;; esac
+  say "start $name: $script ${args//,/ } (in front: ${front:-?})"
   { echo "command: $script ${args//,/ }"; timeout 1500 python3 -u "$script" ${args//,/ }; } > "$OUT/$name.txt" 2>&1
   grep -E ' (PASS|FAIL) ' "$OUT/$name.txt" | sed "s/^/  $name /" | cut -c1-300 | tee -a "$REPORT"
 done
