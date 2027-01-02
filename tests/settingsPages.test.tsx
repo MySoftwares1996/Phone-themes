@@ -142,7 +142,7 @@ const PAGES: [string[], string][] = [
   [['Dialer'], 'Dialer'],
   [['Themes', 'Charging'], 'Charging'],
   [['Phone check'], 'Phone check'],
-  [['Save and restore'], 'Save and restore'],
+  [['Backup and Restore'], 'Backup and Restore'],
   [['About and updates'], 'About and updates'],
 ];
 
@@ -463,7 +463,7 @@ test('the charging clock and the taps on the back', async () => {
 });
 
 test('the first page has one line for each app; all of the phone app’s own settings are under Dialer, and found by name', async () => {
-  for (const label of ['Themes', 'Dialer', 'Phone check', 'Save and restore', 'About and updates']) expect(s.named(label)).toBeTruthy();
+  for (const label of ['Themes', 'Dialer', 'Phone check', 'Backup and Restore', 'About and updates']) expect(s.named(label)).toBeTruthy();
   for (const label of ['Wallpaper', 'Home screen', 'Focus', 'Phone calls']) expect(s.named(label)).toBeFalsy();
   const { findSettings } = require('../src/components/help/search');
   const where = (query: string) => findSettings(query).map((e: { title: string; where?: string }) => [e.title, e.where]);

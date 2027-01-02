@@ -114,7 +114,7 @@ const PAGES: Record<SettingsPage, Page> = {
   money: { title: 'Money card', draw: () => <MoneySettings /> },
   charging: { title: 'Charging', draw: () => <ChargingSettings /> },
   check: { title: 'Phone check', draw: () => <SetupCheck /> },
-  save: { title: 'Save and restore', draw: () => <SaveRestore /> },
+  save: { title: 'Backup and Restore', draw: () => <SaveRestore /> },
   about: { title: 'About and updates', draw: (_, { updates }) => <About updates={updates} /> },
 };
 

@@ -186,7 +186,7 @@ test('a damaged or foreign file is refused', () => {
   expect(bad({ ...good.data, 'note:n1': '{' })).toBeNull();
 });
 
-test('Save and restore asks before it replaces anything, and a bad file changes nothing', async () => {
+test('Backup and Restore lets a person choose before it replaces anything, and a bad file changes nothing', async () => {
   fill();
   const r = show(
     <>
@@ -194,8 +194,8 @@ test('Save and restore asks before it replaces anything, and a bad file changes 
       <ConfirmDialog />
     </>,
   );
-  await pressRow(r, 'Save my things');
-  expect(mockSaved[0].name).toMatch(/^Phone Themes \d{4}-\d{2}-\d{2}\.json$/);
+  await act(async () => r.root.findAll((n) => typeof n.props?.onPress === 'function' && n.props.accessibilityLabel === 'Back up now')[0].props.onPress());
+  expect(mockSaved[0].name).toMatch(/^Phone Themes backup \d{4}-\d{2}-\d{2}\.json$/);
   expect(words(r)).toContain('Documents');
   expect(store.get('lastSaved')).toBeTruthy();
 
@@ -207,10 +207,12 @@ test('Save and restore asks before it replaces anything, and a bad file changes 
 
   mockPicked = mockSaved[0].text;
   await pressRow(r, 'Restore');
-  expect(words(r)).toContain('Replace your things?');
+  expect(words(r)).toContain('Choose what comes back');
   expect(store.get('note:n1')).toBe(JSON.stringify('changed'));
-  await press(r, 'Restore');
+  await act(async () => r.root.findAll((n) => typeof n.props?.onPress === 'function' && /^Restore \d+ of \d+$/.test(String(n.props.accessibilityLabel ?? '')))[0].props.onPress());
   expect(store.get('note:n1')).toBe(JSON.stringify('milk'));
+  expect(words(r)).toContain('Not restored');
+  await press(r, 'Restart the theme');
   expect(mockReload).toHaveBeenCalled();
 });
 

@@ -70,7 +70,7 @@ export function FirstPage({ updates }: { updates: ReturnType<typeof useOtaUpdate
       </Card></Arrives>
       <Arrives order={2} up><Card icons>
         <Go page="check" title="Phone check" value={steps ? `${steps} to do` : 'All good'} icon="checkmark-circle" tint={TINTS.green} />
-        <Go page="save" title="Save and restore" value={savedWords()} icon="save" tint={TINTS.blue} />
+        <Go page="save" title="Backup and Restore" value={savedWords()} icon="save" tint={TINTS.blue} />
         <Go page="about" title="About and updates" icon="information-circle" tint={TINTS.grey} />
       </Card></Arrives>
     </>

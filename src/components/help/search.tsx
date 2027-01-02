@@ -104,7 +104,7 @@ const ENTRIES: (OwnSetting | Here)[] = [
   { title: 'Charging clock', words: 'standby stand by sideways night landscape bedside', page: 'charging', icon: 'time', tint: TINTS.dark, where: 'Charging', needs: 'extras' },
   { title: 'Bank mode', words: 'banking accessibility security', here: () => <BankSwitch />, needs: 'lock' },
   { title: 'Phone check', words: 'permissions battery default accessibility access setup fix', page: 'check', icon: 'checkmark-circle', tint: TINTS.green },
-  { title: 'Save and restore', words: 'backup copy export import', page: 'save', icon: 'save', tint: TINTS.blue },
+  { title: 'Backup and Restore', words: 'backup restore save copy export import whole app', page: 'save', icon: 'save', tint: TINTS.blue },
   { title: 'About and updates', words: 'version update restart report problem crash', page: 'about', icon: 'information-circle', tint: TINTS.grey },
 ];
 

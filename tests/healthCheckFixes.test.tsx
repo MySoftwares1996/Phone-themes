@@ -74,6 +74,10 @@ const press = async (r: ReactTestRenderer, label: string) => {
 const pressRow = (r: ReactTestRenderer, title: string) =>
   act(async () => r.root.findAllByType(Row).find((n) => n.props.title === title)!.props.onPress());
 const words = (r: ReactTestRenderer) => JSON.stringify(r.toJSON());
+const pressGo = async (r: ReactTestRenderer, label: RegExp) => {
+  const found = r.root.findAll((n) => typeof n.props?.onPress === 'function' && label.test(String(n.props.accessibilityLabel ?? '')));
+  await act(async () => found[0].props.onPress());
+};
 
 const os = Platform.OS;
 let granted = false;
@@ -128,8 +132,9 @@ test('HC-02: restoring a card that is on asks for the permission before restarti
   );
   await pressRow(r, 'Restore');
   expect(request).not.toHaveBeenCalled();
-  await press(r, 'Restore');
+  await pressGo(r, /^Restore \d+ of \d+$/);
   expect(request).toHaveBeenCalledWith(PermissionsAndroid.PERMISSIONS.CALL_PHONE);
+  await press(r, 'Restart the theme');
   expect(mockReload).toHaveBeenCalled();
 });
 
@@ -199,7 +204,7 @@ test('HC-07: a damaged part is left out, named, and left alone by a restore', as
 
   store.set('weightLog', '{broken');
   const r = await show(<SaveRestore />);
-  await pressRow(r, 'Save my things');
+  await press(r, 'Back up now');
   expect(words(r)).toContain('Left out, as it is damaged: weight log');
 });
 
