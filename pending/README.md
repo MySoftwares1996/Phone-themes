@@ -7,7 +7,7 @@ The owner, 31 Dec: "If any apk is required include next build itself." The APK i
 
 **Nothing is parked now.**
 
-**Air update of 2 Jan, afternoon (IST): the Phone app in the look of the newest iPhone (iOS 27)** (the owner: "Also redesign this All Dialer app into the Iphone 19 pro max IOS 27 model", then, after the picture of the first twelve screens: "Once coding is completed start air update"). Reaches the APK of 1 Jan, 9:26 pm only (fingerprint f5847483). JavaScript only; computer checks only, as the owner wished: not tried on a phone. All of it is in `src/dialer`:
+**Sent by air on 2 Jan, 1:07 pm (IST): the Phone app in the look of the newest iPhone (iOS 27)** (run 53266897370, commit 2f1141d; the owner: "Also redesign this All Dialer app into the Iphone 19 pro max IOS 27 model", then, after the picture of the first twelve screens: "Once coding is completed start air update"). Reaches the APK of 1 Jan, 9:26 pm only (fingerprint f5847483). JavaScript only; computer checks only, as the owner wished: not tried on a phone. All of it is in `src/dialer`:
 
 - **Colours and shapes** (`theme.ts`, `components/ui.tsx`, `glass.tsx`, `Icon.tsx`): a white page (black by night), cards with a corner of 26, full signs, glass that blurs what lies behind it (`Page` and `Floating`, over `design/Frost`; plain while the phone saves power).
 - **Calls** (`screens/Recents.tsx`, `Favourites.tsx`): favourites as posters over the calls ("Unified"); "Classic" gives each a page of its own (Settings, Calls, or the filter: `calls_view`). A tap on a call opens that person, the round button calls; the other way round with "Tap a call to call back" (`row_calls`). Edit chooses several. A blue dot and a number on the bar for missed calls not seen yet (`missed_seen`).
