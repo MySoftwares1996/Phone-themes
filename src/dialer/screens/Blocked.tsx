@@ -3,6 +3,7 @@ import {ScrollView} from 'react-native';
 import { SOFT_SCROLL } from '../../design/softScroll';
 import {Text, TextInput} from '../../design/systemFont';
 import {Button, Cell, Confirm, Empty, Group} from '../components/ui';
+import {useFoot, useTopRoom} from '../components/insets';
 import {BlockedEntry, Native} from '../native';
 import {useNeedsDefault} from '../needsDefault';
 import {cleanPasted, formatNumber} from '../logic/dial';
@@ -11,6 +12,8 @@ import {useTheme} from '../theme';
 
 export function BlockedScreen() {
   const t = useTheme();
+  const top = useTopRoom();
+  const foot = useFoot();
   const needs = useNeedsDefault();
   const [list, setList] = useState<BlockedEntry[] | null>(null);
   const [can, setCan] = useState(true);
@@ -34,7 +37,7 @@ export function BlockedScreen() {
   };
 
   return (
-    <ScrollView {...SOFT_SCROLL} contentContainerStyle={{paddingBottom: 32}}>
+    <ScrollView {...SOFT_SCROLL} contentContainerStyle={{paddingTop: 4 + top, paddingBottom: 40 + foot}}>
       {!can ? (
         <Empty
           icon="block"
@@ -75,7 +78,7 @@ export function BlockedScreen() {
           keyboardType="phone-pad"
           placeholder="Phone number"
           placeholderTextColor={t.sub}
-          style={{color: t.text, fontSize: 17, backgroundColor: t.fill, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9}}
+          style={{color: t.text, fontSize: 17, height: 46, backgroundColor: t.sheetCard, borderRadius: 23, paddingHorizontal: 18, paddingVertical: 0}}
         />
       </Confirm>
       {needs.dialog}

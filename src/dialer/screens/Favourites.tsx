@@ -1,11 +1,12 @@
-import {useMemo, useState} from 'react';
-import {Image, ScrollView, StyleSheet, View, useWindowDimensions} from 'react-native';
-import { SOFT_SCROLL } from '../../design/softScroll';
+import {ReactNode, useMemo, useState} from 'react';
+import {ScrollView, View, useWindowDimensions} from 'react-native';
+import {SOFT_SCROLL} from '../../design/softScroll';
 import {Text} from '../../design/systemFont';
-import {ActionSheet, Avatar, Button, Cell, ContextMenu, Empty, Glass, Grad, Group, IconBtn, Poster, SheetAction} from '../components/ui';
-import {Icon} from '../components/Icon';
+import {ActionSheet, Avatar, Button, Cell, ContextMenu, Empty, Group, IconBtn, LargeTitle, Picture, Poster, SheetAction, TOP_BAR, TopBar, useUnder} from '../components/ui';
+import {Icon, IconName} from '../components/Icon';
 import {Tap} from '../components/Tap';
-import {BAR_SPACE, useBar} from '../components/GlassBar';
+import {useBar, useBarSpace} from '../components/GlassBar';
+import {useTopRoom} from '../components/insets';
 import {useContactUI} from '../contacts/ContactUI';
 import {useData} from '../data';
 import {useDial} from '../dialing';
@@ -19,27 +20,16 @@ import {initialsOf} from '../logic/contactForm';
 import {formatNumber, sameNumber} from '../logic/dial';
 
 const DIGITS = [2, 3, 4, 5, 6, 7, 8, 9];
-const GAP = 12;
 
-export function FavouritesScreen({onOpenContacts}: {onOpenContacts: () => void}) {
-  const t = useTheme();
-  const {contacts, index, reload, ready} = useData();
+/** Everything to do with favourites: who they are, and the menus to call, move and remove them. `overlays` belongs on the page. */
+export function useFavourites() {
+  const {contacts, index, reload} = useData();
   const {call} = useDial();
   const contactUI = useContactUI();
   const {get, set} = usePrefs();
-  const {width} = useWindowDimensions();
-  const cols = width > 700 ? 4 : 2;
-  const card = Math.floor((width - 32 - GAP * (cols - 1)) / cols);
   const [menu, setMenu] = useState<ContactPerson | null>(null);
   const [speedFor, setSpeedFor] = useState<ContactPerson | null>(null);
-  const {onScroll} = useBar();
-
   const favs = useMemo(() => toPeople(contacts).filter(p => p.starred), [contacts]);
-  const speed = DIGITS.map(d => ({digit: d, number: get(`speed_${d}`) as string | null})).filter((s): s is {digit: number; number: string} => !!s.number);
-  const keyOf = (n: string) => DIGITS.find(d => {
-    const v = get(`speed_${d}`) as string | null;
-    return !!v && sameNumber(v, n);
-  });
 
   const setStar = async (p: ContactPerson, on: boolean) => {
     const ok = ((await Native.hasPermission(P.WRITE_CONTACTS)) || (await ask(P.WRITE_CONTACTS))) && (await Native.setStarred(p.contactId, on));
@@ -52,120 +42,19 @@ export function FavouritesScreen({onOpenContacts}: {onOpenContacts: () => void})
     ? [
         {label: 'Call', icon: 'phoneFill', onPress: () => call(menu.numbers[0])},
         {label: 'Message', icon: 'messageFill', onPress: () => Native.sendSms(menu.numbers[0])},
-        {label: 'Open Contact', icon: 'person', onPress: () => contactUI.openContact(menu.contactId), divider: true},
-        {label: 'Speed Dial Key…', icon: 'keypad', onPress: () => setSpeedFor(menu)},
+        {label: 'Open Contact', icon: 'personCircle', onPress: () => contactUI.openContact(menu.contactId), divider: true},
+        {label: 'Speed Dial Key…', icon: 'grid', onPress: () => setSpeedFor(menu)},
         {label: 'Remove from Favourites', icon: 'star', destructive: true, onPress: () => setStar(menu, false), divider: true},
       ]
     : [];
 
-  return (
-    <ScrollView {...SOFT_SCROLL} onScroll={onScroll} scrollEventThrottle={32} contentContainerStyle={{paddingBottom: BAR_SPACE}}>
-      {favs.length === 0 ? (
-        !ready ? null : <Empty
-          icon="star"
-          title="No Favourites"
-          text="Keep the people you call most one tap away."
-          action={
-            <View style={{flexDirection: 'row', gap: 10}}>
-              <Button label="Add Favourite" icon="plus" onPress={add} />
-              <Button kind="gray" label="Contacts" onPress={onOpenContacts} />
-            </View>
-          }
-        />
-      ) : (
-        <View style={{flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 16, paddingTop: 8, gap: GAP}}>
-          {favs.map(p => {
-            const k = keyOf(p.numbers[0]);
-            return (
-              <Tap
-                key={p.contactId}
-                onPress={() => call(p.numbers[0])}
-                onLongPress={() => setMenu(p)}
-                delayLongPress={380}
-                scaleTo={0.96}
-                accessibilityRole="button"
-                accessibilityLabel={`Call ${p.name}`}
-                accessibilityHint="Press and hold for more options"
-                style={{width: card, height: card * 1.18, borderRadius: 28, overflow: 'hidden'}}>
-                <Poster colors={meshFor(p.name)} lite shade={0.42} style={StyleSheet.absoluteFill}>
-                  {p.photoUri ? <Image source={{uri: p.photoUri}} fadeDuration={0} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-                  {p.photoUri ? <View style={[StyleSheet.absoluteFill, {backgroundColor: 'rgba(0,0,0,0.12)'}]} /> : null}
-                  {/* A dark fade at the bottom keeps the name readable on any photo, even a white shirt. */}
-                  {p.photoUri ? <View style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: '48%'}}><Grad from="rgba(0,0,0,0)" to="rgba(0,0,0,0.72)" /></View> : null}
-                </Poster>
-                {!p.photoUri ? (
-                  <View style={[StyleSheet.absoluteFill, {alignItems: 'center', justifyContent: 'center', paddingBottom: 40}]}>
-                    <Text style={{color: 'rgba(255,255,255,0.95)', fontSize: card * 0.32, fontWeight: '800', letterSpacing: -1}}>{initialsOf(p.name)}</Text>
-                  </View>
-                ) : null}
-                <View style={{position: 'absolute', top: 10, right: 10}}>
-                  <Tap onPress={() => setMenu(p)} accessibilityRole="button" accessibilityLabel={`Options for ${p.name}`} hitSlop={6} scaleTo={0.9}>
-                    <View style={{width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.42)', alignItems: 'center', justifyContent: 'center'}}>
-                      <Icon name="more" size={17} color="#fff" />
-                    </View>
-                  </Tap>
-                </View>
-                <View style={{position: 'absolute', left: 14, right: 14, bottom: 12}}>
-                  <Text style={{color: '#fff', fontSize: 17, fontWeight: '800', letterSpacing: -0.3}} numberOfLines={1}>{p.name}</Text>
-                  <View style={{flexDirection: 'row', alignItems: 'center', marginTop: 2}}>
-                    <Icon name="phoneFill" size={12} color="rgba(255,255,255,0.85)" />
-                    <Text style={{color: 'rgba(255,255,255,0.85)', fontSize: 13, marginLeft: 4, flex: 1}} numberOfLines={1}>{k ? `Speed dial ${k}` : formatNumber(p.numbers[0])}</Text>
-                  </View>
-                </View>
-              </Tap>
-            );
-          })}
-          <Tap onPress={add} scaleTo={0.96} accessibilityRole="button" accessibilityLabel="Add favourite" style={{width: card, height: card * 1.18}}>
-            <Glass radius={28} style={{flex: 1, alignItems: 'center', justifyContent: 'center'}}>
-              <View style={{width: 54, height: 54, borderRadius: 27, backgroundColor: t.tint, alignItems: 'center', justifyContent: 'center'}}>
-                <Icon name="plus" size={28} color={t.primary} />
-              </View>
-              <Text style={{color: t.primary, fontSize: 15.5, fontWeight: '700', marginTop: 10}}>Add</Text>
-            </Glass>
-          </Tap>
-        </View>
-      )}
-
-      {speed.length > 0 ? (
-        <Group header="Speed dial" footer="Press and hold the number on the keypad to call." style={{marginTop: 10}}>
-          {speed.map(s => {
-            const c = index.find(s.number);
-            return (
-              <Cell
-                key={s.digit}
-                left={
-                  <View style={{marginRight: 13}}>
-                    <Avatar name={c?.name ?? null} uri={c?.photoUri} size={36} />
-                    <View style={{position: 'absolute', right: -4, bottom: -4, width: 20, height: 20, borderRadius: 10, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: t.solid}}>
-                      <Text style={{color: '#fff', fontSize: 12.5, fontWeight: '800'}}>{s.digit}</Text>
-                    </View>
-                  </View>
-                }
-                title={c?.name ?? formatNumber(s.number)}
-                subtitle={c ? formatNumber(s.number) : undefined}
-                onPress={() => call(s.number)}
-                right={<IconBtn icon="minus" color={t.red} label={`Remove speed dial ${s.digit}`} onPress={() => set(`speed_${s.digit}`, null)} />}
-              />
-            );
-          })}
-        </Group>
-      ) : null}
-
+  const overlays = (
+    <>
       <ContextMenu
         visible={menu !== null}
         onClose={() => setMenu(null)}
         actions={menuActions}
-        preview={
-          menu ? (
-            <View style={{flexDirection: 'row', alignItems: 'center', padding: 16}}>
-              <Avatar name={menu.name} uri={menu.photoUri} size={54} />
-              <View style={{flex: 1, marginLeft: 14}}>
-                <Text style={{color: t.text, fontSize: 18, fontWeight: '700'}} numberOfLines={1}>{menu.name}</Text>
-                <Text style={{color: t.sub, fontSize: 14, marginTop: 2}}>{formatNumber(menu.numbers[0])}</Text>
-              </View>
-            </View>
-          ) : null
-        }
+        preview={menu ? <PersonPreview name={menu.name} uri={menu.photoUri} line={formatNumber(menu.numbers[0])} /> : null}
       />
       <ActionSheet
         visible={speedFor !== null}
@@ -191,6 +80,190 @@ export function FavouritesScreen({onOpenContacts}: {onOpenContacts: () => void})
           };
         })}
       />
+    </>
+  );
+  return {favs, add, remove: (p: ContactPerson) => setStar(p, false), openMenu: setMenu, overlays};
+}
+
+/** Who a long-press menu is about, lifted out over the page. */
+export function PersonPreview({name, uri, line, children}: {name: string; uri: string | null; line: string; children?: ReactNode}) {
+  const t = useTheme();
+  return (
+    <>
+      <View style={{flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 16}}>
+        <Avatar name={name} uri={uri} size={54} />
+        <View style={{flex: 1, marginLeft: 14}}>
+          <Text style={{color: t.text, fontSize: 19, fontWeight: '600'}} numberOfLines={1}>{name}</Text>
+          <Text style={{color: t.sub, fontSize: 15, marginTop: 1}} numberOfLines={1}>{line}</Text>
+        </View>
+      </View>
+      {children}
+    </>
+  );
+}
+
+/** "Ravi" for Ravi Kumar, but "Dr. Mehta" whole. */
+function shortName(name: string) {
+  const words = name.trim().split(/\s+/);
+  let n = 1;
+  while (n < words.length && (words[n - 1].endsWith('.') || words.slice(0, n).join(' ').length < 3)) n++;
+  return words.slice(0, n).join(' ');
+}
+
+/** What a favourite stands on: the picture, or the person's colours with the first letters, with a little of that colour under it. */
+function Tile({p, width, height}: {p: ContactPerson; width: number; height: number}) {
+  const colors = meshFor(p.name);
+  const round = Math.round(width * 0.235);
+  return (
+    <View style={{width, height, borderRadius: round, boxShadow: `0px 5px 14px ${colors[4]}40`}}>
+      {p.photoUri ? (
+        <Picture uri={p.photoUri} contactId={p.contactId} style={{width, height, borderRadius: round}} />
+      ) : (
+        <Poster colors={colors} style={{width, height, borderRadius: round, alignItems: 'center', justifyContent: 'center'}}>
+          <Text style={{color: '#fff', fontSize: width * 0.42, fontWeight: '600', opacity: 0.96}}>{initialsOf(p.name)}</Text>
+        </Poster>
+      )}
+    </View>
+  );
+}
+
+/** A tile with a small sign and the name under it. */
+function Posted({label, hint, name, sign, width, onPress, onLongPress, children}: {label: string; hint?: string; name: string; sign?: IconName; width: number; onPress: () => void; onLongPress?: () => void; children: ReactNode}) {
+  const t = useTheme();
+  return (
+    <Tap onPress={onPress} onLongPress={onLongPress} delayLongPress={380} scaleTo={0.95} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} style={{width}}>
+      {children}
+      <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 7}}>
+        {sign ? <View style={{marginRight: 3.5}}><Icon name={sign} size={11} color={t.sub} /></View> : null}
+        <Text style={{color: t.sub, fontSize: 13.5, flexShrink: 1}} numberOfLines={1}>{name}</Text>
+      </View>
+    </Tap>
+  );
+}
+
+const GAP = 14;
+
+/** The favourites as posters in one row over the calls. `editing`: each can be taken out. */
+export function FavouriteRow({favs, editing, onAdd, onRemove, onMenu}: {favs: ContactPerson[]; editing: boolean; onAdd: () => void; onRemove: (p: ContactPerson) => void; onMenu: (p: ContactPerson) => void}) {
+  const t = useTheme();
+  const {call} = useDial();
+  const {width} = useWindowDimensions();
+  // Four of them fill a phone's width.
+  const side = Math.min(92, (width - 40 - GAP * 3) / 4);
+  const high = Math.round(side * 1.5);
+  return (
+    <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{paddingHorizontal: 20, paddingTop: 8, paddingBottom: 10, gap: GAP}}>
+      {favs.map(p => (
+        <View key={p.contactId}>
+          <Posted
+            label={editing ? `Remove ${p.name} from Favourites` : `Call ${p.name}`}
+            hint={editing ? undefined : 'Press and hold for more options'}
+            name={shortName(p.name)}
+            sign="phoneFill"
+            width={side}
+            onPress={() => (editing ? onRemove(p) : call(p.numbers[0]))}
+            onLongPress={editing ? undefined : () => onMenu(p)}>
+            <Tile p={p} width={side} height={high} />
+          </Posted>
+          {editing ? (
+            <View pointerEvents="none" style={{position: 'absolute', left: -7, top: -7, width: 24, height: 24, borderRadius: 12, backgroundColor: t.gray, borderWidth: 2, borderColor: t.bg, alignItems: 'center', justifyContent: 'center'}}>
+              <Icon name="minus" size={13} color="#fff" strokeWidth={4} />
+            </View>
+          ) : null}
+        </View>
+      ))}
+      <Posted label="Add favourite" name="Add" width={side} onPress={onAdd}>
+        <View style={{width: side, height: high, borderRadius: Math.round(side * 0.235), backgroundColor: t.fill, alignItems: 'center', justifyContent: 'center'}}>
+          <Icon name="plus" size={27} color={t.primary} strokeWidth={2.2} />
+        </View>
+      </Posted>
     </ScrollView>
+  );
+}
+
+/** Who is on which key of the keypad. Nothing, while no key has anyone. */
+export function SpeedDial({white}: {white?: boolean}) {
+  const t = useTheme();
+  const {index} = useData();
+  const {call} = useDial();
+  const {get, set} = usePrefs();
+  const speed = DIGITS.map(d => ({digit: d, number: get(`speed_${d}`) as string | null})).filter((s): s is {digit: number; number: string} => !!s.number);
+  if (!speed.length) return null;
+  return (
+    <Group white={white} header="Speed Dial" footer="Press and hold the number on the keypad to call." inset={70}>
+      {speed.map(s => {
+        const c = index.find(s.number);
+        return (
+          <Cell
+            key={s.digit}
+            left={
+              <View style={{marginRight: 14}}>
+                <Avatar name={c?.name ?? null} uri={c?.photoUri} size={38} />
+                <View style={{position: 'absolute', right: -5, bottom: -4, width: 20, height: 20, borderRadius: 10, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: white && !t.dark ? t.round : t.card}}>
+                  <Text style={{color: t.onPrimary, fontSize: 11.5, lineHeight: 15, fontWeight: '700'}}>{s.digit}</Text>
+                </View>
+              </View>
+            }
+            title={c?.name ?? formatNumber(s.number)}
+            subtitle={c ? formatNumber(s.number) : undefined}
+            onPress={() => call(s.number)}
+            right={<IconBtn icon="minus" color={t.red} label={`Remove speed dial ${s.digit}`} onPress={() => set(`speed_${s.digit}`, null)} />}
+          />
+        );
+      })}
+    </Group>
+  );
+}
+
+/** Favourites on a page of their own ("Classic"). */
+export function FavouritesScreen({onOpenContacts, onSettings}: {onOpenContacts: () => void; onSettings: () => void}) {
+  const t = useTheme();
+  const {ready} = useData();
+  const {call} = useDial();
+  const {favs, add, openMenu, overlays} = useFavourites();
+  const {width} = useWindowDimensions();
+  const room = useTopRoom();
+  const barSpace = useBarSpace();
+  const {onScroll} = useBar();
+  const [under, see] = useUnder(34);
+  const cols = width > 700 ? 6 : 3;
+  const side = Math.floor((width - 40 - 16 * (cols - 1)) / cols);
+  return (
+    <View style={{flex: 1}}>
+      <ScrollView
+        {...SOFT_SCROLL}
+        onScroll={e => {
+          see(e.nativeEvent.contentOffset.y);
+          onScroll?.(e);
+        }}
+        scrollEventThrottle={32}
+        contentContainerStyle={{paddingTop: room + TOP_BAR, paddingBottom: barSpace}}>
+        <LargeTitle title="Favourites" />
+        {favs.length === 0 ? (
+          !ready ? null : <Empty
+            icon="star"
+            title="No Favourites"
+            text="Keep the people you call most one tap away."
+            action={
+              <View style={{flexDirection: 'row', gap: 10}}>
+                <Button label="Add Favourite" icon="plus" onPress={add} />
+                <Button kind="gray" label="Contacts" onPress={onOpenContacts} />
+              </View>
+            }
+          />
+        ) : (
+          <View style={{flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, paddingTop: 6, columnGap: 16, rowGap: 18}}>
+            {favs.map(p => (
+              <Posted key={p.contactId} label={`Call ${p.name}`} hint="Press and hold for more options" name={shortName(p.name)} sign="phoneFill" width={side} onPress={() => call(p.numbers[0])} onLongPress={() => openMenu(p)}>
+                <Tile p={p} width={side} height={Math.round(side * 1.4)} />
+              </Posted>
+            ))}
+          </View>
+        )}
+        <SpeedDial white />
+      </ScrollView>
+      <TopBar room={room} color={t.bg} title="Favourites" shown={under} right={<><IconBtn glass icon="settings" label="Settings" onPress={onSettings} /><IconBtn glass icon="plus" label="Add favourite" onPress={add} /></>} />
+      {overlays}
+    </View>
   );
 }

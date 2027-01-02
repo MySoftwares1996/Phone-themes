@@ -1,63 +1,72 @@
 import React, {createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
-import { Animated, Easing, Keyboard, NativeScrollEvent, NativeSyntheticEvent, View } from 'react-native';
-import { reduceMotion } from '../../design/motionPrefs';
-import { SoftPressable as Pressable } from '../../design/SoftPressable';
+import {Animated, Keyboard, NativeScrollEvent, NativeSyntheticEvent, StyleSheet, View} from 'react-native';
+import {Fading} from '../../design/Fading';
+import {reduceMotion} from '../../design/motionPrefs';
+import {RESTS_PART, soft} from '../../design/soft';
+import {SoftPressable as Pressable} from '../../design/SoftPressable';
 import {Text} from '../../design/systemFont';
-import {Palette, useTheme} from '../theme';
+import {useTheme} from '../theme';
 import {Icon, IconName} from './Icon';
 import {Tap} from './Tap';
-import {Glass, Grad} from './glass';
+import {Floating, Grad} from './glass';
+import {Badge} from './ui';
+import {useFoot} from './insets';
 
-/** Bottom padding for scrolling screens so their last row can scroll clear of the floating bar. */
-export const BAR_SPACE = 132; // the floating bar plus room, so the last row can scroll clear of it
+/** The bar over the foot of a page, and how far it stands from the sides and the edge. */
+export const BAR_H = 62;
+export const BAR_SIDE = 20;
+export const BAR_FOOT = 10;
+/** Room under the last row of a page, so that it can be scrolled clear of the bar. */
+export const useBarSpace = () => useFoot() + BAR_H + BAR_FOOT + 30;
+const LENS = BAR_H - 8;
 
-const FULL_H = 66;
-const MINI_H = 52;
-const SIDE = 14;
-const BOTTOM = 14;
-
-/** What each tab screen gets from the bar: a scroll listener, and a counter that asks it to open its search. */
+type Scrolled = NativeSyntheticEvent<NativeScrollEvent>;
+/** What each page gets from the bar. */
 interface BarCtx {
-  onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
-  searchSeq: number;
+  onScroll?: (e: Scrolled) => void;
+  /** The page has buttons of its own at its foot for a while. */
+  hide: (on: boolean) => void;
+  /** Counts how often this page's own sign was tapped while it was open: it goes to its top. */
+  topSeq: number;
 }
-const BarContext = createContext<BarCtx>({searchSeq: 0});
+const BarContext = createContext<BarCtx>({hide: () => {}, topSeq: 0});
 export const useBar = () => useContext(BarContext);
 
 export interface BarTab {
   id: number;
   icon: IconName;
-  activeIcon?: IconName;
   label: string;
-  /** The screen has a search field the mini bar's search button can open. */
-  search?: boolean;
+  badge?: number;
 }
 
 /**
- * Floating glass tab bar that shrinks to a small pill (current tab + search) while you scroll down a list,
- * and comes back when you scroll up, reach the top, tap the pill, or switch tabs.
- * All motion runs on the native driver. Children are the tab screens; wrap each in <BarScope id=…>.
+ * Floating glass bar: the pages on one glass, with a lens that glides to the chosen one, and the search on a round glass of its
+ * own. While a list is scrolled down, the pages draw together into one round glass with the sign of this page; scrolled up, at
+ * the top, or tapped, they are all there again.
  */
-export function useGlassBar(tabs: BarTab[], current: number, onSelect: (id: number) => void) {
+export function useGlassBar(tabs: BarTab[], current: number, onSelect: (id: number) => void, onSearch: () => void) {
   const t = useTheme();
-  const [collapsed, setCollapsed] = useState(false);
+  const foot = useFoot() + BAR_FOOT;
+  const [small, setSmall] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
-  const [search, setSearch] = useState({tab: -1, seq: 0});
-  const anim = useRef(new Animated.Value(0)).current; // 0 = full bar, 1 = mini pill
-  const collapsedRef = useRef(false);
+  const [hidden, setHidden] = useState(false);
+  const [tops, setTops] = useState<Record<number, number>>({});
+  const [anim] = useState(() => new Animated.Value(0)); // 0 = all pages, 1 = one round glass
+  const smallNow = useRef(false);
   const lastY = useRef<Record<number, number>>({});
 
-  const setMode = useCallback(
-    (c: boolean) => {
-      if (collapsedRef.current === c) return;
-      collapsedRef.current = c;
-      setCollapsed(c);
-      Animated.spring(anim, {toValue: c ? 1 : 0, useNativeDriver: true, speed: 18, bounciness: c ? 0 : 5}).start();
+  const draw = useCallback(
+    (to: boolean) => {
+      if (smallNow.current === to) return;
+      smallNow.current = to;
+      setSmall(to);
+      if (reduceMotion()) anim.setValue(to ? 1 : 0);
+      else Animated.spring(anim, {...soft(15), ...RESTS_PART, toValue: to ? 1 : 0}).start();
     },
     [anim],
   );
 
-  // The bar would ride up on top of the keyboard: hide it while typing.
+  // The bar would ride up on top of the keyboard: gone while typing.
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
     const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(false));
@@ -67,135 +76,121 @@ export function useGlassBar(tabs: BarTab[], current: number, onSelect: (id: numb
     };
   }, []);
 
-  // Switching tabs always shows the full bar.
-  useEffect(() => setMode(false), [current, setMode]);
+  // Another page always shows them all.
+  useEffect(() => draw(false), [current, draw]);
 
-  const scrollFor = useMemo(() => {
-    const map: Record<number, (e: NativeSyntheticEvent<NativeScrollEvent>) => void> = {};
-    for (const tab of tabs) {
-      map[tab.id] = e => {
-        const y = e.nativeEvent.contentOffset.y;
-        const dy = y - (lastY.current[tab.id] ?? 0);
-        lastY.current[tab.id] = y;
-        if (y < 40) setMode(false);
-        else if (dy > 6) setMode(true);
-        else if (dy < -12) setMode(false);
+  // One stable value per page, so a bar drawn again never draws the list under it again.
+  const ids = tabs.map(tab => tab.id).join();
+  const values = useMemo(() => {
+    const map: Record<number, BarCtx> = {};
+    for (const id of ids.split(',').map(Number)) {
+      map[id] = {
+        hide: setHidden,
+        topSeq: tops[id] ?? 0,
+        onScroll: e => {
+          const y = e.nativeEvent.contentOffset.y;
+          const dy = y - (lastY.current[id] ?? 0);
+          lastY.current[id] = y;
+          if (y < 40) draw(false);
+          else if (dy > 6) draw(true);
+          else if (dy < -12) draw(false);
+        },
       };
     }
     return map;
-    // tabs is a module constant; ids never change
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setMode]);
-
-  // One stable context value per tab, so a bar re-render never re-renders the list inside it.
-  const values = useMemo(() => {
-    const map: Record<number, BarCtx> = {};
-    for (const tab of tabs) map[tab.id] = {onScroll: scrollFor[tab.id], searchSeq: search.tab === tab.id ? search.seq : 0};
-    return map;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scrollFor, search]);
+  }, [ids, draw, tops]);
   const scope = useCallback((id: number, child: React.ReactNode) => <BarContext.Provider value={values[id]}>{child}</BarContext.Provider>, [values]);
 
+  const pick = useCallback((id: number) => (id === current ? setTops(s => ({...s, [id]: (s[id] ?? 0) + 1})) : onSelect(id)), [current, onSelect]);
   const cur = tabs.find(x => x.id === current) ?? tabs[0];
-  const openSearch = () => {
-    setMode(false);
-    setSearch(s => ({tab: current, seq: s.seq + 1}));
-  };
-
+  const to = (values_: [number, number]) => anim.interpolate({inputRange: [0, 1], outputRange: values_});
   const bar = keyboard ? null : (
-    <View pointerEvents="box-none" style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: FULL_H + BOTTOM + 8}}>
+    <Fading shown={!hidden} style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: BAR_H + foot + 26}}>
       {/* The rows under the bar fade into the page: below it they stood half cut at the screen's edge. */}
-      <View pointerEvents="none" style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: BOTTOM + 30}}>
-        <Grad from={`${t.bg}00`} to={t.bg} />
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Grad from={`${t.bg}00`} mid={`${t.bg}80`} to={t.bg} />
       </View>
       <Animated.View
-        pointerEvents={collapsed ? 'none' : 'auto'}
-        importantForAccessibility={collapsed ? 'no-hide-descendants' : 'auto'}
+        pointerEvents={small ? 'none' : 'auto'}
+        importantForAccessibility={small ? 'no-hide-descendants' : 'auto'}
         style={{
-          position: 'absolute', left: SIDE, right: SIDE, bottom: BOTTOM,
-          opacity: anim.interpolate({inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: 'clamp'}),
-          transform: [
-            {translateY: anim.interpolate({inputRange: [0, 1], outputRange: [0, 18]})},
-            {scale: anim.interpolate({inputRange: [0, 1], outputRange: [1, 0.9]})},
-          ],
+          position: 'absolute', left: BAR_SIDE, right: BAR_SIDE + BAR_H + 10, bottom: foot, transformOrigin: 'left',
+          opacity: anim.interpolate({inputRange: [0, 0.5], outputRange: [1, 0], extrapolate: 'clamp'}), transform: [{scaleX: to([1, 0.4])}, {scaleY: to([1, 0.92])}],
         }}>
-        <FullBar t={t} tabs={tabs} current={current} onSelect={onSelect} />
+        <Pages tabs={tabs} current={current} onSelect={pick} />
       </Animated.View>
-
       <Animated.View
-        pointerEvents={collapsed ? 'box-none' : 'none'}
-        importantForAccessibility={collapsed ? 'auto' : 'no-hide-descendants'}
+        pointerEvents={small ? 'auto' : 'none'}
+        importantForAccessibility={small ? 'auto' : 'no-hide-descendants'}
         style={{
-          position: 'absolute', left: SIDE, right: SIDE, bottom: BOTTOM + (FULL_H - MINI_H) / 2, height: MINI_H,
-          flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-          opacity: anim.interpolate({inputRange: [0.4, 1], outputRange: [0, 1], extrapolate: 'clamp'}),
-          transform: [{scale: anim.interpolate({inputRange: [0, 1], outputRange: [0.85, 1]})}],
+          position: 'absolute', left: BAR_SIDE, bottom: foot,
+          opacity: anim.interpolate({inputRange: [0.35, 0.8], outputRange: [0, 1], extrapolate: 'clamp'}), transform: [{scale: to([1.25, 1])}],
         }}>
-        <Tap onPress={() => setMode(false)} accessibilityRole="button" accessibilityLabel={`Show tabs (now on ${cur.label})`} scaleTo={0.92}>
-          <Glass blur radius={MINI_H / 2} style={{height: MINI_H, flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 18}}>
-            <Icon name={cur.activeIcon ?? cur.icon} size={22} color={t.primary} />
-            <Text style={{color: t.primary, fontSize: 15, fontWeight: '700', marginLeft: 8}}>{cur.label}</Text>
-          </Glass>
+        <Tap onPress={() => draw(false)} accessibilityRole="button" accessibilityLabel={`Show tabs (now on ${cur.label})`} scaleTo={0.92}>
+          <Floating radius={BAR_H / 2} style={{width: BAR_H, height: BAR_H, alignItems: 'center', justifyContent: 'center'}}>
+            <Icon name={cur.icon} size={26} color={t.primary} />
+          </Floating>
         </Tap>
-        {cur.search ? (
-          <Tap onPress={openSearch} accessibilityRole="button" accessibilityLabel={`Search ${cur.label.toLowerCase()}`} scaleTo={0.9}>
-            <Glass blur radius={MINI_H / 2} style={{width: MINI_H, height: MINI_H, alignItems: 'center', justifyContent: 'center'}}>
-              <Icon name="search" size={22} color={t.text} />
-            </Glass>
-          </Tap>
-        ) : null}
       </Animated.View>
-    </View>
+      <View style={{position: 'absolute', right: BAR_SIDE, bottom: foot}}>
+        <Tap onPress={onSearch} accessibilityRole="button" accessibilityLabel="Search" scaleTo={0.9}>
+          <Floating radius={BAR_H / 2} style={{width: BAR_H, height: BAR_H, alignItems: 'center', justifyContent: 'center'}}>
+            <Icon name="search" size={25} color={t.text} strokeWidth={2.3} />
+          </Floating>
+        </Tap>
+      </View>
+    </Fading>
   );
 
   return {bar, scope};
 }
 
-/** The full bar: icons, and the chosen tab grown into a pill with its name. */
-const FullBar = memo(function FullBar({t, tabs, current, onSelect}: {t: Palette; tabs: BarTab[]; current: number; onSelect: (id: number) => void}) {
-  return (
-    <Glass blur radius={FULL_H / 2} style={{height: FULL_H, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6}}>
-      {tabs.map(tab => (
-        <PillTab key={tab.id} t={t} tab={tab} on={tab.id === current} onSelect={onSelect} />
-      ))}
-    </Glass>
-  );
-});
-
-/** How much wider the chosen tab is than each of the others. */
-const GROWN = 2.4;
-
-function PillTab({t, tab, on, onSelect}: {t: Palette; tab: BarTab; on: boolean; onSelect: (id: number) => void}) {
-  const [v] = useState(() => new Animated.Value(on ? 1 : 0));
+/** All pages side by side. The lens behind the chosen one grows longer on its way, as a drop does. */
+const Pages = memo(function Pages({tabs, current, onSelect}: {tabs: BarTab[]; current: number; onSelect: (id: number) => void}) {
+  const t = useTheme();
+  const at = Math.max(0, tabs.findIndex(tab => tab.id === current));
+  const [width, setWidth] = useState(0);
+  const [lens] = useState(() => {
+    const [head, tail] = [new Animated.Value(at), new Animated.Value(at)];
+    return {head, tail, stretch: Animated.subtract(head, tail).interpolate({inputRange: [-1, 0, 1], outputRange: [1.34, 1, 1.34], extrapolate: 'clamp'})};
+  });
   useEffect(() => {
-    // Width cannot move on the native driver; four small views are light work for the other one.
-    if (reduceMotion()) return v.setValue(on ? 1 : 0);
-    Animated.timing(v, {toValue: on ? 1 : 0, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: false}).start();
-  }, [on, v]);
+    if (reduceMotion()) return [lens.head, lens.tail].forEach(v => v.setValue(at));
+    Animated.parallel([
+      Animated.spring(lens.head, {...soft(17), ...RESTS_PART, toValue: at}),
+      Animated.spring(lens.tail, {...soft(12), ...RESTS_PART, toValue: at}),
+    ]).start();
+  }, [at, lens]);
+  const cell = width > 0 ? (width - 8) / tabs.length : 0;
+  const end = Math.max(1, tabs.length - 1);
   return (
-    <Animated.View style={{flexGrow: v.interpolate({inputRange: [0, 1], outputRange: [1, GROWN]}), flexBasis: 0}}>
-      <Pressable
-        accessibilityRole="tab"
-        accessibilityLabel={tab.label}
-        accessibilityState={{selected: on}}
-        onPress={() => onSelect(tab.id)}
-        style={{height: FULL_H - 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6}}>
+    <Floating radius={BAR_H / 2} onLayout={e => setWidth(e.nativeEvent.layout.width)} style={{height: BAR_H, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4}}>
+      {cell ? (
         <Animated.View
           pointerEvents="none"
           style={{
-            position: 'absolute', left: 2, right: 2, top: 0, bottom: 0, borderRadius: (FULL_H - 14) / 2, opacity: v,
-            backgroundColor: t.dark ? 'rgba(255,255,255,0.16)' : 'rgba(10,124,255,0.14)',
+            position: 'absolute', left: 4, top: 4, width: cell, height: LENS, borderRadius: LENS / 2, backgroundColor: t.dark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.075)',
+            transform: [{translateX: lens.head.interpolate({inputRange: [0, end], outputRange: [0, cell * end]})}, {scaleX: lens.stretch}],
           }}
         />
-        <Icon name={on ? tab.activeIcon ?? tab.icon : tab.icon} size={24} color={on ? t.primary : t.text} />
-        {on ? (
-          <Animated.View style={{opacity: v, flexShrink: 1, marginLeft: 6}}>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={{fontSize: 14, fontWeight: '700', color: t.primary}}>
-              {tab.label}
-            </Text>
-          </Animated.View>
-        ) : null}
-      </Pressable>
-    </Animated.View>
+      ) : null}
+      {tabs.map(tab => {
+        const on = tab.id === current;
+        const color = on ? t.primary : t.text;
+        return (
+          <Pressable
+            key={tab.id}
+            accessibilityRole="tab"
+            accessibilityLabel={tab.badge ? `${tab.label}, ${tab.badge} missed` : tab.label}
+            accessibilityState={{selected: on}}
+            onPress={() => onSelect(tab.id)}
+            style={{flex: 1, height: LENS, alignItems: 'center', justifyContent: 'center'}}>
+            <Icon name={tab.icon} size={25} color={color} />
+            <Text numberOfLines={1} style={{color, fontSize: 11, lineHeight: 14, fontWeight: '600', marginTop: 2}}>{tab.label}</Text>
+            {tab.badge ? <View style={{position: 'absolute', top: 2, left: '50%', marginLeft: 8}}><Badge count={tab.badge} /></View> : null}
+          </Pressable>
+        );
+      })}
+    </Floating>
   );
-}
+});

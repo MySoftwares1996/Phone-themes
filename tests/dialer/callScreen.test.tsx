@@ -27,6 +27,10 @@ jest.mock('expo', () => {
     closeInCall: () => mockPhone.did.push('close'),
     openInCall: () => mockPhone.did.push('open'),
     placeCall: () => mockPhone.did.push('call'),
+    toggleHold: () => mockPhone.did.push('hold'),
+    swap: () => mockPhone.did.push('swap'),
+    merge: () => mockPhone.did.push('merge'),
+    openKeypad: () => mockPhone.did.push('add'),
     clearEnded: () => {
       mockPhone.ended = null;
       mockPhone.hears.callEnded?.forEach(f => f({json: null}));
@@ -58,6 +62,7 @@ const wait = async (ms: number) => {
       for (let k = 0; k < 12; k++) await Promise.resolve();
     });
 };
+const button = (label: string) => tree.root.findAll(n => n.props.label === label && typeof n.props.size === 'number')[0];
 const words = (t: renderer.ReactTestRenderer) => t.root.findAll(n => typeof n.type === 'string').flatMap(n => n.children.filter((c): c is string => typeof c === 'string')).join(' | ');
 let tree: renderer.ReactTestRenderer;
 const open = () => act(async () => void (tree = renderer.create(<CallRoot />)));
@@ -79,7 +84,7 @@ test('a phone slow to answer does not cost a live call its screen', async () => 
   mockPhone.slow = 400; // the answers come after 0.8 s and later
   await open();
   await wait(12000);
-  expect(words(tree)).toContain('End call');
+  expect(button('End')).toBeTruthy();
   expect(mockPhone.did).toEqual([]);
 });
 
@@ -88,7 +93,7 @@ test('a call the phone has told of is on the screen at once', async () => {
   mockPhone.slow = 5000;
   await tells('callState', CALL);
   await open();
-  expect(words(tree)).toContain('End call');
+  expect(button('End')).toBeTruthy();
 });
 
 test('with no call left it goes', async () => {
@@ -119,7 +124,7 @@ test('after the summary it closes by itself; Call Back keeps it for the new call
   mockPhone.call = CALL;
   await tells('callState', CALL);
   await wait(9000);
-  expect(words(tree)).toContain('End call');
+  expect(button('End')).toBeTruthy();
   expect(mockPhone.did).toEqual(['call']);
 });
 
@@ -172,9 +177,8 @@ test.each([true, false])('the six buttons stand three in a row (larger buttons: 
   await open();
   await wait(1000);
   await tells('callState', CALL); // drawn with what was read meanwhile
-  const button = (label: string) => tree.root.findAll(n => n.props.label === label && typeof n.props.size === 'number')[0];
-  const six = ['Speaker', 'Mute', 'Keypad', 'Add call', 'Hold', 'Notes'].map(button);
-  expect(six.map(b => b.props.size)).toEqual(Array(6).fill(big ? 82 : 70));
+  const six = ['Speaker', 'Record', 'Mute', 'More', 'End', 'Keypad'].map(button);
+  expect(six.map(b => b.props.size)).toEqual(Array(6).fill(big ? 84 : 72));
   const around = (is: (style: {width?: number; flexWrap?: string}) => boolean) => {
     let n = six[0].parent;
     while (n && !is(n.props.style ?? {})) n = n.parent;
@@ -183,5 +187,44 @@ test.each([true, false])('the six buttons stand three in a row (larger buttons: 
   const place = around(s => !!s.width).width;
   const row = around(s => s.flexWrap === 'wrap');
   expect(row.width).toBe(3 * place);
-  expect(row.width).toBeLessThanOrEqual(359 - 2 * 12 - 2 * 6); // what the panel leaves
+  expect(row.width).toBeLessThanOrEqual(359 - 2 * 12);
+});
+
+test.each([
+  ['a call', {}, 'Record', ['Add Call', 'Hold', 'Call Note'], []],
+  ['a call on hold', {state: 3}, 'Resume', ['Add Call', 'Record', 'Call Note'], ['Add Call', 'Record']],
+  ['a call that is not answered yet', {state: 1, canHold: false}, 'Record', ['Add Call', 'Hold', 'Call Note'], ['Add Call', 'Hold']],
+  ['a second one on hold', {callCount: 2, heldLabel: 'Ravi Test', canHold: false}, 'Swap', ['Add Call', 'Hold', 'Record', 'Call Note'], ['Hold']],
+  ['two that can be joined', {callCount: 2, heldLabel: 'Ravi Test', canMerge: true}, 'Merge', ['Add Call', 'Hold', 'Swap Calls', 'Record', 'Call Note'], []],
+  ['several joined', {callCount: 2, isConference: true}, 'People', ['Add Call', 'Hold', 'Record', 'Call Note'], []],
+])('%s: the middle button is the one wanted now, and the rest is behind More', async (_n, state, middle, more, off) => {
+  mockPhone.call = {...CALL, ...state};
+  await open();
+  await wait(1000);
+  expect(button(middle)).toBeTruthy();
+  await act(async () => button('More').props.onPress());
+  await wait(600);
+  const {DropMenu} = jest.requireActual('../../src/dialer/components/overlay') as {DropMenu: React.ComponentType<{actions: {label: string; disabled?: boolean}[]}>};
+  const actions = tree.root.findByType(DropMenu).props.actions as {label: string; disabled?: boolean}[];
+  expect(actions.map(a => a.label)).toEqual(more);
+  expect(actions.filter(a => a.disabled).map(a => a.label)).toEqual(off);
+});
+
+test('Hold, Add Call and the other call on hold do what they say', async () => {
+  mockPhone.call = {...CALL, callCount: 2, heldLabel: 'Ravi Test', canMerge: true};
+  await open();
+  await wait(1000);
+  const pick = async (label: string) => {
+    await act(async () => button('More').props.onPress());
+    await wait(600);
+    const row = tree.root.findAll(n => typeof n.props.onPress === 'function' && n.findAll(c => (c.type as unknown) === 'Text' && c.props.children === label).length > 0).at(-1)!;
+    await act(async () => row.props.onPress({nativeEvent: {}}));
+    await wait(600);
+  };
+  await pick('Hold');
+  await pick('Add Call');
+  await act(async () => button('Merge').props.onPress());
+  await act(async () => tree.root.findAll(n => n.props.accessibilityLabel === 'Ravi Test, on hold. Swap' && typeof n.props.onPress === 'function')[0].props.onPress());
+  await wait(100);
+  expect(mockPhone.did).toEqual(['hold', 'add', 'merge', 'swap']);
 });

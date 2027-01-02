@@ -3,7 +3,7 @@ import { ActivityIndicator, KeyboardTypeOptions, ScrollView, StyleSheet, View } 
 import { SOFT_SCROLL } from '../../design/softScroll';
 import { SoftPressable as Pressable } from '../../design/SoftPressable';
 import {Text, TextInput} from '../../design/systemFont';
-import {ActionSheet, Avatar, Button, Confirm, Glass, SheetAction} from '../components/ui';
+import {ActionSheet, Avatar, Button, Cell, Confirm, Group, IconBtn, SheetAction, TOP_BAR, TopBar} from '../components/ui';
 import {Icon, IconName} from '../components/Icon';
 import {useData} from '../data';
 import {Native, front, onBack} from '../native';
@@ -15,15 +15,15 @@ import {
   Account, ContactForm, DEFAULT_TYPE, MultiItem, MultiKey, NameFields, TYPES, complete, displayNameOf, emptyForm, hasContent,
   normalizeEventDate, toSaveJson, typeName,
 } from '../logic/contactForm';
-import {useTopInset} from '../components/insets';
+import {useFoot, useTopInset} from '../components/insets';
 
-const MULTI_UI: {key: MultiKey; icon: IconName; add: string; placeholder: string; keyboard?: KeyboardTypeOptions; multiline?: boolean}[] = [
-  {key: 'phones', icon: 'phone', add: 'add phone', placeholder: 'Phone', keyboard: 'phone-pad'},
-  {key: 'emails', icon: 'mail', add: 'add email', placeholder: 'Email', keyboard: 'email-address'},
-  {key: 'addresses', icon: 'pin', add: 'add address', placeholder: 'Address', multiline: true},
-  {key: 'websites', icon: 'globe', add: 'add website', placeholder: 'Website', keyboard: 'url'},
-  {key: 'events', icon: 'calendar', add: 'add date', placeholder: 'DD/MM/YYYY', keyboard: 'numbers-and-punctuation'},
-  {key: 'relations', icon: 'heart', add: 'add related name', placeholder: 'Name'},
+const MULTI_UI: {key: MultiKey; add: string; placeholder: string; keyboard?: KeyboardTypeOptions; multiline?: boolean}[] = [
+  {key: 'phones', add: 'add phone', placeholder: 'Phone', keyboard: 'phone-pad'},
+  {key: 'emails', add: 'add email', placeholder: 'Email', keyboard: 'email-address'},
+  {key: 'addresses', add: 'add address', placeholder: 'Address', multiline: true},
+  {key: 'websites', add: 'add website', placeholder: 'Website', keyboard: 'url'},
+  {key: 'events', add: 'add date', placeholder: 'DD/MM/YYYY', keyboard: 'numbers-and-punctuation'},
+  {key: 'relations', add: 'add related name', placeholder: 'Name'},
 ];
 
 async function canWrite(): Promise<boolean> {
@@ -41,6 +41,7 @@ export function ContactEditor({
   const isNew = contactId == null;
   const nextId = useRef(-2);
   const top = useTopInset();
+  const foot = useFoot();
   const [original, setOriginal] = useState<ContactForm | null>(null);
   const [form, setForm] = useState<ContactForm | null>(isNew ? complete(emptyForm(number)) : null);
   const [dirty, setDirty] = useState(false);
@@ -185,27 +186,19 @@ export function ContactEditor({
   const labelItem = labelFor && form ? form[labelFor.key].find(i => i.id === labelFor.id) : undefined;
 
   return (
-    <View style={{flex: 1}}>
-      <View style={{paddingTop: top + 6, paddingHorizontal: 12, paddingBottom: 8, flexDirection: 'row', alignItems: 'center'}}>
-        <Button kind="glass" size="small" label="Cancel" onPress={cancel} style={{minWidth: 84}} />
-        <Text style={{flex: 1, textAlign: 'center', color: t.text, fontSize: 17, fontWeight: '700'}} accessibilityRole="header">
-          {isNew ? 'New Contact' : 'Edit Contact'}
-        </Text>
-        <Button kind={canSave ? 'filled' : 'glass'} size="small" label="Done" onPress={save} disabled={!canSave} loading={busy} style={{minWidth: 84}} />
-      </View>
-
+    <View style={{flex: 1, backgroundColor: t.grouped}}>
       {!form ? (
-        <ActivityIndicator color={t.primary} style={{marginTop: 80}} />
+        <ActivityIndicator color={t.primary} style={{marginTop: top + TOP_BAR + 80}} />
       ) : (
-        <ScrollView {...SOFT_SCROLL} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom: 80}}>
+        <ScrollView {...SOFT_SCROLL} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingTop: top + TOP_BAR, paddingBottom: 50 + foot}}>
           <View style={{alignItems: 'center', paddingVertical: 12}}>
             <Pressable onPress={() => setPhotoMenu(true)} accessibilityRole="button" accessibilityLabel="Change photo">
-              <Avatar name={name || null} uri={shownPhoto} size={112} />
+              <Avatar name={name || null} uri={shownPhoto} size={132} contactId={photo.path || photo.remove ? null : contactId} />
             </Pressable>
-            <Button kind="glass" size="small" label={shownPhoto ? 'Edit' : 'Add Photo'} icon="camera" onPress={() => setPhotoMenu(true)} style={{marginTop: 12}} />
+            <Button kind="glass" size="small" label={shownPhoto ? 'Edit Photo' : 'Add Photo'} onPress={() => setPhotoMenu(true)} style={{marginTop: 14}} />
           </View>
 
-          <FieldGroup icon="user">
+          <Group>
             {moreName ? <Field value={form.name!.prefix} onChange={v => setName('prefix', v)} placeholder="Prefix" /> : null}
             <Field value={form.name!.given} onChange={v => setName('given', v)} placeholder="First name" autoCapitalize="words" />
             {moreName ? <Field value={form.name!.middle} onChange={v => setName('middle', v)} placeholder="Middle name" autoCapitalize="words" /> : null}
@@ -217,19 +210,19 @@ export function ContactEditor({
             {moreName ? (
               <Field value={form.nickname!.value} onChange={v => edit(f => ({...f, nickname: {...f.nickname!, value: v}}))} placeholder="Nickname" autoCapitalize="words" />
             ) : null}
-            <Pressable onPress={() => setMoreName(m => !m)} accessibilityRole="button" style={{minHeight: 46, flexDirection: 'row', alignItems: 'center'}}>
-              <Text style={{flex: 1, color: t.primary, fontSize: 15.5}}>{moreName ? 'Fewer name fields' : 'Prefix, middle name, phonetic name, nickname'}</Text>
+            <Pressable onPress={() => setMoreName(m => !m)} accessibilityRole="button" style={{minHeight: 50, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center'}}>
+              <Text style={{flex: 1, color: t.primary, fontSize: 16}}>{moreName ? 'Fewer name fields' : 'More name fields'}</Text>
               <Icon name={moreName ? 'chevronUp' : 'chevronDown'} size={18} color={t.primary} />
             </Pressable>
-          </FieldGroup>
+          </Group>
 
-          <FieldGroup icon="building">
+          <Group>
             <Field value={form.org!.company} onChange={v => edit(f => ({...f, org: {...f.org!, company: v}}))} placeholder="Company" autoCapitalize="words" />
             <Field value={form.org!.title} onChange={v => edit(f => ({...f, org: {...f.org!, title: v}}))} placeholder="Job title" autoCapitalize="words" />
-          </FieldGroup>
+          </Group>
 
           {MULTI_UI.map(m => (
-            <FieldGroup key={m.key} icon={m.icon}>
+            <Group key={m.key}>
               {form[m.key].map(item => (
                 <MultiRow
                   key={item.id}
@@ -243,74 +236,54 @@ export function ContactEditor({
                   onRemove={() => removeMulti(m.key, item.id)}
                 />
               ))}
-              <Pressable onPress={() => addMulti(m.key)} accessibilityRole="button" accessibilityLabel={m.add} style={{minHeight: 50, flexDirection: 'row', alignItems: 'center'}}>
+              <Pressable onPress={() => addMulti(m.key)} accessibilityRole="button" accessibilityLabel={m.add} style={{minHeight: 54, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center'}}>
                 <View style={{width: 22, height: 22, borderRadius: 11, backgroundColor: t.green, alignItems: 'center', justifyContent: 'center'}}>
                   <Icon name="plus" size={15} color="#fff" strokeWidth={3} />
                 </View>
-                <Text style={{color: t.text, fontSize: 16, marginLeft: 12}}>{m.add}</Text>
+                <Text style={{color: t.text, fontSize: 17, marginLeft: 14}}>{m.add}</Text>
               </Pressable>
-            </FieldGroup>
+            </Group>
           ))}
 
-          <FieldGroup icon="music">
-            <Pressable onPress={pickRingtone} accessibilityRole="button" style={{minHeight: 50, flexDirection: 'row', alignItems: 'center'}}>
-              <Text style={{flex: 1, color: t.text, fontSize: 16}}>Ringtone</Text>
-              <Text style={{color: t.sub, fontSize: 15.5, marginRight: 6, maxWidth: '55%'}} numberOfLines={1}>{form.ringtone ? form.ringtoneTitle ?? 'Custom' : 'Default'}</Text>
-              <Icon name="chevron" size={16} color={t.faint} strokeWidth={2.4} />
-            </Pressable>
-          </FieldGroup>
+          <Group>
+            <Cell title="Ringtone" value={form.ringtone ? form.ringtoneTitle ?? 'Custom' : 'Default'} chevron onPress={pickRingtone} />
+          </Group>
 
-          <FieldGroup icon="note">
+          <Group>
             <Field value={form.note!.value} onChange={v => edit(f => ({...f, note: {...f.note!, value: v}}))} placeholder="Notes" multiline />
-          </FieldGroup>
+          </Group>
 
           {isNew ? (
-            <FieldGroup icon="shield">
-              <Pressable onPress={() => setAccountMenu(true)} accessibilityRole="button" style={{minHeight: 50, flexDirection: 'row', alignItems: 'center'}}>
-                <View style={{flex: 1, paddingVertical: 8}}>
-                  <Text style={{color: t.sub, fontSize: 13}}>Save to</Text>
-                  <Text style={{color: t.text, fontSize: 16, marginTop: 2}}>
-                    {form.account ? form.account.label + (form.account.name ? ` · ${form.account.name}` : '') : 'Phone'}
-                  </Text>
-                </View>
-                <Icon name="chevron" size={16} color={t.faint} strokeWidth={2.4} />
-              </Pressable>
-            </FieldGroup>
+            <Group>
+              <Cell title="Save To" value={form.account ? form.account.label : 'Phone'} subtitle={form.account?.name ?? undefined} chevron onPress={() => setAccountMenu(true)} />
+            </Group>
           ) : null}
 
           {!isNew && form.sources.length > 0 ? (
-            <>
-              <Text style={{color: t.sub, fontSize: 13, fontWeight: '700', letterSpacing: 0.6, marginLeft: 22, marginTop: 16, marginBottom: 7}}>SAVED IN</Text>
-              <Glass radius={22} style={{marginHorizontal: 16}}>
-                {form.sources.map((s, i) => (
-                  <View key={`${s.label}${s.name}${i}`} style={{flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 11, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: t.line}}>
-                    <View style={{flex: 1}}>
-                      <Text style={{color: t.text, fontSize: 16, fontWeight: '600'}}>{s.label}</Text>
-                      {s.name ? <Text style={{color: t.sub, fontSize: 13}} numberOfLines={1}>{s.name}</Text> : null}
-                    </View>
-                    <Text style={{color: t.sub, fontSize: 13}}>{s.readOnly ? 'Read only' : `${s.count} ${s.count === 1 ? 'copy' : 'copies'}`}</Text>
-                  </View>
-                ))}
-              </Glass>
-            </>
+            <Group header="Saved In">
+              {form.sources.map((s, i) => (
+                <Cell key={`${s.label}${s.name}${i}`} title={s.label} subtitle={s.name || undefined} value={s.readOnly ? 'Read only' : `${s.count} ${s.count === 1 ? 'copy' : 'copies'}`} />
+              ))}
+            </Group>
           ) : null}
 
-          {!isNew ? (
-            <Pressable onPress={() => setConfirmDelete(true)} accessibilityRole="button" style={{marginHorizontal: 16, marginTop: 22}}>
-              <Glass radius={22} style={{minHeight: 54, alignItems: 'center', justifyContent: 'center'}}>
-                <Text style={{color: t.red, fontSize: 17, fontWeight: '600'}}>Delete Contact</Text>
-              </Glass>
-            </Pressable>
-          ) : null}
+          {!isNew ? <Group><Cell title="Delete Contact" destructive center onPress={() => setConfirmDelete(true)} /></Group> : null}
         </ScrollView>
       )}
+      <TopBar
+        room={top}
+        color={t.grouped}
+        title={isNew ? 'New Contact' : 'Edit Contact'}
+        left={<IconBtn glass icon="close" label="Cancel" onPress={cancel} />}
+        right={busy ? <ActivityIndicator color={t.primary} style={{width: 44}} /> : <IconBtn filled icon="check" label="Done" disabled={!canSave} onPress={save} />}
+      />
 
       <ActionSheet
         visible={photoMenu}
         onClose={() => setPhotoMenu(false)}
         actions={[
           {label: shownPhoto ? 'Choose New Photo' : 'Choose Photo', icon: 'camera', onPress: pickPhoto},
-          ...(shownPhoto ? [{label: 'Remove Photo', icon: 'trash' as IconName, destructive: true, onPress: () => setPhoto({path: null, remove: true})}] : []),
+          ...(shownPhoto ? [{label: 'Remove Photo', icon: 'trashFill' as IconName, destructive: true, onPress: () => setPhoto({path: null, remove: true})}] : []),
         ]}
       />
       <ActionSheet
@@ -343,7 +316,7 @@ export function ContactEditor({
           onChangeText={text => setCustom(c => (c ? {...c, text} : c))}
           placeholder="e.g. Office line"
           placeholderTextColor={t.sub}
-          style={{color: t.text, fontSize: 16, backgroundColor: t.fill, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9}}
+          style={{color: t.text, fontSize: 17, height: 46, backgroundColor: t.sheetCard, borderRadius: 23, paddingHorizontal: 18, paddingVertical: 0}}
         />
       </Confirm>
       <ActionSheet
@@ -377,24 +350,6 @@ export function ContactEditor({
   );
 }
 
-/** A glass card with the group's icon on the left and its fields stacked on the right. */
-function FieldGroup({icon, children}: {icon: IconName; children: React.ReactNode}) {
-  const t = useTheme();
-  const rows = React.Children.toArray(children).filter(Boolean);
-  return (
-    <Glass radius={22} style={{marginHorizontal: 16, marginTop: 12, flexDirection: 'row'}}>
-      <View style={{width: 50, alignItems: 'center', paddingTop: 15}}>
-        <Icon name={icon} size={21} color={t.sub} />
-      </View>
-      <View style={{flex: 1, paddingRight: 14}}>
-        {rows.map((r, i) => (
-          <View key={i} style={{borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderColor: t.line}}>{r}</View>
-        ))}
-      </View>
-    </Glass>
-  );
-}
-
 function Field({
   value, onChange, placeholder, keyboard, multiline, autoCapitalize = 'sentences',
 }: {
@@ -412,7 +367,7 @@ function Field({
       keyboardType={keyboard}
       multiline={multiline}
       autoCapitalize={keyboard === 'email-address' || keyboard === 'url' ? 'none' : autoCapitalize}
-      style={{color: t.text, fontSize: 16.5, minHeight: 50, paddingVertical: multiline ? 12 : 0, textAlignVertical: multiline ? 'top' : 'center'}}
+      style={{color: t.text, fontSize: 17, minHeight: 54, paddingHorizontal: 20, paddingVertical: multiline ? 14 : 0, textAlignVertical: multiline ? 'top' : 'center'}}
     />
   );
 }
@@ -425,15 +380,15 @@ function MultiRow({
 }) {
   const t = useTheme();
   return (
-    <View style={{flexDirection: 'row', alignItems: multiline ? 'flex-start' : 'center', minHeight: 50}}>
-      <Pressable onPress={onRemove} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Remove ${label}`} style={{paddingVertical: 14, paddingRight: 10}}>
+    <View style={{flexDirection: 'row', alignItems: multiline ? 'flex-start' : 'center', minHeight: 54, paddingLeft: 20, paddingRight: 14}}>
+      <Pressable onPress={onRemove} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Remove ${label}`} style={{paddingVertical: 16, paddingRight: 12}}>
         <View style={{width: 22, height: 22, borderRadius: 11, backgroundColor: t.red, alignItems: 'center', justifyContent: 'center'}}>
           <Icon name="minus" size={15} color="#fff" strokeWidth={3} />
         </View>
       </Pressable>
-      <Pressable onPress={onLabel} accessibilityRole="button" accessibilityLabel={`Label: ${label}`} style={{flexDirection: 'row', alignItems: 'center', width: 104, paddingVertical: 14}}>
-        <Text style={{color: t.primary, fontSize: 15.5, flexShrink: 1}} numberOfLines={1}>{label}</Text>
-        <Icon name="chevronDown" size={14} color={t.primary} />
+      <Pressable onPress={onLabel} accessibilityRole="button" accessibilityLabel={`Label: ${label}`} style={{flexDirection: 'row', alignItems: 'center', width: 96, paddingVertical: 16}}>
+        <Text style={{color: t.primary, fontSize: 16, flexShrink: 1}} numberOfLines={1}>{label}</Text>
+        <View style={{marginLeft: 2}}><Icon name="chevron" size={12} color={t.faint} strokeWidth={3} /></View>
       </Pressable>
       <View style={{width: StyleSheet.hairlineWidth, alignSelf: 'stretch', marginVertical: 12, backgroundColor: t.line, marginRight: 10}} />
       <TextInput
@@ -445,7 +400,7 @@ function MultiRow({
         keyboardType={keyboard}
         multiline={multiline}
         autoCapitalize={keyboard === 'email-address' || keyboard === 'url' ? 'none' : 'sentences'}
-        style={{flex: 1, color: t.text, fontSize: 16.5, minHeight: 50, paddingVertical: multiline ? 13 : 0, textAlignVertical: multiline ? 'top' : 'center'}}
+        style={{flex: 1, color: t.text, fontSize: 17, minHeight: 54, paddingVertical: multiline ? 15 : 0, textAlignVertical: multiline ? 'top' : 'center'}}
       />
     </View>
   );

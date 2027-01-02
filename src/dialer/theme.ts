@@ -3,12 +3,20 @@ import {useColorScheme} from 'react-native';
 import {usePhoneDark} from '../pixel/scheme';
 import {usePrefs} from './prefs';
 
+/**
+ * The Phone app's colours are those of the newest iPhone: a white (by night black) page, grey fills, and that phone's own
+ * blue, green and red.
+ */
+
 /** A soft colour glow of the aurora background: [x, y, size, colour, opacity] on a 420 × 920 phone frame. */
 export type Blob = [number, number, number, string, number?];
 
 export interface Palette {
   dark: boolean;
+  /** A page of its own (calls, contacts, keypad). */
   bg: string;
+  /** A page that lies under cards (settings, a contact's fields). */
+  grouped: string;
   text: string;
   sub: string;
   faint: string;
@@ -17,21 +25,27 @@ export interface Palette {
   /** The accent at low strength, for tinted buttons and chips. */
   tint: string;
   line: string;
-  /** iOS grey fill (search field, grey buttons, switches when off). */
+  /** Grey fill: search fields, grey buttons, a row under the finger. */
   fill: string;
   fillStrong: string;
-  /** Translucent card over the aurora, used where real blur would cost too much (long lists). */
+  /** A card with rows in it. */
   card: string;
-  /** Opaque card colour for rows that slide (swipe actions sit underneath). */
+  /** What slides over the swipe buttons: as opaque as the page. */
   solid: string;
+  /** The round button at the end of a row, and a key of the keypad. */
+  round: string;
+  key: string;
+  keyDown: string;
   glassTop: string;
   glassBottom: string;
-  rim: string;
-  rimSoft: string;
-  /** Colour laid over real blur. */
-  blurTint: string;
-  /** Panels (sheets, menus, alerts) floating over the blurred app. */
+  /** Floating glass: its colour over the blur, its colour where nothing is blurred, and its rim with the shadow under it. */
+  glass: string;
+  glassPlain: string;
+  lift: string;
+  /** Panels (sheets, menus, alerts) over the dimmed app. */
   sheet: string;
+  /** A card inside such a panel. */
+  sheetCard: string;
   scrim: string;
   aurora: Blob[];
   green: string;
@@ -48,70 +62,112 @@ export interface Palette {
   gray: string;
 }
 
-const shared = {
+export const LIGHT: Palette = {
+  dark: false,
+  bg: '#FFFFFF',
+  grouped: '#F2F2F7',
+  text: '#000000',
+  sub: '#7C7C82',
+  faint: '#B9B9BF',
+  primary: '#0088FF',
+  onPrimary: '#FFFFFF',
+  tint: 'rgba(0,136,255,0.13)',
+  line: 'rgba(60,60,67,0.15)',
+  fill: '#EEEEF1',
+  fillStrong: '#E0E0E5',
+  card: '#FFFFFF',
+  solid: '#FFFFFF',
+  round: '#F2F2F5',
+  key: '#EBEBEE',
+  keyDown: '#CFCFD5',
+  glassTop: '#FFFFFF',
+  glassBottom: '#FFFFFF',
+  glass: 'rgba(255,255,255,0.44)',
+  glassPlain: 'rgba(253,253,254,0.97)',
+  lift: 'inset 0px 0px 0px 0.7px rgba(255,255,255,0.95), 0px 0px 1.5px rgba(0,0,0,0.14), 0px 6px 22px rgba(0,0,0,0.11)',
+  sheet: '#F6F6FA',
+  sheetCard: '#FFFFFF',
+  scrim: 'rgba(0,0,0,0.26)',
+  aurora: [],
   green: '#34C759',
-  greenDeep: '#1FA347',
-  red: '#FF3B30',
-  redDeep: '#D92D22',
-  missed: '#FF3B30',
-  star: '#FFB800',
-  orange: '#FF9500',
-  purple: '#AF52DE',
-  teal: '#30B0C7',
+  greenDeep: '#2DB84F',
+  red: '#FF383C',
+  redDeep: '#F02D31',
+  missed: '#FF383C',
+  star: '#FFC400',
+  orange: '#FF8D28',
+  purple: '#CB30E0',
+  teal: '#00C3D0',
   pink: '#FF2D55',
-  indigo: '#5856D6',
+  indigo: '#6155F5',
   gray: '#8E8E93',
 };
 
-export const LIGHT: Palette = {
-  ...shared,
-  dark: false,
-  bg: '#FBFAFD',
-  text: '#232128',
-  sub: '#6A6D7A',
-  faint: '#A4A8B8',
-  primary: '#0A7CFF',
+export const DARK: Palette = {
+  dark: true,
+  bg: '#000000',
+  grouped: '#000000',
+  text: '#FFFFFF',
+  sub: '#98989F',
+  faint: '#5C5C62',
+  primary: '#0A94FF',
   onPrimary: '#FFFFFF',
-  tint: 'rgba(10,124,255,0.12)',
-  line: 'rgba(40,25,55,0.05)',
-  fill: '#EFEDF4',
-  fillStrong: '#E1E4EB',
-  card: '#F3F1F7',
-  solid: '#F3F1F7',
-  glassTop: '#F4F2F8',
-  glassBottom: '#F2F0F6',
-  rim: 'rgba(20,25,45,0)',
-  rimSoft: 'rgba(20,25,45,0)',
-  blurTint: 'rgba(255,255,255,0.88)',
-  sheet: '#FFFFFF',
-  scrim: 'rgba(12,16,34,0.34)',
+  tint: 'rgba(10,148,255,0.2)',
+  line: 'rgba(120,120,128,0.3)',
+  fill: '#1F1F22',
+  fillStrong: '#39393D',
+  card: '#1C1C1E',
+  solid: '#000000',
+  round: '#1E1E21',
+  key: '#333336',
+  keyDown: '#6C6C71',
+  glassTop: '#1C1C1E',
+  glassBottom: '#1C1C1E',
+  glass: 'rgba(34,34,37,0.42)',
+  glassPlain: 'rgba(36,36,39,0.97)',
+  lift: 'inset 0px 0px 0px 0.7px rgba(255,255,255,0.13), inset 0px 1px 1px rgba(255,255,255,0.16), 0px 8px 26px rgba(0,0,0,0.55)',
+  sheet: '#1B1B1D',
+  sheetCard: '#2A2A2D',
+  scrim: 'rgba(0,0,0,0.5)',
   aurora: [],
+  green: '#30D158',
+  greenDeep: '#29BE4E',
+  red: '#FF4245',
+  redDeep: '#F0363A',
+  missed: '#FF4245',
+  star: '#FFD600',
+  orange: '#FF9230',
+  purple: '#DB34F2',
+  teal: '#00D2E0',
+  pink: '#FF375F',
+  indigo: '#6D7CFF',
+  gray: '#8E8E93',
 };
 
-export const DARK: Palette = {
-  ...shared,
-  dark: true,
-  bg: '#0A0A0F',
-  text: '#FFFFFF',
-  sub: '#9A9CAB',
-  faint: '#5E6172',
-  primary: '#3D9BFF',
-  onPrimary: '#FFFFFF',
-  tint: 'rgba(61,155,255,0.18)',
-  line: 'rgba(255,255,255,0.09)',
-  fill: '#23242C',
-  fillStrong: '#2D2E38',
-  card: '#17181F',
-  solid: '#17181F',
-  glassTop: '#1A1B23',
-  glassBottom: '#1A1B23',
-  rim: 'rgba(255,255,255,0.03)',
-  rimSoft: 'rgba(255,255,255,0.03)',
-  blurTint: 'rgba(10,10,15,0.88)',
-  sheet: '#1C1D26',
-  scrim: 'rgba(0,0,0,0.55)',
-  aurora: [],
+/**
+ * A person's own page: white words and clear glass cards over the person's picture (or colours), the same by day and by night.
+ * What opens over it (menus, questions) is dark.
+ */
+export const POSTER: Palette = {
+  ...DARK,
+  sub: 'rgba(255,255,255,0.7)',
+  faint: 'rgba(255,255,255,0.45)',
+  primary: '#FFFFFF',
+  onPrimary: '#000000',
+  tint: 'rgba(255,255,255,0.2)',
+  line: 'rgba(255,255,255,0.16)',
+  fill: 'rgba(255,255,255,0.14)',
+  fillStrong: 'rgba(255,255,255,0.24)',
+  card: 'rgba(255,255,255,0.15)',
+  round: 'rgba(255,255,255,0.16)',
+  glassTop: 'rgba(255,255,255,0.15)',
+  glassBottom: 'rgba(255,255,255,0.15)',
+  glassPlain: 'rgba(255,255,255,0.18)',
+  lift: 'inset 0px 0px 0px 0.8px rgba(255,255,255,0.26), inset 0px 1px 1.5px rgba(255,255,255,0.28), 0px 6px 20px rgba(0,0,0,0.14)',
 };
+
+/** A call: the same clear glass over the sky, and the phone's own blue for what is chosen in a menu. */
+export const CALL: Palette = {...POSTER, primary: DARK.primary, onPrimary: DARK.onPrimary, tint: DARK.tint};
 
 /** Forces one palette for a subtree (the call screen is always dark). */
 export const ForcedTheme = createContext<Palette | null>(null);
@@ -128,17 +184,18 @@ export function useTheme(): Palette {
   return (phoneDark ?? scheme === 'dark') ? DARK : LIGHT;
 }
 
-/** Mesh-gradient palettes for contact posters and avatars. */
+/** The colours a person without a picture gets: light above, deep below, and two soft lights for a whole page of it. */
 export const MESH: Record<string, string[]> = {
-  rose: ['#FF9A8B', '#FF6A88', '#FF99AC', '#FFC3A0', '#F76B8A'],
-  ocean: ['#5EE7DF', '#4F7CFF', '#B490CA', '#7F7FD5', '#2B32B2'],
-  sun: ['#FDEB71', '#F8D800', '#FF9F43', '#FF6B6B', '#EE5A24'],
-  mint: ['#A8FF78', '#43E97B', '#38F9D7', '#26C6DA', '#0F9B8E'],
-  grape: ['#E0C3FC', '#8EC5FC', '#C471F5', '#7F53AC', '#4A2C82'],
-  night: ['#6A5AF9', '#2E2A8F', '#0F0C29', '#FF6CAB', '#7366FF'],
-  slate: ['#C9D6FF', '#A1A7B3', '#8E9EAB', '#6B7A8F', '#4B5563'],
+  peach: ['#FFD0B0', '#F6AE84', '#F7B48C', '#FFC9A3', '#E58A57'],
+  rose: ['#FFC2CF', '#F495AB', '#F7A1B5', '#FFB3C4', '#DB5F80'],
+  lilac: ['#DCCBFF', '#B69AF0', '#C0A6F5', '#CDB6FF', '#8561D6'],
+  sky: ['#B9DDFF', '#7FB8F5', '#8CC2F8', '#A5D2FF', '#3F7FD1'],
+  lagoon: ['#AEEBE4', '#6CCBC4', '#7AD4CC', '#97E3DB', '#2E9C98'],
+  leaf: ['#CBEBB0', '#98CE78', '#A5D688', '#B9E49B', '#5FA043'],
+  sand: ['#F7E0A3', '#E5BD62', '#EAC672', '#F3D58B', '#BD8C2A'],
+  slate: ['#C3C8D3', '#9AA1B1', '#A5ABBA', '#B3B9C6', '#6E7689'],
 };
-const NAMED = ['rose', 'ocean', 'sun', 'mint', 'grape', 'night'];
+const NAMED = ['peach', 'rose', 'lilac', 'sky', 'lagoon', 'leaf', 'sand'];
 
 /** The same person always gets the same colours. Unknown numbers are slate. */
 export function meshFor(seed: string | null | undefined): string[] {

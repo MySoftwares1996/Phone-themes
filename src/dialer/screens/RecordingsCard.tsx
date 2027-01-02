@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useState} from 'react';
 import {View} from 'react-native';
 import {Text} from '../../design/systemFont';
-import {ActionSheet, Cell, Confirm, Glass, Group, Segmented} from '../components/ui';
+import {ActionSheet, Cell, Confirm, Group, Segmented} from '../components/ui';
 import {Icon} from '../components/Icon';
 import {useData} from '../data';
 import {Native, RecordingFile, quiet} from '../native';
@@ -71,9 +71,9 @@ export function RecordingsCard() {
             <Cell
               key={f.name}
               left={
-                <Glass radius={18} style={{width: 36, height: 36, alignItems: 'center', justifyContent: 'center', marginRight: 12}}>
-                  <Icon name="play" size={16} color={t.primary} />
-                </Glass>
+                <View style={{width: 38, height: 38, borderRadius: 19, backgroundColor: t.fill, alignItems: 'center', justifyContent: 'center', marginRight: 14}}>
+                  <Icon name="play" size={17} color={t.primary} />
+                </View>
               }
               title={title(f.name)}
               subtitle={`${formatDateTime(date ?? f.modified)} · ${formatBytes(f.size)}`}
@@ -102,7 +102,7 @@ export function RecordingsCard() {
             ? [
                 {label: 'Play', icon: 'play', onPress: () => Native.openRecording(menu.name, false)},
                 {label: 'Share', icon: 'share', onPress: () => Native.openRecording(menu.name, true)},
-                {label: 'Delete', icon: 'trash', destructive: true, onPress: () => setDel(menu)},
+                {label: 'Delete', icon: 'trashFill', destructive: true, onPress: () => setDel(menu)},
               ]
             : []
         }

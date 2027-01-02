@@ -1,14 +1,22 @@
-import {memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
-import {Animated, FlatList, ScrollView, StyleSheet, TextInputInstance, View} from 'react-native';
-import {useSwap} from '../../design/Fading';
+import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {Animated, FlatList, StyleSheet, View} from 'react-native';
+import {Fading, useSwap} from '../../design/Fading';
 import {Folding} from '../../design/Folding';
-import { SOFT_SCROLL } from '../../design/softScroll';
+import {reduceMotion} from '../../design/motionPrefs';
+import {RESTS_PART, soft} from '../../design/soft';
+import {SOFT_SCROLL} from '../../design/softScroll';
 import {Text} from '../../design/systemFont';
-import {Avatar, Chip, Confirm, ContextMenu, Empty, Glass, IconBtn, Row, SearchField, SheetAction} from '../components/ui';
+import {
+  Avatar, Confirm, ContextMenu, DropMenu, Empty, GlassTools, GlassWord, Grad, Heading, IconBtn, LargeTitle, Row, SheetAction, TOP_BAR, TopBar, useUnder,
+} from '../components/ui';
 import {CallTypeIcon} from '../components/CallTypeIcon';
+import {Icon} from '../components/Icon';
 import {SwipeRow} from '../components/Swipe';
+import {Tap} from '../components/Tap';
 import {LIST_PERF} from '../components/listPerf';
-import {BAR_SPACE, useBar} from '../components/GlassBar';
+import {useBar, useBarSpace} from '../components/GlassBar';
+import {useFoot, useTopRoom} from '../components/insets';
+import {FavouriteRow, PersonPreview, useFavourites} from './Favourites';
 import {PermissionCard} from './PermissionCard';
 import {useContactUI} from '../contacts/ContactUI';
 import {useData} from '../data';
@@ -16,41 +24,50 @@ import {useDial} from '../dialing';
 import {Native, onFront, quiet} from '../native';
 import {P, ask, usePermission} from '../permissions';
 import {useNeedsDefault} from '../needsDefault';
+import {usePrefs} from '../prefs';
 import {toast} from '../toast';
 import {Palette, useTheme} from '../theme';
 import {ContactIndex} from '../logic/contacts';
-import {formatNumber, digitsOnly, isBlankNumber, sameNumber} from '../logic/dial';
+import {formatNumber, isBlankNumber, sameNumber} from '../logic/dial';
 import {formatDuration, listTime, relativeTime} from '../logic/format';
 import {describeNumber} from '../logic/number';
 import {recordedCalls} from '../logic/recordings';
 import {useSpamFlags} from '../spamFlags';
 import {spamReportUrl} from '../logic/spam';
-import {CallEntry, CallGroup, bucketOf, groupCalls, isMissed, toRows, typeLabel} from '../logic/recents';
+import {CallEntry, CallGroup, bucketOf, groupCalls, isMissed, typeLabel} from '../logic/recents';
 
-interface Who {
+export interface Who {
   title: string;
   name: string | null;
   photo: string | null;
   contactId: number | null;
 }
 
-function resolve(c: CallEntry, index: ContactIndex): Who {
+export function resolve(c: CallEntry, index: ContactIndex): Who {
   const contact = isBlankNumber(c.number) ? null : index.find(c.number);
   const name = contact?.name ?? c.name ?? null;
   const title = name ?? (isBlankNumber(c.number) ? 'Private number' : formatNumber(c.number));
   return {title, name, photo: contact?.photoUri ?? null, contactId: contact?.contactId ?? null};
 }
 
-const HEADERS = {today: 'Today', yesterday: 'Yesterday', earlier: 'Earlier'};
-const FILTERS = ['All', 'Missed', 'Unknown', 'Recorded'] as const;
+const FILTERS = [
+  {label: 'All Calls', icon: 'phoneFill', none: 'No Calls', text: 'Calls you make and receive appear here.', sign: 'clockFill'},
+  {label: 'Missed', icon: 'missed', none: 'No Missed Calls', text: 'Calls you could not take appear here.', sign: 'missed'},
+  {label: 'Unknown Callers', icon: 'personCircle', none: 'No Unknown Callers', text: 'Calls from numbers you have not saved appear here.', sign: 'personCircle'},
+  {label: 'Recorded', icon: 'recordRing', none: 'No Recorded Calls', text: 'Calls you record appear here.', sign: 'recordRing'},
+] as const;
 
 /** Away for so long, the list starts from the top again. */
 const LONG_AWAY_MS = 5 * 60_000;
 
-type Item = {kind: 'header'; bucket: keyof typeof HEADERS} | {kind: 'group'; group: CallGroup; first: boolean; last: boolean};
+/** How far a row moves aside for the ring to choose it with. */
+const ASIDE = 36;
 
-/** `missedReq`: another number than before asks for the missed calls alone, from the top. */
-export function RecentsScreen({missedReq = 0}: {missedReq?: number}) {
+/**
+ * All calls. `together`: with the favourites over them. `missedReq`: another number than before asks for the missed calls
+ * alone, from the top.
+ */
+export function RecentsScreen({missedReq = 0, together = true, onSettings}: {missedReq?: number; together?: boolean; onSettings?: () => void}) {
   const t = useTheme();
   const {recents, index, reload, ready} = useData();
   const newest = recents[0]?.date ?? 0;
@@ -58,16 +75,30 @@ export function RecentsScreen({missedReq = 0}: {missedReq?: number}) {
   const contactUI = useContactUI();
   const needs = useNeedsDefault();
   const perm = usePermission(P.READ_CALL_LOG);
+  const {get, set} = usePrefs();
+  const fav = useFavourites();
+  const room = useTopRoom();
+  const barSpace = useBarSpace();
+  const foot = useFoot();
   const [filter, setFilter] = useState(missedReq > 0 ? 1 : 0);
+  const [choosing, setChoosing] = useState(false);
+  const [openDay, setOpenDay] = useState(false);
   const {seen, swap} = useSwap();
-  const [query, setQuery] = useState('');
-  const deferred = useDeferredValue(query);
+  const [under, see] = useUnder(34);
   const [recs, setRecs] = useState<string[]>([]);
   useEffect(() => {
     Native.recordings().then(r => setRecs(r.map(x => x.name))).catch(quiet);
   }, [recents]);
   const [menu, setMenu] = useState<CallGroup | null>(null);
-  const [del, setDel] = useState<CallGroup | null>(null);
+  const [del, setDel] = useState<CallGroup[] | null>(null);
+  // Several calls at once: those chosen, by the newest of each row.
+  const [picked, setPicked] = useState<Set<number> | null>(null);
+  const editing = picked !== null;
+  const [aside] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (reduceMotion()) aside.setValue(editing ? 1 : 0);
+    else Animated.spring(aside, {...soft(14), ...RESTS_PART, toValue: editing ? 1 : 0}).start();
+  }, [aside, editing]);
 
   // "Today" and the times turn over at midnight: looked at again each time the phone app comes to the front.
   const [day, setDay] = useState(() => new Date().toDateString());
@@ -75,7 +106,7 @@ export function RecentsScreen({missedReq = 0}: {missedReq?: number}) {
 
   const groups = useMemo(() => {
     const recorded = filter === 3 ? recordedCalls(recs) : null;
-    const base = groupCalls(
+    return groupCalls(
       filter === 1
         ? recents.filter(r => isMissed(r.type))
         : filter === 2
@@ -84,25 +115,8 @@ export function RecentsScreen({missedReq = 0}: {missedReq?: number}) {
             ? recents.filter(r => !isBlankNumber(r.number) && recorded(r.number, r.name ?? index.find(r.number)?.name))
             : recents,
     );
-    const q = deferred.trim();
-    if (!q) return base;
-    const digits = digitsOnly(q).replace(/\D/g, '');
-    const words = q.toLowerCase();
-    return base.filter(g => {
-      const who = resolve(g.latest, index);
-      return who.name?.toLowerCase().includes(words) === true || (digits.length > 0 && digitsOnly(g.latest.number).includes(digits));
-    });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new day draws every row again
-  }, [recents, filter, deferred, index, recs, day]);
-
-  const items = useMemo<Item[]>(() => {
-    const rows = toRows(groups, Date.now());
-    return rows.map((r, i) =>
-      r.kind === 'header'
-        ? r
-        : {kind: 'group', group: r.group, first: rows[i - 1]?.kind !== 'group', last: rows[i + 1]?.kind !== 'group'},
-    );
-  }, [groups]);
+  }, [recents, filter, index, recs, day]);
 
   const today = useMemo(() => {
     const now = Date.now();
@@ -120,28 +134,36 @@ export function RecentsScreen({missedReq = 0}: {missedReq?: number}) {
     return {calls, missed, talk, hours};
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new day starts from nothing
   }, [recents, day]);
-  const missedCount = useMemo(() => recents.filter(r => isMissed(r.type)).length, [recents]);
 
-  // The shrunken tab bar's search button: jump to the top and open the keyboard on the search field.
-  const {onScroll, searchSeq} = useBar();
-  const listRef = useRef<FlatList<Item>>(null);
-  const searchRef = useRef<TextInputInstance>(null);
+  const {onScroll, hide, topSeq} = useBar();
+  useEffect(() => {
+    hide(editing);
+    return () => hide(false);
+  }, [hide, editing]);
+  const listRef = useRef<FlatList<CallGroup>>(null);
+  const toTop = (animated = false) => listRef.current?.scrollToOffset({offset: 0, animated});
+  const topped = useRef(topSeq);
+  useEffect(() => {
+    if (topped.current === topSeq) return;
+    topped.current = topSeq;
+    toTop(true);
+  }, [topSeq]);
   const asked = useRef(missedReq);
   const newestNow = useRef(newest);
   useEffect(() => void (newestNow.current = newest), [newest]);
   useEffect(() => {
     if (asked.current === missedReq) return;
     asked.current = missedReq;
-    setQuery('');
+    setPicked(null);
     setFilter(1);
-    listRef.current?.scrollToOffset({offset: 0, animated: false});
+    toTop();
   }, [missedReq]);
   // A call that came while the phone app was away: from the top then. The list stood where it was left, far down,
   // and the missed call of a moment ago was nowhere to be seen. Left for long, it starts from the top as well.
   const away = useRef({left: 0, back: 0});
   useEffect(() => {
     const {left, back} = away.current;
-    if (left && newest > left && (left > back || newest < back)) listRef.current?.scrollToOffset({offset: 0, animated: false});
+    if (left && newest > left && (left > back || newest < back)) toTop();
   }, [newest]);
   useEffect(
     () =>
@@ -154,25 +176,19 @@ export function RecentsScreen({missedReq = 0}: {missedReq?: number}) {
         }
         if (a.left <= a.back) return;
         a.back = now;
-        if (newestNow.current > a.left || now - a.left > LONG_AWAY_MS) listRef.current?.scrollToOffset({offset: 0, animated: false});
+        if (newestNow.current > a.left || now - a.left > LONG_AWAY_MS) toTop();
       }),
     [],
   );
-  useEffect(() => {
-    if (!searchSeq) return;
-    listRef.current?.scrollToOffset({offset: 0, animated: true});
-    searchRef.current?.focus();
-  }, [searchSeq]);
 
   const unknownNumbers = useMemo(() => {
     const out = new Set<string>();
-    for (const r of items) {
-      if (r.kind !== 'group' || out.size >= 300) continue;
-      const c = r.group.latest;
+    for (const {latest: c} of groups) {
+      if (out.size >= 300) break;
       if (!isBlankNumber(c.number) && !resolve(c, index).name) out.add(c.number);
     }
     return [...out];
-  }, [items, index]);
+  }, [groups, index]);
   const isSpam = useSpamFlags(unknownNumbers);
 
   // The same from one drawing to the next, so that rows already on screen are left alone.
@@ -185,138 +201,195 @@ export function RecentsScreen({missedReq = 0}: {missedReq?: number}) {
     [index, contactUI],
   );
 
-  const doDelete = async (g: CallGroup) => {
-    const ok = await Native.deleteCallLog(g.ids);
+  const toggle = useCallback((g: CallGroup) => {
+    setPicked(was => {
+      const next = new Set(was);
+      if (!next.delete(g.latest.id)) next.add(g.latest.id);
+      return next;
+    });
+  }, []);
+
+  const doDelete = async (list: CallGroup[]) => {
+    const ok = await Native.deleteCallLog(list.flatMap(g => g.ids));
     toast(ok ? 'Deleted from Recents' : 'Allow call-log access in app settings to delete calls.');
-    if (ok) reload();
+    if (ok) {
+      setPicked(null);
+      reload();
+    }
   };
-  const remove = async (g: CallGroup) => {
-    if ((await Native.hasPermission(P.WRITE_CALL_LOG)) || (await ask(P.WRITE_CALL_LOG))) await doDelete(g);
-    else needs.run(() => doDelete(g));
+  const remove = async (list: CallGroup[]) => {
+    if ((await Native.hasPermission(P.WRITE_CALL_LOG)) || (await ask(P.WRITE_CALL_LOG))) await doDelete(list);
+    else needs.run(() => doDelete(list));
   };
 
+  const view = (classic: number) => ({checked: get('calls_view') === classic, onPress: () => set('calls_view', classic)});
+  const menuActions: SheetAction[] = [
+    ...FILTERS.map((f, i) => ({label: f.label, icon: f.icon, checked: filter === i, onPress: () => swap(() => setFilter(i))})),
+    {label: 'Unified', icon: 'grid', divider: true, ...view(0)},
+    {label: 'Classic', icon: 'filter', ...view(1)},
+  ];
+
+  const now = FILTERS[filter];
+  const going = del?.reduce((n, g) => n + g.count, 0) ?? 0;
+  const since = Number(get('missed_seen')) || Number.MAX_SAFE_INTEGER;
+  const rowCalls = get('row_calls') === true;
   const header = (
     <View>
-      <SearchField value={query} onChange={setQuery} placeholder="Search" inputRef={searchRef} style={{marginHorizontal: 16, marginTop: 6}} />
-      <ScrollView {...SOFT_SCROLL} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{paddingHorizontal: 16, paddingVertical: 12, gap: 8}}>
-        {FILTERS.map((f, i) => (
-          <Chip
-            key={f}
-            label={f}
-            icon={i === 1 ? 'missed' : i === 2 ? 'person' : undefined}
-            count={i === 1 && missedCount > 0 ? missedCount : undefined}
-            selected={filter === i}
-            onPress={() => swap(() => setFilter(i))}
-          />
-        ))}
-      </ScrollView>
-      <Folding open={!query && filter === 0 && today.calls > 0}><TodayCard t={t} {...today} /></Folding>
+      {together ? null : <LargeTitle title={filter ? now.label : 'Recents'} />}
+      {together && filter === 0 ? <FavouriteRow favs={fav.favs} editing={editing} onAdd={fav.add} onRemove={fav.remove} onMenu={fav.openMenu} /> : null}
+      {filter === 0 && (together || today.calls > 0) ? (
+        <Heading
+          title={together ? 'Recents' : 'Today'}
+          style={together ? undefined : {paddingTop: 2}}
+          right={
+            today.calls > 0 ? (
+              <Tap onPress={() => setOpenDay(o => !o)} accessibilityRole="button" accessibilityState={{expanded: openDay}} accessibilityLabel={`Today: ${today.calls} calls, ${today.missed} missed`} style={{flexDirection: 'row', alignItems: 'center', height: 32}}>
+                <Text style={{color: t.sub, fontSize: 15, marginRight: 4}}>{`${together ? 'Today ' : ''}${today.calls} ${today.calls === 1 ? 'call' : 'calls'}${today.talk > 59 ? ` · ${formatMinutes(today.talk)}` : ''}`}</Text>
+                <Icon name={openDay ? 'chevronUp' : 'chevronDown'} size={14} color={t.sub} strokeWidth={2.8} />
+              </Tap>
+            ) : undefined
+          }
+        />
+      ) : null}
+      <Folding open={openDay && filter === 0 && today.calls > 0}><TodayCard t={t} {...today} /></Folding>
     </View>
   );
 
   return (
     <View style={{flex: 1}}>
       {!perm.granted ? (
-        <PermissionCard title="Allow call-log access" body="Dialer needs permission to show your recent calls. It never leaves your phone." blocked={perm.blocked} onPress={perm.request} />
+        <View style={{paddingTop: room + TOP_BAR}}>
+          <PermissionCard title="Allow call-log access" body="Dialer needs permission to show your recent calls. It never leaves your phone." blocked={perm.blocked} onPress={perm.request} />
+        </View>
       ) : (
-        <FlatList {...SOFT_SCROLL}
+        <FlatList
+          {...SOFT_SCROLL}
           {...LIST_PERF}
           ref={listRef}
-          data={items}
-          keyboardShouldPersistTaps="handled"
-          onScroll={onScroll}
+          data={groups}
+          extraData={picked}
+          onScroll={e => {
+            see(e.nativeEvent.contentOffset.y);
+            onScroll?.(e);
+          }}
           scrollEventThrottle={32}
           ListHeaderComponent={header}
-          ListEmptyComponent={
-            !ready ? undefined : <Empty
-              icon={filter === 1 ? 'missed' : filter === 3 ? 'record' : 'clock'}
-              title={query ? 'No Results' : filter === 1 ? 'No Missed Calls' : filter === 2 ? 'No Unknown Callers' : filter === 3 ? 'No Recorded Calls' : 'No Recents'}
-              text={query ? `Nothing matches "${query.trim()}".` : filter === 3 ? 'Calls you record appear here.' : 'Calls you make and receive appear here.'}
-            />
-          }
-          contentContainerStyle={{paddingBottom: BAR_SPACE}}
-          keyExtractor={r => (r.kind === 'header' ? `h-${r.bucket}` : `g-${r.group.latest.id}`)}
-          renderItem={({item}) => (
+          ListEmptyComponent={!ready ? undefined : <Empty icon={now.sign} title={now.none} text={now.text} />}
+          contentContainerStyle={{paddingTop: room + TOP_BAR, paddingBottom: barSpace}}
+          keyExtractor={g => `g-${g.latest.id}`}
+          renderItem={({item: g}) => (
             <Animated.View style={{opacity: seen}}>
-              {item.kind === 'header' ? (
-                <Text style={{color: t.text, fontSize: 20, fontWeight: '700', marginHorizontal: 20, marginTop: 14, marginBottom: 8}} accessibilityRole="header">
-                  {HEADERS[item.bucket]}
-                </Text>
-              ) : (
-                <CallRow
-                  t={t}
-                  g={item.group}
-                  first={item.first}
-                  last={item.last}
-                  who={resolve(item.group.latest, index)}
-                  spam={isSpam(item.group.latest.number)}
-                  onCall={call}
-                  onInfo={info}
-                  onMenu={setMenu}
-                  onDelete={setDel}
-                />
-              )}
+              <CallRow
+                t={t}
+                g={g}
+                who={resolve(g.latest, index)}
+                spam={isSpam(g.latest.number)}
+                fresh={isMissed(g.latest.type) && g.latest.date > since}
+                chosen={picked ? picked.has(g.latest.id) : null}
+                rowCalls={rowCalls}
+                aside={aside}
+                onCall={call}
+                onInfo={info}
+                onMenu={setMenu}
+                onDelete={one => setDel([one])}
+                onToggle={toggle}
+              />
             </Animated.View>
           )}
         />
       )}
-      <CallMenu group={menu} onClose={() => setMenu(null)} onInfo={info} onDelete={setDel} onBlock={n => needs.run(async () => toast((await Native.block(n)) ? 'Number blocked' : "Couldn't block that number."))} />
+      <TopBar
+        room={room}
+        color={t.bg}
+        title={editing ? (picked.size ? `${picked.size} Selected` : 'Select Calls') : filter ? now.label : together ? 'Calls' : 'Recents'}
+        shown={together || under || editing}
+        left={editing ? <IconBtn filled icon="check" label="Done" onPress={() => setPicked(null)} /> : groups.length > 0 && perm.granted ? <GlassWord label="Edit" onPress={() => setPicked(new Set())} /> : undefined}
+        right={
+          editing ? undefined : (
+            <GlassTools>
+              <IconBtn icon="settings" label="Settings" box={40} size={21} onPress={() => onSettings?.()} />
+              <View style={filter ? {backgroundColor: t.primary, borderRadius: 19} : undefined}>
+                <IconBtn icon="filter" label={`Filter, now ${now.label}`} box={38} size={22} color={filter ? t.onPrimary : undefined} onPress={() => setChoosing(true)} />
+              </View>
+            </GlassTools>
+          )
+        }
+      />
+      <DropMenu visible={choosing} onClose={() => setChoosing(false)} top={room + 4} actions={menuActions} />
+      <Fading shown={editing} style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: barSpace, paddingHorizontal: 20, paddingBottom: foot + 10, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between'}}>
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}><Grad from={`${t.bg}00`} mid={`${t.bg}B3`} to={t.bg} /></View>
+        <GlassWord
+          label={picked?.size === groups.length ? 'Deselect All' : 'Select All'}
+          onPress={() => setPicked(was => (was?.size === groups.length ? new Set() : new Set(groups.map(g => g.latest.id))))}
+        />
+        <View style={{opacity: picked?.size ? 1 : 0.45}} pointerEvents={picked?.size ? 'auto' : 'none'}>
+          <GlassWord label="Delete" strong color={t.red} onPress={() => setDel(groups.filter(g => picked?.has(g.latest.id)))} />
+        </View>
+      </Fading>
+      <CallMenu group={menu} onClose={() => setMenu(null)} onInfo={info} onDelete={g => setDel([g])} onBlock={n => needs.run(async () => toast((await Native.block(n)) ? 'Number blocked' : "Couldn't block that number."))} />
       <Confirm
         visible={del !== null}
-        title={del && del.count > 1 ? `Delete these ${del.count} calls?` : 'Delete this call?'}
-        message="They're removed from your call history."
+        title={going > 1 ? `Delete these ${going} calls?` : 'Delete this call?'}
+        message={going > 1 ? "They're removed from your call history." : "It's removed from your call history."}
         confirm="Delete"
         destructive
         onCancel={() => setDel(null)}
         onConfirm={() => {
-          const g = del;
+          const list = del;
           setDel(null);
-          if (g) remove(g);
+          if (list) remove(list);
         }}
       />
+      {fav.overlays}
       {needs.dialog}
     </View>
   );
 }
 
-/** Today at a glance: talk time big, calls and missed under it, and talk time by hour as bars. */
+/** "24 min", "1 h 5 min". */
+function formatMinutes(sec: number) {
+  const min = Math.round(sec / 60);
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
+}
+
+/** Today at a glance: talk time, calls and missed ones, and when in the day was talked, as bars. */
 function TodayCard({t, calls, missed, talk, hours}: {t: Palette; calls: number; missed: number; talk: number; hours: number[]}) {
   const now = new Date().getHours();
   const max = Math.max(1, ...hours.slice(0, now + 1));
-  const big = talk >= 3600 ? `${Math.floor(talk / 3600)}h` : talk >= 60 ? `${Math.floor(talk / 60)}` : `${talk}`;
-  const unit = talk >= 3600 ? `${Math.floor((talk % 3600) / 60)}m` : talk >= 60 ? 'm' : 's';
+  const facts: [string, string, string?][] = [[formatMinutes(talk), 'talk time'], [String(calls), calls === 1 ? 'call' : 'calls'], [String(missed), 'missed', missed ? t.red : undefined]];
   return (
-    <Glass radius={26} style={{marginHorizontal: 16, marginBottom: 4, padding: 16, flexDirection: 'row', alignItems: 'flex-end'}} accessible accessibilityLabel={`Today: ${calls} calls, ${missed} missed, talk time ${formatDuration(talk)}`}>
-      <View>
-        <Text style={{color: t.sub, fontSize: 13, fontWeight: '700', letterSpacing: 1}}>TODAY</Text>
-        <View style={{flexDirection: 'row', alignItems: 'flex-end'}}>
-          <Text style={{color: t.text, fontSize: 40, fontWeight: '800', letterSpacing: -1.2, fontVariant: ['tabular-nums']}}>{big}</Text>
-          <Text style={{color: t.sub, fontSize: 18, fontWeight: '600', marginBottom: 7, marginLeft: 2}}>{unit}</Text>
-        </View>
-        <Text style={{color: t.sub, fontSize: 13}}>
-          {`${calls} ${calls === 1 ? 'call' : 'calls'}`}
-          {missed > 0 ? <Text style={{color: t.red, fontWeight: '600'}}>{` · ${missed} missed`}</Text> : null}
-        </Text>
-      </View>
-      <View style={{flex: 1, height: 52, flexDirection: 'row', alignItems: 'flex-end', marginLeft: 18}}>
-        {hours.map((v, h) => (
-          <View key={h} style={{flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%'}}>
-            <View style={{width: 3.5, borderRadius: 2, height: Math.max(3, (v / max) * 52), backgroundColor: h === now ? t.primary : t.dark ? 'rgba(255,255,255,0.22)' : 'rgba(80,90,150,0.28)', opacity: h > now ? 0.35 : 1}} />
+    <View style={{marginHorizontal: 20, marginTop: 4, marginBottom: 10, padding: 18, borderRadius: 26, backgroundColor: t.dark ? t.card : t.round}} accessible accessibilityLabel={`Today: ${calls} calls, ${missed} missed, talk time ${formatDuration(talk)}`}>
+      <View style={{flexDirection: 'row'}}>
+        {facts.map(([value, name, color]) => (
+          <View key={name} style={{flex: 1}}>
+            <Text style={{color: color ?? t.text, fontSize: 22, fontWeight: '700', letterSpacing: -0.4, fontVariant: ['tabular-nums']}}>{value}</Text>
+            <Text style={{color: t.sub, fontSize: 13.5}}>{name}</Text>
           </View>
         ))}
       </View>
-    </Glass>
+      <View style={{height: 46, flexDirection: 'row', alignItems: 'flex-end', marginTop: 16}}>
+        {hours.map((v, h) => (
+          <View key={h} style={{flex: 1, alignItems: 'center'}}>
+            <View style={{width: 5, borderRadius: 2.5, height: Math.max(5, (v / max) * 46), backgroundColor: v ? t.green : t.fillStrong, opacity: h > now ? 0.5 : 1}} />
+          </View>
+        ))}
+      </View>
+      <View style={{flexDirection: 'row', justifyContent: 'space-between', marginTop: 6}}>
+        {['12 am', '6 am', '12 pm', '6 pm', ' '].map(x => <Text key={x} style={{color: t.sub, fontSize: 12}}>{x}</Text>)}
+      </View>
+    </View>
   );
 }
 
 const CallRow = memo(CallRowBase, (a, b) =>
-  a.t === b.t && a.g === b.g && a.first === b.first && a.last === b.last && a.spam === b.spam && a.who.title === b.who.title && a.who.name === b.who.name && a.who.photo === b.who.photo && a.who.contactId === b.who.contactId && a.onCall === b.onCall && a.onInfo === b.onInfo);
+  a.t === b.t && a.g === b.g && a.spam === b.spam && a.fresh === b.fresh && a.chosen === b.chosen && a.rowCalls === b.rowCalls && a.who.title === b.who.title && a.who.name === b.who.name && a.who.photo === b.who.photo && a.who.contactId === b.who.contactId && a.onCall === b.onCall && a.onInfo === b.onInfo);
 
+/** One caller: who, which way and when, and a button to call. `chosen`: whether it is ticked, while several are chosen. */
 function CallRowBase({
-  t, g, first, last, who, spam, onCall, onInfo, onMenu, onDelete,
+  t, g, who, spam, fresh, chosen, rowCalls, aside, onCall, onInfo, onMenu, onDelete, onToggle,
 }: {
-  t: Palette; g: CallGroup; first: boolean; last: boolean; who: Who; spam: boolean;
-  onCall: (n: string) => void; onInfo: (g: CallGroup) => void; onMenu: (g: CallGroup) => void; onDelete: (g: CallGroup) => void;
+  t: Palette; g: CallGroup; who: Who; spam: boolean; fresh: boolean; chosen: boolean | null; rowCalls: boolean; aside: Animated.Value;
+  onCall: (n: string) => void; onInfo: (g: CallGroup) => void; onMenu: (g: CallGroup) => void; onDelete: (g: CallGroup) => void; onToggle: (g: CallGroup) => void;
 }) {
   const c = g.latest;
   const missed = isMissed(c.type);
@@ -324,46 +397,77 @@ function CallRowBase({
   const info = has && !who.name ? describeNumber(c.number) : null;
   const place = info && info.kind !== 'unknown' ? info.label : null;
   const title = who.title + (g.count > 1 ? ` (${g.count})` : '');
-  const line = who.name && has ? formatNumber(c.number) : !who.name && spam ? 'Suspected spam' : place;
+  const line = who.name && has ? formatNumber(c.number) : !who.name && spam ? 'Suspected Spam' : place;
+  const choosing = chosen !== null;
   return (
-    <View
-      style={{
-        marginHorizontal: 16, overflow: 'hidden', backgroundColor: t.solid,
-        borderTopLeftRadius: first ? 22 : 0, borderTopRightRadius: first ? 22 : 0,
-        borderBottomLeftRadius: last ? 22 : 0, borderBottomRightRadius: last ? 22 : 0,
-      }}>
-      <SwipeRow
-        enabled={has}
-        start={{icon: 'phoneFill', label: 'Call', color: t.green, onPress: () => onCall(c.number)}}
-        end={[
-          {icon: 'messageFill', label: 'Message', color: t.primary, onPress: () => Native.sendSms(c.number)},
-          {icon: 'trash', label: 'Delete', color: t.red, onPress: () => onDelete(g)},
-        ]}>
-        <Row
-          style={{backgroundColor: t.solid}}
-          onPress={() => (has ? onCall(c.number) : onInfo(g))}
-          onLongPress={() => onMenu(g)}
-          left={<Avatar name={who.name} uri={who.photo} size={44} ring={missed ? t.red : undefined} />}
-          label={[title, typeLabel(c.type), line, listTime(c.date)].filter(Boolean).join(', ')}
-          title={title}
-          titleColor={missed ? t.missed : undefined}
-          subtitle={
-            <View style={{flexDirection: 'row', alignItems: 'center', marginTop: 2}}>
-              <CallTypeIcon type={c.type} size={14} />
-              <Text style={{color: missed ? t.missed : !who.name && spam ? t.orange : t.sub, fontSize: 13.5, marginLeft: 4, flexShrink: 1}} numberOfLines={1}>
-                {line ?? typeLabel(c.type)}
-              </Text>
-            </View>
-          }
-          right={
-            <View style={{flexDirection: 'row', alignItems: 'center'}}>
-              <Text style={{color: t.sub, fontSize: 13.5, marginRight: 2}}>{listTime(c.date)}</Text>
-              <IconBtn icon="info" label={`Details for ${who.title}`} color={t.primary} size={22} onPress={() => onInfo(g)} />
-            </View>
-          }
-        />
-      </SwipeRow>
-      {!last ? <View style={{position: 'absolute', left: 72, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: t.line}} /> : null}
+    <SwipeRow
+      round
+      enabled={has && !choosing}
+      start={{icon: 'phoneFill', label: 'Call', color: t.green, onPress: () => onCall(c.number)}}
+      end={[
+        {icon: 'messageFill', label: 'Message', color: t.primary, onPress: () => Native.sendSms(c.number)},
+        {icon: 'trashFill', label: 'Delete', color: t.red, onPress: () => onDelete(g)},
+      ]}>
+      <View style={{backgroundColor: t.solid, overflow: 'hidden'}}>
+        <Animated.View style={{position: 'absolute', left: 20 - ASIDE, top: 0, bottom: 0, justifyContent: 'center', opacity: aside, transform: [{translateX: aside.interpolate({inputRange: [0, 1], outputRange: [0, ASIDE]})}]}}>
+          <Ring on={chosen === true} />
+        </Animated.View>
+        <Animated.View style={{transform: [{translateX: aside.interpolate({inputRange: [0, 1], outputRange: [0, ASIDE]})}]}}>
+          <Row
+            style={{minHeight: 71, paddingVertical: 10}}
+            role={choosing ? 'checkbox' : 'button'}
+            onPress={() => (choosing ? onToggle(g) : rowCalls && has ? onCall(c.number) : onInfo(g))}
+            onLongPress={choosing ? undefined : () => onMenu(g)}
+            left={<Avatar name={who.name} uri={who.photo} size={50} />}
+            label={[title, typeLabel(c.type), line, listTime(c.date)].filter(Boolean).join(', ')}
+            title={
+              <View style={{flexDirection: 'row', alignItems: 'center'}}>
+                {fresh ? <View style={{width: 10, height: 10, borderRadius: 5, backgroundColor: t.primary, marginRight: 6}} /> : null}
+                <Text numberOfLines={1} style={{flex: 1, color: missed ? t.missed : t.text, fontSize: 17, fontWeight: '600', letterSpacing: -0.2}}>{title}</Text>
+                <Text style={{color: t.sub, fontSize: 15, marginLeft: 8}}>{listTime(c.date)}</Text>
+              </View>
+            }
+            subtitle={
+              <View style={{flexDirection: 'row', alignItems: 'center', marginTop: 1}}>
+                <CallTypeIcon type={c.type} size={14} />
+                <Text style={{color: !who.name && spam ? t.orange : t.sub, fontSize: 15, marginLeft: 4, flexShrink: 1}} numberOfLines={1}>{line ?? typeLabel(c.type)}</Text>
+              </View>
+            }
+            right={
+              <Animated.View style={{marginLeft: 11, opacity: aside.interpolate({inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: 'clamp'})}} pointerEvents={choosing ? 'none' : 'auto'}>
+                {has && !rowCalls ? (
+                  <RoundSign icon="phoneFill" label={`Call ${who.title}`} onPress={() => onCall(c.number)} />
+                ) : (
+                  <IconBtn icon="info" label={`Details for ${who.title}`} color={t.primary} size={23} box={42} onPress={() => onInfo(g)} />
+                )}
+              </Animated.View>
+            }
+          />
+        </Animated.View>
+        <View style={{position: 'absolute', left: 82, right: 20, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: t.line}} />
+      </View>
+    </SwipeRow>
+  );
+}
+
+/** A blue sign on a round grey button, at the end of a row. */
+export function RoundSign({icon, label, onPress}: {icon: 'phoneFill' | 'messageFill'; label: string; onPress: () => void}) {
+  const t = useTheme();
+  return (
+    <Tap accessibilityRole="button" accessibilityLabel={label} onPress={onPress} scaleTo={0.88}>
+      <View style={{width: 42, height: 42, borderRadius: 21, backgroundColor: t.round, alignItems: 'center', justifyContent: 'center'}}>
+        <Icon name={icon} size={20} color={t.primary} />
+      </View>
+    </Tap>
+  );
+}
+
+/** The ring before a row that can be chosen, full and ticked once it is. */
+function Ring({on}: {on: boolean}) {
+  const t = useTheme();
+  return (
+    <View style={{width: 24, height: 24, borderRadius: 12, borderWidth: on ? 0 : 1.6, borderColor: t.faint, backgroundColor: on ? t.primary : 'transparent', alignItems: 'center', justifyContent: 'center'}}>
+      {on ? <Icon name="check" size={15} color={t.onPrimary} strokeWidth={3.4} /> : null}
     </View>
   );
 }
@@ -392,7 +496,7 @@ function CallMenu({
         {label: 'Message', icon: 'messageFill', onPress: () => Native.sendSms(c.number)},
         {label: 'Copy Number', icon: 'copy', onPress: () => Native.copyText(c.number).then(() => toast('Number copied')).catch(quiet)},
         who.contactId != null
-          ? {label: 'Open Contact', icon: 'person', onPress: () => onInfo(g), divider: true}
+          ? {label: 'Open Contact', icon: 'personCircle', onPress: () => onInfo(g), divider: true}
           : {label: 'Add to Contacts', icon: 'userPlus', onPress: () => contactUI.offerAdd(c.number), divider: true},
         {label: 'Report Spam & Block', icon: 'block', destructive: true, onPress: () => onBlock(c.number), divider: true},
         {
@@ -401,11 +505,11 @@ function CallMenu({
             Native.openUrl(spamReportUrl(c.number)).catch(quiet);
           },
         },
-        {label: 'Delete from Recents', icon: 'trash', destructive: true, onPress: () => onDelete(g)},
+        {label: 'Delete from Recents', icon: 'trashFill', destructive: true, onPress: () => onDelete(g)},
       ]
     : [
         {label: 'Details', icon: 'info', onPress: () => onInfo(g)},
-        {label: 'Delete from Recents', icon: 'trash', destructive: true, onPress: () => onDelete(g), divider: true},
+        {label: 'Delete from Recents', icon: 'trashFill', destructive: true, onPress: () => onDelete(g), divider: true},
       ];
   return (
     <ContextMenu
@@ -413,21 +517,9 @@ function CallMenu({
       onClose={onClose}
       actions={actions}
       preview={
-        <>
-        <View style={{flexDirection: 'row', alignItems: 'center', padding: 16}}>
-          <Avatar name={who.name} uri={who.photo} size={54} />
-          <View style={{flex: 1, marginLeft: 14}}>
-            <Text style={{color: t.text, fontSize: 18, fontWeight: '700'}} numberOfLines={1}>{who.title}</Text>
-            <View style={{flexDirection: 'row', alignItems: 'center', marginTop: 3}}>
-              <CallTypeIcon type={c.type} size={14} />
-              <Text style={{color: isMissed(c.type) ? t.red : t.sub, fontSize: 13.5, marginLeft: 4}} numberOfLines={1}>
-                {`${typeLabel(c.type)} · ${relativeTime(c.date)}${c.durationSec > 0 ? ` · ${formatDuration(c.durationSec)}` : ''}`}
-              </Text>
-            </View>
-          </View>
-        </View>
-        {has ? <HistoryStats t={t} number={c.number} /> : null}
-        </>
+        <PersonPreview name={who.title} uri={who.photo} line={`${typeLabel(c.type)} · ${relativeTime(c.date)}${c.durationSec > 0 ? ` · ${formatDuration(c.durationSec)}` : ''}`}>
+          {has ? <HistoryStats t={t} number={c.number} /> : null}
+        </PersonPreview>
       }
     />
   );
@@ -450,10 +542,10 @@ function HistoryStats({t, number}: {t: Palette; number: string}) {
   }, [recents, number]);
   const cells: [string, string][] = [[String(h.calls), 'calls'], [h.talk > 0 ? formatDuration(h.talk) : '0s', 'talk time'], [String(h.missed), 'missed']];
   return (
-    <View style={{flexDirection: 'row', paddingHorizontal: 12, paddingBottom: 14, gap: 8}}>
+    <View style={{flexDirection: 'row', paddingHorizontal: 16, paddingBottom: 16, gap: 8}}>
       {cells.map(([v, l]) => (
-        <View key={l} style={{flex: 1, backgroundColor: t.fill, borderRadius: 14, paddingVertical: 8, alignItems: 'center'}}>
-          <Text style={{color: l === 'missed' && h.missed > 0 ? t.red : t.text, fontSize: 17, fontWeight: '800'}}>{v}</Text>
+        <View key={l} style={{flex: 1, backgroundColor: t.sheetCard, borderRadius: 18, paddingVertical: 9, alignItems: 'center'}}>
+          <Text style={{color: l === 'missed' && h.missed > 0 ? t.red : t.text, fontSize: 17, fontWeight: '600'}}>{v}</Text>
           <Text style={{color: t.sub, fontSize: 13, marginTop: 1}}>{l}</Text>
         </View>
       ))}

@@ -15,6 +15,8 @@ export interface SwipeAction {
 }
 
 const BUTTON = 78;
+/** How tall a round button is. */
+const PILL = 54;
 
 // Only one row stays open at a time, like iOS Mail.
 let openRow: {close: () => void} | null = null;
@@ -105,7 +107,17 @@ export function SwipeRow({
   if (!enabled) return <>{children}</>;
   return (
     <View style={{borderRadius: radius, overflow: 'hidden'}}>
-      {armed && start ? (
+      {armed && start && round ? (
+        // A drop that follows the row: round at both ends, and as long as the way the finger has gone.
+        <View pointerEvents="none" style={{position: 'absolute', top: 0, bottom: 0, left: 12, right: 12, justifyContent: 'center'}}>
+          <View style={{height: PILL, borderRadius: PILL / 2, overflow: 'hidden', justifyContent: 'center'}}>
+            <Animated.View style={{position: 'absolute', top: 0, bottom: 0, left: 0, width: width - 24, borderRadius: PILL / 2, backgroundColor: start.color, transform: [{translateX: x.interpolate({inputRange: [0, width], outputRange: [-width, 0]})}]}} />
+            <Animated.View style={{width: 68, alignItems: 'center', opacity: x.interpolate({inputRange: [30, 76], outputRange: [0, 1], extrapolate: 'clamp'}), transform: [{scale: x.interpolate({inputRange: [30, 84, 160], outputRange: [0.5, 1, 1.15], extrapolate: 'clamp'})}]}}>
+              {typeof start.icon === 'string' ? <Icon name={start.icon} size={24} color="#fff" /> : start.icon}
+            </Animated.View>
+          </View>
+        </View>
+      ) : armed && start ? (
         <Animated.View
           style={{
             position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: start.color, justifyContent: 'center', paddingLeft: 26,
@@ -132,7 +144,7 @@ export function SwipeRow({
                 row.current!.close();
                 a.onPress();
               }}
-              style={[{flex: 1, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center', borderRadius: 0}, round && {marginVertical: 12, marginHorizontal: 5, borderRadius: 27, maxHeight: 54, alignSelf: 'center'}]}>
+              style={[{flex: 1, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center', borderRadius: 0}, round && {marginHorizontal: 5, borderRadius: PILL / 2, height: PILL, alignSelf: 'center'}]}>
               {typeof a.icon === 'string' ? <Icon name={a.icon} size={round ? 24 : 22} color="#fff" /> : a.icon}
               {round ? null : <Text style={{color: '#fff', fontSize: 13, fontWeight: '600', marginTop: 3}}>{a.label}</Text>}
             </Pressable>

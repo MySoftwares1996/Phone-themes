@@ -95,7 +95,7 @@ test('from the top after a call that came meanwhile, and after a long while; els
   jest.useRealTimers();
 });
 
-test('each call is read aloud with its kind, for people with a name too; the ring of a missed one moves no name', async () => {
+test('each call is read aloud with its kind, for people with a name too', async () => {
   jest.useFakeTimers({ now: new Date(2027, 0, 1, 12).getTime() });
   jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(true);
   jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(() => {});
@@ -110,9 +110,6 @@ test('each call is read aloud with its kind, for people with a name too; the rin
   expect(rows[0]).toMatch(/^Asha Rao, Incoming, \+91 .*, 11:59/);
   expect(rows[1]).toMatch(/^Ravi Kumar, Missed, \+91 .*, 11:58/);
   expect(rows[2]).toMatch(/^\+91 .*, Missed, India · Mobile, 11:57/);
-  // As wide as a picture without a ring: what the ring adds, its margin takes back.
-  const ring = tree.root.findAll((n) => n.props.style?.borderWidth === 2 && n.props.style?.padding === 2)[0].props.style;
-  expect(ring.margin).toBe(-(ring.borderWidth + ring.padding));
   act(() => tree.unmount());
   jest.useRealTimers();
 });

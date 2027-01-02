@@ -3,7 +3,6 @@ import { SOFT_SCROLL } from '../../design/softScroll';
 import {ContactCtx, ContactRoute, ContactUI} from './context';
 import {Animated, Easing, FlatList, StyleSheet, View, useWindowDimensions} from 'react-native';
 import {ActionSheet, Avatar, Row, SearchField, Sheet} from '../components/ui';
-import {Aurora} from '../components/glass';
 import {useData} from '../data';
 import {Native, onBack} from '../native';
 import {useTheme} from '../theme';
@@ -107,10 +106,10 @@ export function ContactUIProvider({children, pages = true, covered = false}: {ch
           {label: 'Create New Contact', icon: 'userPlus', onPress: () => offer && push({kind: 'new', number: offer})},
           {
             label: 'Add to Existing Contact',
-            icon: 'user',
+            icon: 'personCircle',
             onPress: () => {
               const n = offer;
-              if (n) setPicker({title: 'Add to contact', onPick: person => push({kind: 'edit', contactId: person.contactId, addNumber: n})});
+              if (n) setPicker({title: 'Add to Contact', onPick: person => push({kind: 'edit', contactId: person.contactId, addNumber: n})});
             },
           },
         ]}
@@ -133,18 +132,17 @@ export function ContactUIProvider({children, pages = true, covered = false}: {ch
 function PageFrame({children, closing, hidden, onGone}: {children: React.ReactNode; closing: boolean; hidden: boolean; onGone: () => void}) {
   const t = useTheme();
   const {width} = useWindowDimensions();
-  const x = useRef(new Animated.Value(width)).current;
+  const x = useRef(new Animated.Value(width + 30)).current;
   useEffect(() => {
     Animated.timing(x, {toValue: 0, duration: lasting(motion.enter), easing: glide, useNativeDriver: true}).start();
   }, [x]);
   useEffect(() => {
-    if (closing) Animated.timing(x, {toValue: width, duration: lasting(200), easing: Easing.in(Easing.cubic), useNativeDriver: true}).start(() => onGone());
+    if (closing) Animated.timing(x, {toValue: width + 30, duration: lasting(220), easing: Easing.in(Easing.cubic), useNativeDriver: true}).start(() => onGone());
     // onGone is stable per page
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [closing]);
   return (
-    <Animated.View pointerEvents={closing ? 'none' : 'auto'} style={[StyleSheet.absoluteFill, {backgroundColor: t.bg, transform: [{translateX: x}]}, hidden && {display: 'none'}]}>
-      <Aurora />
+    <Animated.View pointerEvents={closing ? 'none' : 'auto'} style={[StyleSheet.absoluteFill, {backgroundColor: t.bg, boxShadow: '0px 0px 30px rgba(0,0,0,0.12)', transform: [{translateX: x}]}, hidden && {display: 'none'}]}>
       {children}
     </Animated.View>
   );
@@ -174,7 +172,7 @@ function ContactPicker({visible, title, onClose, onPick}: {visible: boolean; tit
 
   return (
     <Sheet visible={visible} onClose={onClose} title={title} scroll={false}>
-      <SearchField value={query} onChange={setQuery} placeholder="Search contacts" style={{marginHorizontal: 12}} />
+      <SearchField value={query} onChange={setQuery} placeholder="Search contacts" style={{marginTop: 4}} />
       <FlatList {...SOFT_SCROLL}
         style={{height: height * 0.62}}
         data={list}
@@ -184,7 +182,7 @@ function ContactPicker({visible, title, onClose, onPick}: {visible: boolean; tit
         renderItem={({item}) => (
           <Row
             onPress={() => onPick(item)}
-            left={<Avatar name={item.name} uri={item.photoUri} size={40} />}
+            left={<Avatar name={item.name} uri={item.photoUri} size={42} />}
             title={item.name}
             subtitle={item.numbers[0] ? formatNumber(item.numbers[0]) : undefined}
           />

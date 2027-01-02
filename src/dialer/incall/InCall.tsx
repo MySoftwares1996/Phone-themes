@@ -1,30 +1,31 @@
 import {useEffect, useRef, useState} from 'react';
-import {View, useWindowDimensions} from 'react-native';
+import {View} from 'react-native';
 import {Text, TextInput} from '../../design/systemFont';
 import {LauncherKit} from '../../../modules/launcher-kit';
 import {closeCallScreen, pageWasShown, recordingSince, showsPage, useCallState} from '../calls';
 import {CALL_STATE, CallUi, EndedCall, Native, ROUTE, quiet, onBack} from '../native';
 import {P, ask} from '../permissions';
 import {getPref, loadPrefs, setPref} from '../prefs';
-import {DARK, ForcedTheme} from '../theme';
+import {CALL, DARK, ForcedTheme} from '../theme';
 import {toast} from '../toast';
-import {formatNumber, isBlankNumber} from '../logic/dial';
-import {initialsOf, nameAndPlace} from '../logic/contactForm';
+import {isBlankNumber} from '../logic/dial';
 import {Icon, IconName} from '../components/Icon';
 import {Tap} from '../components/Tap';
-import {useTopInset} from '../components/insets';
-import {ActionSheet, Confirm, Grad, RoundBtn, Sheet} from '../components/ui';
+import {useFoot, useTopInset} from '../components/insets';
+import {ActionSheet, Avatar, Button, Confirm, DropMenu, Group, RoundBtn, Sheet, SheetAction} from '../components/ui';
 import {BarWords} from '../../design/BarWords';
-import {CRYSTAL} from '../../design/crystal';
 import {Appear} from '../../design/Appear';
 import {ContactUIProvider} from '../contacts/ContactUI';
-import {ON, INK, DIM, Elapsed, Caller, Capsule, PictureRoom, Pulse, capText, useCallSizes, endCall, simName, FACE, LINE, useTowardsPill} from './shared';
+import {ON, INK, DIM, Elapsed, Capsule, Face, Words, capText, lineText, useCallSizes, endCall, LINE, useTowardsPill} from './shared';
 import {Ringing} from './Ringing';
 import {Ended} from './Ended';
 
 /** An empty call screen closes itself after so long; after Call Back only once the new call must have come. */
 const EMPTY_MS = 600;
 const AGAIN_MS = 4000;
+
+/** What waits, here and in the pill. */
+const AMBER = '#FFD54A';
 
 const KEY_LETTERS: Record<string, string> = {'1': '', '2': 'ABC', '3': 'DEF', '4': 'GHI', '5': 'JKL', '6': 'MNO', '7': 'PQRS', '8': 'TUV', '9': 'WXYZ', '*': '', '0': '+', '#': ''};
 
@@ -35,7 +36,9 @@ export default function InCallRoot() {
     <View style={{flex: 1}}>
       <ForcedTheme.Provider value={DARK}>
         <ContactUIProvider pages={false} covered={ui !== null}>
-          <CallScreen />
+          <ForcedTheme.Provider value={CALL}>
+            <CallScreen />
+          </ForcedTheme.Provider>
         </ContactUIProvider>
       </ForcedTheme.Provider>
     </View>
@@ -113,18 +116,18 @@ function routeName(r: number) {
   return r === ROUTE.SPEAKER ? 'Speaker' : r === ROUTE.BLUETOOTH ? 'Bluetooth' : r === ROUTE.WIRED ? 'Headphones' : 'Phone';
 }
 function routeIcon(r: number): IconName {
-  return r === ROUTE.BLUETOOTH ? 'bluetooth' : r === ROUTE.WIRED ? 'headset' : 'speaker';
+  return r === ROUTE.BLUETOOTH ? 'bluetooth' : r === ROUTE.WIRED ? 'headset' : 'speakerFill';
 }
 
 function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audioRoute: number; audioMask: number; muted: boolean; recording: boolean}) {
   const sizes = useCallSizes();
-  const landscape = sizes.side;
-  const {height} = useWindowDimensions();
+  const foot = useFoot();
   const [pad, setPad] = useState(false);
   const [digits, setDigits] = useState('');
   const [routes, setRoutes] = useState(false);
   const [consent, setConsent] = useState(false);
   const [people, setPeople] = useState(false);
+  const [more, setMore] = useState(false);
 
   // Android Back hides the call keypad first, like the Hide button.
   useEffect(() => {
@@ -137,27 +140,20 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
   }, [pad]);
 
   const active = ui.state === CALL_STATE.ACTIVE;
+  const held = ui.state === CALL_STATE.HOLDING;
+  const waits = ui.state === CALL_STATE.DIALING || ui.state === CALL_STATE.CONNECTING;
   const hasExtraRoutes = (audioMask & (ROUTE.BLUETOOTH | ROUTE.WIRED)) !== 0;
-  const line =
-    ui.state === CALL_STATE.DIALING || ui.state === CALL_STATE.CONNECTING ? (
-      <Capsule dot={DARK.green}><Text style={capText}>{ui.simLabel ? `Calling… · ${simName(ui.simLabel)}` : 'Calling…'}</Text></Capsule>
-    ) : ui.state === CALL_STATE.HOLDING ? (
-      <Capsule dot="#FFD54A"><Text style={capText}>On Hold</Text></Capsule>
-    ) : ui.state === CALL_STATE.DISCONNECTING || ui.state === CALL_STATE.DISCONNECTED ? (
-      <Text style={{color: DIM, fontSize: 16}}>Ending…</Text>
-    ) : (
-      <View style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6}}>
-        <Capsule dot={DARK.green}>{ui.connectTimeMs > 0 ? <View nativeID={LINE} collapsable={false}><Elapsed since={ui.connectTimeMs} style={capText} /></View> : <Text style={capText}>Connected</Text>}</Capsule>
-        {recording ? <Capsule dot={DARK.red}><Text style={capText}>Recording</Text></Capsule> : null}
-        {audioRoute !== ROUTE.EARPIECE ? (
-          <Capsule>
-            <Icon name={routeIcon(audioRoute)} size={14} color={INK} />
-            <Text style={[capText, {marginLeft: 6}]}>{routeName(audioRoute)}</Text>
-          </Capsule>
-        ) : null}
-        {ui.simLabel ? <Capsule><Text style={capText}>{simName(ui.simLabel)}</Text></Capsule> : null}
-      </View>
-    );
+  const line = waits ? (
+    <Text style={lineText}>Calling…</Text>
+  ) : held ? (
+    <Text style={[lineText, {color: AMBER}]}>On Hold</Text>
+  ) : ui.state === CALL_STATE.DISCONNECTING || ui.state === CALL_STATE.DISCONNECTED ? (
+    <Text style={lineText}>Ending…</Text>
+  ) : ui.connectTimeMs > 0 ? (
+    <View nativeID={LINE} collapsable={false}><Elapsed since={ui.connectTimeMs} style={lineText} /></View>
+  ) : (
+    <Text style={lineText}>Connected</Text>
+  );
 
   const [recStart, setRecStart] = useState(() => Date.now());
   useEffect(() => {
@@ -205,14 +201,12 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
     if (getPref('ask_record') || !getPref('consent')) setConsent(true);
     else startRec();
   };
+  const hold = () => void Native.toggleHold().catch(quiet);
+  const merge = () => void Native.merge().catch(quiet);
+  const swap = () => void Native.swap().catch(quiet);
 
-  const btn = (icon: IconName, label: string, onPress: () => void, opts: {on?: boolean; disabled?: boolean} = {}) => (
-    <View style={{width: sizes.place, alignItems: 'center', marginVertical: sizes.air}}>
-      <RoundBtn icon={icon} label={label} size={sizes.circle} tone="crystal" active={opts.on} activeTone="white" disabled={opts.disabled} captionColor={INK} onPress={onPress} />
-    </View>
-  );
   const [noteOpen, setNoteOpen] = useState(false);
-  const up = useTowardsPill(routes || consent || people || noteOpen);
+  const up = useTowardsPill(routes || consent || people || noteOpen || more);
   const [noteText, setNoteText] = useState('');
   const noteKey = useRef(`note:${isBlankNumber(ui.number) ? 'private' : ui.number}:${Date.now()}`).current;
   const noteRef = useRef('');
@@ -225,36 +219,52 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
     noted.current = !!words;
   };
   useEffect(() => saveNote, []); // eslint-disable-line react-hooks/exhaustive-deps -- saves what was typed if the call ends first
+
+  const btn = (icon: IconName, label: string, onPress: () => void, opts: {on?: boolean; disabled?: boolean; read?: string; under?: React.ReactNode; color?: string} = {}) => (
+    <View style={{width: sizes.place, alignItems: 'center', marginVertical: sizes.air}}>
+      <RoundBtn icon={icon} label={label} read={opts.read} under={opts.under} size={sizes.circle} signSize={0.44} active={opts.on} iconColor={opts.color} disabled={opts.disabled} captionColor={INK} captionSize={14} onPress={onPress} />
+    </View>
+  );
+  // The button in the middle is the one wanted most just now; the others are behind "More".
+  const many = ui.callCount > 1 && !ui.isConference;
+  const middle = held && !many ? 'resume' : ui.canMerge ? 'merge' : ui.isConference ? 'people' : many ? 'swap' : 'record';
+  const canRecord = active || recording;
+  const recordBtn = btn('recordRing', 'Record', record, {
+    on: recording, disabled: !canRecord, read: recording ? 'Stop recording' : 'Record this call',
+    color: recording ? DARK.red : undefined, under: recording ? <Elapsed since={recStart} style={{fontSize: 14, fontWeight: '400'}} /> : undefined,
+  });
+  const menu: SheetAction[] = [
+    {label: 'Add Call', icon: 'addCall', disabled: !active, onPress: () => void Native.openKeypad().catch(quiet)},
+    ...(middle === 'resume' ? [] : [{label: held ? 'Resume' : 'Hold', icon: 'pauseFill' as const, disabled: !ui.canHold, onPress: hold}]),
+    ...(ui.canMerge && ui.callCount > 1 ? [{label: 'Swap Calls', icon: 'swap' as const, onPress: swap}] : []),
+    ...(middle !== 'people' && ui.isConference ? [{label: 'People', icon: 'people' as const, onPress: () => setPeople(true)}] : []),
+    ...(middle === 'record' ? [] : [{label: recording ? 'Stop Recording' : 'Record', icon: 'recordRing' as const, disabled: !canRecord, onPress: record}]),
+    {label: 'Call Note', icon: 'note', onPress: () => setNoteOpen(true)},
+  ];
   const controls = (
     <View style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', width: sizes.place * 3}}>
       {btn(routeIcon(audioRoute), hasExtraRoutes ? 'Audio' : 'Speaker', speaker, {on: speakerOn})}
-      {btn(mutedOn ? 'micOff' : 'mic', 'Mute', toggleMute, {on: mutedOn})}
-      {btn('keypad', 'Keypad', () => setPad(true))}
-      {btn('plus', 'Add call', () => Native.openKeypad().catch(quiet), {disabled: !active})}
-      {ui.canMerge
-        ? btn('merge', 'Merge', () => Native.merge().catch(quiet))
-        : ui.callCount > 1
-          ? btn('swap', 'Swap', () => Native.swap().catch(quiet))
-          : btn('pause', ui.state === CALL_STATE.HOLDING ? 'Resume' : 'Hold', () => Native.toggleHold().catch(quiet), {on: ui.state === CALL_STATE.HOLDING, disabled: !ui.canHold})}
-      {ui.isConference ? btn('people', 'People', () => setPeople(true)) : btn('note', 'Notes', () => setNoteOpen(true))}
-    </View>
-  );
-  const recordPill = (
-    <Tap onPress={record} accessibilityRole="button" accessibilityLabel={recording ? 'Stop recording' : 'Record this call'} style={{marginBottom: 2}}>
-      <View style={{flexDirection: 'row', alignItems: 'center', backgroundColor: recording ? 'rgba(255,59,48,0.14)' : 'rgba(255,255,255,0.10)', borderRadius: 16, height: 32, paddingHorizontal: 14}}>
-        <View style={{width: 8, height: 8, borderRadius: 4, backgroundColor: DARK.red, marginRight: 8}} />
-        {recording ? (
-          <Text style={{color: INK, fontSize: 13.5, fontWeight: '600'}}>Recording · <Elapsed since={recStart} style={{fontSize: 13.5}} /></Text>
-        ) : (
-          <Text style={{color: INK, fontSize: 13.5, fontWeight: '600'}}>Record</Text>
-        )}
+      {middle === 'resume'
+        ? btn('pauseFill', 'Resume', hold, {on: true, disabled: !ui.canHold})
+        : middle === 'merge'
+          ? btn('merge', 'Merge', merge)
+          : middle === 'people'
+            ? btn('people', 'People', () => setPeople(true))
+            : middle === 'swap'
+              ? btn('swap', 'Swap', swap)
+              : recordBtn}
+      {btn(mutedOn ? 'micOffFill' : 'micFill', 'Mute', toggleMute, {on: mutedOn})}
+      {btn('dots', 'More', () => setMore(true))}
+      <View style={{width: sizes.place, alignItems: 'center', marginVertical: sizes.air}}>
+        <RoundBtn icon="endFill" label="End" tone="red" size={sizes.circle} signSize={0.5} iconColor={ON} captionColor={INK} captionSize={14} onPress={() => endCall()} />
       </View>
-    </Tap>
+      {btn('grid', 'Keypad', () => setPad(true))}
+    </View>
   );
 
   const keySize = sizes.key;
   const keypad = (
-    <View style={{alignItems: 'center', marginBottom: 8}}>
+    <View style={{alignItems: 'center', marginBottom: 10}}>
       {[['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['*', '0', '#']].map(r => (
         <View key={r[0]} style={{flexDirection: 'row'}}>
           {r.map(d => (
@@ -268,9 +278,9 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
                 Native.sendDtmf(d).catch(quiet);
               }}
               style={{margin: sizes.keyAir}}>
-              <View style={{width: keySize, height: keySize, borderRadius: keySize / 2, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center'}}>
-                <Text style={{color: INK, fontSize: keySize * 0.42, lineHeight: keySize * 0.5}}>{d}</Text>
-                <Text style={{color: DIM, fontSize: 12, fontWeight: '700', letterSpacing: 1.8, lineHeight: 16, minHeight: 16}}>{KEY_LETTERS[d]}</Text>
+              <View style={{width: keySize, height: keySize, borderRadius: keySize / 2, backgroundColor: CALL.glassPlain, boxShadow: CALL.lift, alignItems: 'center', justifyContent: 'center'}}>
+                <Text style={{color: INK, fontSize: keySize * (d === '*' ? 0.56 : 0.42), lineHeight: keySize * 0.5, marginTop: d === '*' ? keySize * 0.1 : 0}}>{d}</Text>
+                {d === '*' || d === '#' ? null : <Text style={{color: INK, fontSize: 11, fontWeight: '600', letterSpacing: 1.8, lineHeight: 15, minHeight: 15, marginLeft: 1.8}}>{KEY_LETTERS[d]}</Text>}
               </View>
             </Tap>
           ))}
@@ -278,80 +288,66 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
       ))}
     </View>
   );
-  const end = <RoundBtn icon="endFill" label="End" tone="red" glow caption={false} size={sizes.end} iconColor={ON} onPress={() => endCall()} />;
 
-  const title = ui.isConference ? 'Conference Call' : ui.name ?? (isBlankNumber(ui.number) ? 'Private Number' : formatNumber(ui.number));
-  const [name, place] = nameAndPlace(title);
-  const short = height < 700;
-  const pic = short ? 84 : 110;
-  const ringing = !active && ui.state !== CALL_STATE.HOLDING;
-  const who = (
-    <View style={{alignItems: 'center', paddingHorizontal: 24, flexShrink: 1}}>
-      <PictureRoom size={pic} edge={20} style={{marginBottom: 8}}>
-        {is => (
-          <>
-            {ringing ? <Pulse size={is + 24} /> : null}
-            <View style={{position: 'absolute', width: is + 40, height: is + 40, borderRadius: (is + 40) / 2, backgroundColor: 'rgba(255,255,255,0.06)'}} />
-            <View style={{position: 'absolute', width: is + 20, height: is + 20, borderRadius: (is + 20) / 2, backgroundColor: 'rgba(255,255,255,0.12)'}} />
-            <View nativeID={FACE} collapsable={false} style={{width: is, height: is, borderRadius: is / 2, backgroundColor: '#F4F1FF', alignItems: 'center', justifyContent: 'center'}}>
-              {ui.isConference || !ui.name ? (
-                <Icon name={ui.isConference ? 'people' : 'person'} size={is * 0.46} color="#3A2F63" />
-              ) : (
-                <Text style={{color: '#3A2F63', fontSize: is * 0.36, fontWeight: '700'}}>{initialsOf(ui.name)}</Text>
-              )}
-            </View>
-          </>
-        )}
-      </PictureRoom>
-      <Text style={{color: INK, fontSize: short ? 28 : 34, fontWeight: '800', letterSpacing: -0.8, textAlign: 'center'}} numberOfLines={2} adjustsFontSizeToFit>{name}</Text>
-      {place ? <Text style={{color: INK, fontSize: 16, marginTop: 2, textAlign: 'center'}} numberOfLines={1}>{place}</Text> : null}
-      {ui.name && !isBlankNumber(ui.number) && !ui.isConference ? <Text style={{color: DIM, fontSize: 14, marginTop: 3}}>{formatNumber(ui.number)}</Text> : null}
-      <View style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 8}}>{line}</View>
-      {ui.heldLabel ? <Text style={{color: '#FFD54A', fontSize: 14, fontWeight: '600', marginTop: 8}}>{`On hold · ${ui.heldLabel}`}</Text> : null}
-    </View>
-  );
-  // The long red bar at the foot of the panel.
-  const endBar = (
-    <View style={{alignSelf: 'stretch', marginTop: sizes.air, paddingHorizontal: 10}}>
-      <Tap accessibilityRole="button" accessibilityLabel="End" onPress={() => endCall()} scaleTo={0.96}>
-        <View style={{height: sizes.bar, borderRadius: sizes.bar / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center'}}>
-          <Grad from="#FF7468" to="#E93A4E" />
-          <Text style={{color: ON, fontSize: 18, fontWeight: '700'}}>End call</Text>
+  const words = (
+    <Words ui={ui} line={line} large={sizes.side || sizes.low ? 28 : 34}>
+      {recording || (hasExtraRoutes && audioRoute !== ROUTE.EARPIECE) || ui.heldLabel ? (
+        <View style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 8}}>
+          {recording ? <Capsule dot={DARK.red}><Text style={capText}>Recording</Text></Capsule> : null}
+          {hasExtraRoutes && audioRoute !== ROUTE.EARPIECE ? (
+            <Capsule>
+              <Icon name={routeIcon(audioRoute)} size={14} color={INK} />
+              <Text style={[capText, {marginLeft: 6}]}>{routeName(audioRoute)}</Text>
+            </Capsule>
+          ) : null}
+          {ui.heldLabel ? (
+            <Tap accessibilityRole="button" accessibilityLabel={`${ui.heldLabel}, on hold. Swap`} onPress={swap} scaleTo={0.96}>
+              <Capsule dot={AMBER}><Text style={capText} numberOfLines={1}>{`${ui.heldLabel} · On Hold`}</Text></Capsule>
+            </Tap>
+          ) : null}
         </View>
-      </Tap>
-    </View>
+      ) : null}
+    </Words>
   );
   return (
-    <View {...up} style={{flex: 1, flexDirection: landscape ? 'row' : 'column'}}>
-      {/* The words never come closer to the buttons than this. */}
-      <View style={{flex: 1, justifyContent: 'center', paddingBottom: landscape || pad ? 0 : 12}}>
-        {pad ? <Caller ui={ui} line={line} digits={digits} /> : who}
+    <View {...up} style={{flex: 1, flexDirection: sizes.side ? 'row' : 'column'}}>
+      <View style={{flex: 1, alignItems: 'center', justifyContent: sizes.side ? 'center' : 'flex-start', paddingTop: sizes.side ? 0 : sizes.low ? 8 : 24}}>
+        {pad && digits ? (
+          <View style={{alignItems: 'center', alignSelf: 'stretch', paddingHorizontal: 24}}>
+            {line}
+            <Text style={{color: INK, fontSize: 36, fontWeight: '400', textAlign: 'center', letterSpacing: 0.5, marginTop: 2}} numberOfLines={1} ellipsizeMode="head" accessibilityLabel={`Typed ${digits}`}>{digits}</Text>
+          </View>
+        ) : (
+          words
+        )}
+        {pad ? null : (
+          <View style={sizes.side ? {flexShrink: 1, marginTop: 12} : {flex: 1, justifyContent: 'center', paddingVertical: 12}}>
+            <Face ui={ui} size={sizes.face} waits={waits} />
+          </View>
+        )}
       </View>
       {pad ? (
-        <View key="keypad" style={{alignItems: 'center', justifyContent: 'center', paddingBottom: sizes.keyFoot, flex: landscape ? 1 : undefined}}>
+        <View key="keypad" style={{alignItems: 'center', justifyContent: 'center', paddingBottom: sizes.keyFoot, flex: sizes.side ? 1 : undefined}}>
           {keypad}
           {/* End call in the middle, Hide on the right to get back to the call buttons. */}
-          <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch'}}>
+          <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'center', width: 3 * (keySize + 2 * sizes.keyAir)}}>
             <View style={{flex: 1}} />
-            {end}
+            <RoundBtn icon="endFill" label="End" tone="red" caption={false} size={sizes.end} signSize={0.5} iconColor={ON} onPress={() => endCall()} />
             <View style={{flex: 1, alignItems: 'center'}}>
-              <Tap accessibilityRole="button" accessibilityLabel="Hide keypad" onPress={() => setPad(false)} hitSlop={16} style={{paddingVertical: 14, paddingHorizontal: 18}}>
-                <Text style={{color: INK, fontSize: 17, fontWeight: '600'}}>Hide</Text>
+              <Tap accessibilityRole="button" accessibilityLabel="Hide keypad" onPress={() => setPad(false)} hitSlop={16} style={{paddingVertical: 14, paddingHorizontal: 12}}>
+                <Text style={{color: INK, fontSize: 17, fontWeight: '500'}}>Hide</Text>
               </Tap>
             </View>
           </View>
         </View>
       ) : (
-        <View key="buttons" style={{flex: landscape ? 1 : undefined, justifyContent: 'center', paddingHorizontal: 12, paddingBottom: sizes.foot}}>
-          <View style={[CRYSTAL, {borderRadius: 44, paddingVertical: sizes.edge, paddingHorizontal: 6, alignItems: 'center'}]}>
-            {active || recording ? recordPill : null}
-            {controls}
-            {endBar}
-          </View>
-        </View>
+        <View key="buttons" style={{flex: sizes.side ? 1 : undefined, alignItems: 'center', justifyContent: 'center', paddingBottom: sizes.foot}}>{controls}</View>
       )}
 
-      <Sheet visible={noteOpen} onClose={() => { saveNote(); setNoteOpen(false); }} title="Call note" scroll={false}>
+      {/* It grows out of its button. */}
+      <DropMenu visible={more} onClose={() => setMore(false)} actions={menu} side={sizes.side ? 'right' : 'left'} foot={foot + sizes.foot + sizes.air + sizes.circle + 34} />
+
+      <Sheet visible={noteOpen} onClose={() => { saveNote(); setNoteOpen(false); }} title="Call Note">
         <TextInput
           value={noteText}
           onChangeText={setNoteText}
@@ -360,7 +356,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
           multiline
           maxLength={500}
           autoFocus
-          style={{color: INK, fontSize: 16, minHeight: 110, textAlignVertical: 'top', padding: 16}}
+          style={{color: INK, fontSize: 17, minHeight: 130, textAlignVertical: 'top', padding: 18, borderRadius: 26, backgroundColor: CALL.sheetCard, marginTop: 6}}
         />
       </Sheet>
 
@@ -383,17 +379,18 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
           startRec();
         }}
       />
-      <Sheet visible={people} onClose={() => setPeople(false)} title="Conference">
-        {ui.participants.map(p => (
-          <View key={p.key} style={{flexDirection: 'row', alignItems: 'center', paddingVertical: 10}}>
-            <Text style={{color: DARK.text, flex: 1, fontSize: 16}} numberOfLines={1}>{p.label ?? 'Participant'}</Text>
-            {p.canSplit ? <Tap onPress={() => Native.splitParticipant(p.key).catch(quiet)} style={{padding: 8}}><Text style={{color: DARK.primary, fontSize: 15, fontWeight: '600'}}>Private</Text></Tap> : null}
-            {p.canDrop ? <Tap onPress={() => Native.dropParticipant(p.key).catch(quiet)} style={{padding: 8}}><Text style={{color: DARK.red, fontSize: 15, fontWeight: '600'}}>Remove</Text></Tap> : null}
-          </View>
-        ))}
-        <Tap onPress={() => { setPeople(false); endCall(); }} style={{paddingVertical: 14}}>
-          <Text style={{color: DARK.red, fontSize: 16, fontWeight: '600'}}>End Call for Everyone</Text>
-        </Tap>
+      <Sheet visible={people} onClose={() => setPeople(false)} title="Conference Call">
+        <Group style={{marginHorizontal: 0, marginTop: 6}}>
+          {ui.participants.map(p => (
+            <View key={p.key} style={{flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingLeft: 16, paddingRight: 12, gap: 8}}>
+              <Avatar name={p.label} size={40} />
+              <Text style={{color: INK, flex: 1, fontSize: 17, marginLeft: 4}} numberOfLines={1}>{p.label ?? 'Participant'}</Text>
+              {p.canSplit ? <Button size="small" kind="gray" label="Private" onPress={() => void Native.splitParticipant(p.key).catch(quiet)} /> : null}
+              {p.canDrop ? <Button size="small" kind="destructive" label="Remove" onPress={() => void Native.dropParticipant(p.key).catch(quiet)} /> : null}
+            </View>
+          ))}
+        </Group>
+        <Button kind="destructive" label="End Call for Everyone" onPress={() => { setPeople(false); endCall(); }} style={{marginTop: 10}} />
       </Sheet>
     </View>
   );

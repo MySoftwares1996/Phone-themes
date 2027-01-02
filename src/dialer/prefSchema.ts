@@ -28,4 +28,7 @@ export const PREF_DEFAULTS = {
   retention_days: 0,
   onboarded: false,
   default_sim: null as string | null,
+  calls_view: 0, // the calls page: 0 favourites and recents together, 1 each on a page of its own
+  row_calls: false, // a tap on a call in the list calls back; else it opens the person's page, as on an iPhone
+  missed_seen: '0', // until when missed calls have been seen in the list (ms since 1970, as text)
 };

@@ -7,6 +7,15 @@ The owner, 31 Dec: "If any apk is required include next build itself." The APK i
 
 **Nothing is parked now.**
 
+**Air update of 2 Jan, afternoon (IST): the Phone app in the look of the newest iPhone (iOS 27)** (the owner: "Also redesign this All Dialer app into the Iphone 19 pro max IOS 27 model", then, after the picture of the first twelve screens: "Once coding is completed start air update"). Reaches the APK of 1 Jan, 9:26 pm only (fingerprint f5847483). JavaScript only; computer checks only, as the owner wished: not tried on a phone. All of it is in `src/dialer`:
+
+- **Colours and shapes** (`theme.ts`, `components/ui.tsx`, `glass.tsx`, `Icon.tsx`): a white page (black by night), cards with a corner of 26, full signs, glass that blurs what lies behind it (`Page` and `Floating`, over `design/Frost`; plain while the phone saves power).
+- **Calls** (`screens/Recents.tsx`, `Favourites.tsx`): favourites as posters over the calls ("Unified"); "Classic" gives each a page of its own (Settings, Calls, or the filter: `calls_view`). A tap on a call opens that person, the round button calls; the other way round with "Tap a call to call back" (`row_calls`). Edit chooses several. A blue dot and a number on the bar for missed calls not seen yet (`missed_seen`).
+- **Search** (`screens/Search.tsx`) for people and calls at once, its field at the foot, from the round button beside the bar.
+- **A person's page** with the picture as a poster that fades into the page. The fade is a mask in greys: Android's `react-native-svg` goes by brightness alone and would not see a white that gets thinner.
+- **The call** (`incall/`): time over the name, a round picture, six glass buttons three in a row on every phone (the owner's picture of 2 Jan, 11:44 am, showed them two in a row with "Larger buttons"): Speaker, the one wanted just now (Record, Resume, Merge, People or Swap), Mute, More, End, Keypad. Add Call, Hold, Swap Calls and the note are behind More. The sizes are in `logic/callSizes.ts`. `call-face` and `call-line` are still there for the flight into the pill.
+- Settings are behind the gear (no page of their own on the bar), and so is the speed dial (Settings, Calls).
+
 **Sent by air on 2 Jan, 8:37 am (IST)** (the owner: "Start air update"; run 53239632992, commit f9bc578; reaches the APK of 1 Jan, 9:26 pm only):
 
 - **The day and its date in one line above "Notification Center"** (the owner, 2 Jan, 8:25 am: "Add the date and day name above notification center line. / Preview first, / Direct implementation without testing.", then "2": taken as look 2 of the picture of 31 Dec, no clock but one small line with the day). `Today` in `src/controlcenter/Now.tsx`: "Saturday 2 January", in the phone's own language, turning at midnight; an open stack has the page to itself. JavaScript only. Computer checks only, as the owner wished: not tried on a phone.

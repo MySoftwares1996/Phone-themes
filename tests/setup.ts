@@ -8,3 +8,9 @@ global.setInterval = ((...args: Parameters<typeof setInterval>) => {
   return timer;
 }) as typeof setInterval;
 afterAll(() => started.forEach((timer) => clearInterval(timer)));
+
+// The blur is drawn by the phone: here the glass, and what stands behind it, are plain views.
+jest.mock('expo-blur', () => {
+  const { View } = jest.requireActual('react-native');
+  return { BlurTargetView: View, BlurView: View };
+});

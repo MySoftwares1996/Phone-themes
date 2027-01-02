@@ -1,9 +1,10 @@
-import React, {memo, useState} from 'react';
-import {
-  Dimensions, LayoutChangeEvent, StyleProp, StyleSheet, View, ViewProps, ViewStyle, processColor,
-} from 'react-native';
+import {BlurTargetView} from 'expo-blur';
+import React, {ComponentRef, RefObject, createContext, memo, useContext, useState} from 'react';
+import {Dimensions, LayoutChangeEvent, StyleProp, StyleSheet, View, ViewProps, ViewStyle, processColor} from 'react-native';
 import Svg, {Circle, Defs, LinearGradient, RadialGradient, Rect, Stop} from 'react-native-svg';
-import {Blob, Palette, useTheme} from '../theme';
+import {Frost} from '../../design/Frost';
+import {usePowerSave} from '../../hooks/powerSave';
+import {Blob, useTheme} from '../theme';
 
 /**
  * react-native-svg throws away a stop colour's own transparency (it uses stopOpacity alone), so an
@@ -17,17 +18,9 @@ function stop(offset: string, color: string, opacity = 1) {
   return <Stop offset={offset} stopColor={rgb} stopOpacity={alpha * opacity} />;
 }
 
-/** A colour made nearly solid, so what is behind does not read through (there is no live blur). */
-function frost(color: string, least: number): string {
-  const c = processColor(color);
-  if (typeof c !== 'number') return color;
-  const alpha = Math.max(least, ((c >>> 24) & 0xff) / 255);
-  return `rgba(${(c >>> 16) & 0xff},${(c >>> 8) & 0xff},${c & 0xff},${alpha})`;
-}
-
 /** A colour laid over everything behind this view. */
 export function Blur({tint, style}: {tint: string; amount?: number; style?: StyleProp<ViewStyle>}) {
-  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, {backgroundColor: frost(tint, 0.5)}, style]} />;
+  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, {backgroundColor: tint}, style]} />;
 }
 
 /** Fills its parent; sized from its own layout (window height on Android leaves out the system bars). */
@@ -41,7 +34,7 @@ function useFill() {
   return {...size, onLayout};
 }
 
-/** The soft colour glows behind every screen (light or dark set from the theme). */
+/** Soft colour glows behind a screen; without any, its plain colour. */
 export const Aurora = memo(function Aurora({blobs, base}: {blobs?: Blob[]; base?: string}) {
   const t = useTheme();
   const {width, height, onLayout} = useFill();
@@ -72,13 +65,14 @@ export const Aurora = memo(function Aurora({blobs, base}: {blobs?: Blob[]; base?
   );
 });
 
-/** Vertical (or diagonal) gradient that fills its parent; give the parent overflow hidden + radius. */
-export const Grad = memo(function Grad({from, to, diagonal}: {from: string; to: string; diagonal?: boolean}) {
+/** Vertical (or diagonal) gradient that fills its parent; give the parent overflow hidden + radius. `mid`: a third colour between the two. */
+export const Grad = memo(function Grad({from, to, mid, diagonal}: {from: string; to: string; mid?: string; diagonal?: boolean}) {
   return (
     <Svg pointerEvents="none" width="100%" height="100%" style={StyleSheet.absoluteFill}>
       <Defs>
         <LinearGradient id="g" x1="0" y1="0" x2={diagonal ? '1' : '0'} y2="1">
           {stop('0', from)}
+          {mid ? stop('0.5', mid) : <></>}
           {stop('1', to)}
         </LinearGradient>
       </Defs>
@@ -87,80 +81,80 @@ export const Grad = memo(function Grad({from, to, diagonal}: {from: string; to: 
   );
 });
 
-/** The glass look: a light-to-clear gradient with a bright rim along the top-left edge. */
-const GlassSkin = memo(function GlassSkin({t, w, h, radius, fill}: {t: Palette; w: number; h: number; radius: number; fill: boolean}) {
-  const r = Math.min(radius, h / 2, w / 2);
-  return (
-    <Svg pointerEvents="none" width={w} height={h} style={StyleSheet.absoluteFill}>
-      <Defs>
-        <LinearGradient id="f" x1="0" y1="0" x2="0.55" y2="1">
-          {stop('0', t.glassTop)}
-          {stop('1', t.glassBottom)}
-        </LinearGradient>
-        <LinearGradient id="r" x1="0" y1="0" x2="0.8" y2="1">
-          {stop('0', t.rim)}
-          {stop('0.34', t.rimSoft)}
-          {stop('0.6', t.rimSoft, 0.3)}
-          {stop('1', t.rim, 0.55)}
-        </LinearGradient>
-      </Defs>
-      {fill ? <Rect x={0} y={0} width={w} height={h} rx={r} fill="url(#f)" /> : null}
-      <Rect x={0.6} y={0.6} width={Math.max(0, w - 1.2)} height={Math.max(0, h - 1.2)} rx={Math.max(0, r - 0.6)} fill="none" stroke="url(#r)" strokeWidth={1.2} />
-    </Svg>
-  );
-});
-
-/**
- * A glass surface. `blur` makes it a nearly solid frosted colour: use it where detailed content scrolls
- * behind (the tab bar, headers); over the aurora alone the gradient is enough.
- */
+/** A card: rows of a list, a box on the page. `blur`: one that floats over other things, with a rim and a shadow. */
 export function Glass({
-  children, style, radius = 24, blur, tint, fill = true, onLayout, ...rest
-}: ViewProps & {children?: React.ReactNode; style?: StyleProp<ViewStyle>; radius?: number; blur?: boolean; tint?: string; fill?: boolean}) {
+  children, style, radius = 26, blur, ...rest
+}: ViewProps & {children?: React.ReactNode; style?: StyleProp<ViewStyle>; radius?: number; blur?: boolean}) {
   const t = useTheme();
-  const [size, setSize] = useState<{w: number; h: number} | null>(null);
-  const layout = (e: LayoutChangeEvent) => {
-    const {width, height} = e.nativeEvent.layout;
-    setSize(s => (s && Math.abs(s.w - width) < 0.5 && Math.abs(s.h - height) < 0.5 ? s : {w: width, h: height}));
-    onLayout?.(e);
-  };
-  const skin = size ? <GlassSkin t={t} w={size.w} h={size.h} radius={radius} fill={fill} /> : null;
   return (
-    <View
-      {...rest}
-      onLayout={layout}
-      style={[{borderRadius: radius, overflow: 'hidden'}, blur ? {backgroundColor: frost(tint ?? t.blurTint, 0.94)} : null, style]}>
-      {skin}
+    <View {...rest} style={[{borderRadius: radius, overflow: 'hidden', backgroundColor: blur ? t.glassPlain : t.glassTop}, blur ? {boxShadow: t.lift} : null, style]}>
       {children}
     </View>
   );
 }
 
-/** Four soft colour glows over a diagonal base: the poster look for contacts and the call screen. */
+type Target = RefObject<ComponentRef<typeof View> | null>;
+const Behind = createContext<Target | undefined>(undefined);
+
+/** The page that floating glass blurs. What floats over it is given as `over`: inside the page it would have to blur itself. */
+export function Page({children, over, style}: {children: React.ReactNode; over?: React.ReactNode; style?: StyleProp<ViewStyle>}) {
+  const [target] = useState<Target>(() => ({current: null}));
+  return (
+    <View style={[{flex: 1}, style]}>
+      <BlurTargetView ref={target} style={{flex: 1}}>{children}</BlurTargetView>
+      <Behind.Provider value={target}>{over}</Behind.Provider>
+    </View>
+  );
+}
+
+/**
+ * Liquid glass: what lies behind it shows through, blurred, under a bright rim and over a soft shadow. Where there is no page
+ * to blur, and while the phone saves power, it is nearly solid.
+ */
+export function Floating({children, style, radius = 31, ...rest}: ViewProps & {children?: React.ReactNode; style?: StyleProp<ViewStyle>; radius?: number}) {
+  const t = useTheme();
+  const behind = useContext(Behind);
+  const saving = usePowerSave();
+  const live = !!behind && !saving;
+  return (
+    <View {...rest} style={[{borderRadius: radius}, style]}>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, {borderRadius: radius, overflow: 'hidden', backgroundColor: live ? 'transparent' : t.glassPlain}]}>
+        {live ? <Frost blurTarget={behind} blurMethod="dimezisBlurViewSdk31Plus" intensity={50} tint={t.dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} /> : null}
+        {live ? <View style={[StyleSheet.absoluteFill, {backgroundColor: t.glass}]} /> : null}
+      </View>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, {borderRadius: radius, boxShadow: t.lift}]} />
+      {children}
+    </View>
+  );
+}
+
+/** Soft colours over a two-colour base: the picture of a person who has none. */
 export const Mesh = memo(function Mesh({colors, w, h, lite}: {colors: string[]; w: number; h: number; lite?: boolean}) {
   const c = colors;
+  // A small round one is light above and deep below, and nothing else.
   const spots: [string, string, string, string, string][] = lite
-    ? [['30%', '25%', '70%', '70%', c[0]], ['80%', '85%', '75%', '75%', c[2]]]
+    ? []
     : [
-        ['18%', '18%', '55%', '45%', c[0]],
-        ['88%', '22%', '50%', '55%', c[1]],
-        ['75%', '85%', '65%', '55%', c[2]],
-        ['15%', '90%', '60%', '60%', c[3]],
+        ['18%', '14%', '60%', '46%', c[0]],
+        ['92%', '30%', '52%', '50%', c[2]],
+        ['20%', '88%', '66%', '44%', c[3]],
       ];
   return (
     <Svg pointerEvents="none" width={w} height={h} style={StyleSheet.absoluteFill}>
       <Defs>
-        <LinearGradient id="mb" x1="0" y1="0" x2="0.6" y2="1">
-          {stop('0', c[1])}
-          {stop('1', c[4])}
+        <LinearGradient id="mb" x1="0" y1="0" x2={lite ? '0' : '0.5'} y2="1">
+          {stop('0', lite ? c[0] : c[1])}
+          {lite ? stop('0.55', c[1]) : <></>}
+          {stop('1', c[4], lite ? 0.92 : 1)}
         </LinearGradient>
         {spots.map(([cx, cy, rx, ry, col], i) => (
           <RadialGradient key={i} id={`m${i}`} cx={cx} cy={cy} rx={rx} ry={ry} fx={cx} fy={cy}>
-            {stop('0', col, 1)}
+            {stop('0', col, 0.85)}
             {stop('1', col, 0)}
           </RadialGradient>
         ))}
       </Defs>
+      {lite ? <Rect width={w} height={h} fill={c[1]} /> : null}
       <Rect width={w} height={h} fill="url(#mb)" />
       {spots.map((_, i) => (
         <Rect key={i} width={w} height={h} fill={`url(#m${i})`} />
@@ -169,12 +163,12 @@ export const Mesh = memo(function Mesh({colors, w, h, lite}: {colors: string[]; 
   );
 });
 
-/** A view filled with a mesh gradient (sized from its own layout). */
+/** A view filled with a person's colours (sized from its own layout). */
 export function Poster({colors, style, children, lite, shade}: {colors: string[]; style?: StyleProp<ViewStyle>; children?: React.ReactNode; lite?: boolean; shade?: number}) {
   const [size, setSize] = useState<{w: number; h: number} | null>(null);
   return (
     <View
-      style={[{overflow: 'hidden'}, style]}
+      style={[{overflow: 'hidden', backgroundColor: colors[1]}, style]}
       onLayout={e => {
         const {width, height} = e.nativeEvent.layout;
         setSize(s => (s && Math.abs(s.w - width) < 0.5 && Math.abs(s.h - height) < 0.5 ? s : {w: width, h: height}));
@@ -185,21 +179,3 @@ export function Poster({colors, style, children, lite, shade}: {colors: string[]
     </View>
   );
 }
-
-/** Soft coloured glow under a button (the green call key, the red end key). */
-export const Glow = memo(function Glow({color, size, opacity = 0.55}: {color: string; size: number; opacity?: number}) {
-  const s = size * 1.9;
-  return (
-    <View pointerEvents="none" style={{position: 'absolute', width: s, height: s, left: (size - s) / 2, top: (size - s) / 2 + size * 0.12}}>
-      <Svg width={s} height={s}>
-        <Defs>
-          <RadialGradient id="gl" cx="50%" cy="50%" r="50%">
-            {stop('0.35', color, opacity)}
-            {stop('1', color, 0)}
-          </RadialGradient>
-        </Defs>
-        <Circle cx={s / 2} cy={s / 2} r={s / 2} fill="url(#gl)" />
-      </Svg>
-    </View>
-  );
-});

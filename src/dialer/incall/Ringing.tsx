@@ -6,21 +6,21 @@ import {answerCall} from '../calls';
 import {CallUi, Native, quiet} from '../native';
 import {P, ask} from '../permissions';
 import {usePrefs} from '../prefs';
-import {DARK} from '../theme';
+import {CALL} from '../theme';
 import {toast} from '../toast';
 import {isBlankNumber} from '../logic/dial';
 import {describeNumber} from '../logic/number';
 import {useSpamFlags} from '../spamFlags';
 import {Icon, IconName} from '../components/Icon';
 import {Tap} from '../components/Tap';
-import {ActionSheet, Glass, Grad, RoundBtn, Sheet, useLoop} from '../components/ui';
-import {ON, INK, DIM, Caller, Capsule, capText, useCallSizes, endCall, simName, useTowardsPill} from './shared';
+import {ActionSheet, Cell, Grad, Group, RoundBtn, Sheet, useLoop} from '../components/ui';
+import {ON, INK, DIM, Capsule, Face, Words, capText, lineText, useCallSizes, endCall, useTowardsPill} from './shared';
 
 const QUICK_REPLIES = ["Can't talk now. I'll call you back.", "I'm on my way.", "I'm in a meeting.", 'Call me later?'];
 
 /** `taken`: answered, and not connected yet. */
 export function Ringing({ui, taken}: {ui: CallUi; taken: boolean}) {
-  const {side, low, answer: size} = useCallSizes();
+  const {side, low, face, answer: size} = useCallSizes();
   // Settings > Calls > Incoming call screen: slide to answer (default) or two big buttons.
   const slide = usePrefs().get('call_style') === 0;
   const [reply, setReply] = useState(false);
@@ -48,51 +48,51 @@ export function Ringing({ui, taken}: {ui: CallUi; taken: boolean}) {
     endCall();
   };
 
+  // Settings > Calls > Larger buttons: the two that answer and decline, and these above them.
+  const less = Math.round(size * 0.7);
   const small = (icon: IconName, label: string, onPress: () => void, red?: boolean) => (
-    <Tap onPress={onPress} accessibilityRole="button" accessibilityLabel={label} scaleTo={0.92} style={{alignItems: 'center', width: 96}}>
-      <View style={{width: 50, height: 50, borderRadius: 25, backgroundColor: red ? 'rgba(255,59,48,0.9)' : 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center'}}>
-        <Icon name={icon} size={22} color={red ? ON : INK} />
-      </View>
-      <Text style={{color: INK, fontSize: 13, fontWeight: '500', marginTop: 6}}>{label}</Text>
-    </Tap>
+    <View style={{width: 104, alignItems: 'center'}}>
+      <RoundBtn icon={icon} label={label} tone={red ? 'red' : 'glass'} size={less} iconColor={ON} captionColor={INK} captionSize={14} onPress={onPress} />
+    </View>
   );
+  const line = <Text style={lineText}>{taken ? 'Connecting…' : 'Incoming call'}</Text>;
 
   return (
     // On its side the phone has no room for the buttons under the name: "slide to answer" lay below the screen.
-    <View {...up} style={{flex: 1, flexDirection: side ? 'row' : 'column', justifyContent: 'space-between'}}>
-      <View style={side ? {flex: 1, justifyContent: 'center'} : {flexShrink: 1}}>
-        <Caller
-          ui={ui}
-          ringing
-          line={
-            <>
-              <Text style={{color: DIM, fontSize: 16}}>{taken ? 'Connecting…' : ui.simLabel ? `Incoming call · ${simName(ui.simLabel)}` : 'Incoming call'}</Text>
-              {promo ? (
-                <Capsule dot={DARK.orange}>
-                  <Text style={capText}>Suspected spam</Text>
-                </Capsule>
-              ) : null}
-              {region && region.kind !== 'unknown' ? (
-                <Capsule>
-                  <Text style={capText}>{`${region.flag ? region.flag + '  ' : ''}${region.label}`}</Text>
-                </Capsule>
-              ) : null}
-            </>
-          }
-        />
-      </View>
-      <View style={side ? {flex: 1, justifyContent: 'center'} : {paddingTop: 12, paddingBottom: low ? 28 : 44}}>
-        <View style={{flexDirection: 'row', justifyContent: 'center', marginBottom: low ? 24 : 34}}>
-          {small('clock', 'Remind Me', () => setRemind(true))}
-          {has ? small('messageFill', 'Message', () => setReply(true)) : null}
-          {slide ? small('endFill', 'Decline', () => endCall(), true) : null}
+    <View {...up} style={{flex: 1, flexDirection: side ? 'row' : 'column'}}>
+      <View style={{flex: 1, alignItems: 'center', justifyContent: side ? 'center' : 'flex-start', paddingTop: side ? 0 : low ? 10 : 26}}>
+        <Words ui={ui} line={line} large={side || low ? 34 : 44}>
+          {promo || (region && region.kind !== 'unknown') ? (
+            <View style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 8}}>
+              {promo ? <Capsule dot={CALL.orange}><Text style={capText}>Suspected spam</Text></Capsule> : null}
+              {region && region.kind !== 'unknown' ? <Capsule><Text style={capText}>{`${region.flag ? region.flag + '  ' : ''}${region.label}`}</Text></Capsule> : null}
+            </View>
+          ) : null}
+        </Words>
+        <View style={side ? {flexShrink: 1, marginTop: 14} : {flex: 1, justifyContent: 'center', paddingVertical: 14}}>
+          <Face ui={ui} size={face} waits />
         </View>
+      </View>
+      <View style={[{justifyContent: 'center', paddingBottom: side ? 8 : low ? 22 : 40}, side && {flex: 1}]}>
         {slide ? (
-          <SlideToAnswer onDone={accept} taken={taken} />
+          <>
+            <View style={{flexDirection: 'row', justifyContent: 'center', marginBottom: low ? 20 : 32}}>
+              {small('clockFill', 'Remind Me', () => setRemind(true))}
+              {small('endFill', 'Decline', () => endCall(), true)}
+              {has ? small('messageFill', 'Message', () => setReply(true)) : null}
+            </View>
+            <SlideToAnswer onDone={accept} taken={taken} />
+          </>
         ) : (
           <View style={{flexDirection: 'row', justifyContent: 'space-evenly'}}>
-            <RoundBtn icon="endFill" label="Decline" tone="red" glow size={size} iconColor={ON} captionColor={INK} onPress={() => endCall()} />
-            <RoundBtn icon="phoneFill" label="Accept" tone="green" glow size={size} iconColor={ON} captionColor={INK} disabled={taken} onPress={accept} />
+            <View style={{alignItems: 'center', gap: low ? 18 : 30}}>
+              {small('clockFill', 'Remind Me', () => setRemind(true))}
+              <RoundBtn icon="endFill" label="Decline" tone="red" size={size} signSize={0.5} iconColor={ON} captionColor={INK} captionSize={15} onPress={() => endCall()} />
+            </View>
+            <View style={{alignItems: 'center', justifyContent: 'flex-end', gap: low ? 18 : 30}}>
+              {has ? small('messageFill', 'Message', () => setReply(true)) : null}
+              <RoundBtn icon="phoneFill" label="Accept" tone="green" size={size} signSize={0.5} iconColor={ON} captionColor={INK} captionSize={15} disabled={taken} onPress={accept} />
+            </View>
           </View>
         )}
       </View>
@@ -103,29 +103,25 @@ export function Ringing({ui, taken}: {ui: CallUi; taken: boolean}) {
         title="Remind me to call back"
         message="The call is declined and you get a notification later."
         actions={[
-          {label: 'In 15 minutes', icon: 'clock', onPress: () => later(15)},
-          {label: 'In 1 hour', icon: 'clock', onPress: () => later(60)},
+          {label: 'In 15 Minutes', onPress: () => later(15)},
+          {label: 'In 1 Hour', onPress: () => later(60)},
         ]}
       />
-      <Sheet visible={reply} onClose={() => setReply(false)} title="Reply with message">
-        {QUICK_REPLIES.map(q => (
-          <Tap key={q} onPress={() => { setReply(false); send(q); }} accessibilityRole="button" scaleTo={0.98} style={{marginBottom: 8}}>
-            <Glass radius={18} style={{paddingHorizontal: 16, paddingVertical: 14}}>
-              <Text style={{color: DARK.text, fontSize: 16}}>{q}</Text>
-            </Glass>
-          </Tap>
-        ))}
-        <Glass radius={18} style={{flexDirection: 'row', alignItems: 'center', paddingLeft: 14}}>
-          <TextInput value={custom} onChangeText={setCustom} placeholder="Write your own…" placeholderTextColor={DARK.sub} style={{flex: 1, color: DARK.text, fontSize: 16, paddingVertical: 12}} />
+      <Sheet visible={reply} onClose={() => setReply(false)} title="Respond With">
+        <Group style={{marginHorizontal: 0, marginTop: 6}}>
+          {QUICK_REPLIES.map(q => <Cell key={q} title={q} onPress={() => { setReply(false); send(q); }} />)}
+        </Group>
+        <View style={{flexDirection: 'row', alignItems: 'center', marginTop: 6, paddingLeft: 20, minHeight: 52, borderRadius: 26, backgroundColor: CALL.card}}>
+          <TextInput value={custom} onChangeText={setCustom} placeholder="Write your own…" placeholderTextColor={DIM} style={{flex: 1, color: INK, fontSize: 17, paddingVertical: 12}} />
           <Tap
             disabled={!custom.trim()}
             onPress={() => { const m = custom.trim(); setReply(false); send(m); }}
             accessibilityRole="button"
             accessibilityLabel="Send"
-            style={{width: 38, height: 38, borderRadius: 19, margin: 6, backgroundColor: DARK.primary, alignItems: 'center', justifyContent: 'center', opacity: custom.trim() ? 1 : 0.4}}>
+            style={{width: 38, height: 38, borderRadius: 19, margin: 7, backgroundColor: CALL.primary, alignItems: 'center', justifyContent: 'center', opacity: custom.trim() ? 1 : 0.4}}>
             <Icon name="chevronUp" size={20} color={ON} strokeWidth={2.6} />
           </Tap>
-        </Glass>
+        </View>
       </Sheet>
     </View>
   );
@@ -135,8 +131,8 @@ export function Ringing({ui, taken}: {ui: CallUi; taken: boolean}) {
 export function SlideToAnswer({onDone, taken}: {onDone: () => void; taken: boolean}) {
   const {width, height} = useWindowDimensions();
   // On its side it stands in the right half.
-  const track = Math.min(340, (width > height ? width / 2 : width) - 48);
-  const knob = 64;
+  const track = Math.min(340, (width > height ? width / 2 : width) - 56);
+  const knob = 68;
   const max = track - knob - 8;
   const x = useRef(new Animated.Value(0)).current;
   const done = useRef(false);
@@ -176,15 +172,15 @@ export function SlideToAnswer({onDone, taken}: {onDone: () => void; taken: boole
     }),
   ).current;
   return (
-    <View style={{alignSelf: 'center', width: track, height: knob + 8, borderRadius: (knob + 8) / 2, backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', justifyContent: 'center'}}>
+    <View style={{alignSelf: 'center', width: track, height: knob + 8, borderRadius: (knob + 8) / 2, backgroundColor: CALL.glassPlain, boxShadow: CALL.lift, justifyContent: 'center'}}>
       <Animated.Text
         style={{
-          position: 'absolute', left: knob + 16, right: 16, textAlign: 'center', color: INK, fontSize: 18, fontWeight: '500',
+          position: 'absolute', left: knob + 16, right: 16, textAlign: 'center', color: INK, fontSize: 20, fontWeight: '400',
           opacity: Animated.multiply(x.interpolate({inputRange: [0, max * 0.6], outputRange: [1, 0], extrapolate: 'clamp'}), shimmer),
         }}>
         slide to answer
       </Animated.Text>
-      {taken ? <Animated.Text style={{position: 'absolute', left: 16, right: knob + 16, textAlign: 'center', color: INK, fontSize: 18, fontWeight: '500', opacity: shimmer}}>Connecting…</Animated.Text> : null}
+      {taken ? <Animated.Text style={{position: 'absolute', left: 16, right: knob + 16, textAlign: 'center', color: INK, fontSize: 20, fontWeight: '400', opacity: shimmer}}>Connecting…</Animated.Text> : null}
         <Animated.View
           {...pan.panHandlers}
           accessible
@@ -193,8 +189,8 @@ export function SlideToAnswer({onDone, taken}: {onDone: () => void; taken: boole
           accessibilityHint="Slide right to answer, or double-tap"
           onAccessibilityTap={onDone}
           style={{width: knob, height: knob, borderRadius: knob / 2, marginLeft: 4, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', transform: [{translateX: x}]}}>
-          <Grad from="#4BE07A" to={DARK.greenDeep} />
-          <Icon name="phoneFill" size={28} color={ON} />
+          <Grad from="#4BE07A" to={CALL.greenDeep} />
+          <Icon name="phoneFill" size={31} color={ON} />
         </Animated.View>
     </View>
   );

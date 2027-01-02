@@ -1,6 +1,6 @@
 import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {LauncherKit} from '../../modules/launcher-kit';
-import {Animated, Easing, View, useWindowDimensions} from 'react-native';
+import {Animated, Easing, StyleSheet, View, useWindowDimensions} from 'react-native';
 import {Text} from '../design/systemFont';
 import {DataProvider, useData} from './data';
 import {DialProvider} from './dialing';
@@ -13,17 +13,19 @@ import {LockGate} from './components/LockGate';
 import {Icon} from './components/Icon';
 import {Tap} from './components/Tap';
 import {BarTab, useGlassBar} from './components/GlassBar';
-import {Aurora, IconBtn, LargeTitle} from './components/ui';
-import {useTopInset} from './components/insets';
-import {ContactUIProvider, useContactUI} from './contacts/ContactUI';
+import {Avatar, IconBtn, Page, TOP_BAR, TopBar} from './components/ui';
+import {TopRoom, useTopInset} from './components/insets';
+import {ContactUIProvider} from './contacts/ContactUI';
 import {FavouritesScreen as FavouritesBase} from './screens/Favourites';
 import {RecentsScreen as RecentsBase} from './screens/Recents';
 import {ContactsScreen as ContactsBase} from './screens/Contacts';
 import {KeypadScreen as KeypadBase} from './screens/Keypad';
+import {SearchScreen} from './screens/Search';
 import {PAGE_TITLES, SettingsPage, SettingsScreen} from './screens/Settings';
 import {Welcome} from './screens/Welcome';
 import {formatNumber, isBlankNumber} from './logic/dial';
 import {elapsedSec, formatElapsed} from './logic/format';
+import {isMissed} from './logic/recents';
 import {BarWords} from '../design/BarWords';
 import {glide} from '../design/glide';
 import {lasting} from '../design/motionPrefs';
@@ -37,13 +39,6 @@ const KeypadScreen = memo(KeypadBase);
 
 /** Must match DialerActivity.TAB_* (notifications open a tab by number). */
 export const TAB = {FAVOURITES: 0, RECENTS: 1, CONTACTS: 2, KEYPAD: 3, SETTINGS: 4, BLOCKED: 5, MISSED: 6};
-const NAV: BarTab[] = [
-  {id: TAB.FAVOURITES, icon: 'star', activeIcon: 'starFilled', label: 'Favourites'},
-  {id: TAB.RECENTS, icon: 'clock', label: 'Recents', search: true},
-  {id: TAB.CONTACTS, icon: 'user', label: 'Contacts', search: true},
-  {id: TAB.KEYPAD, icon: 'keypad', label: 'Keypad'},
-];
-const TITLES = ['Favourites', 'Recents', 'Contacts', 'Keypad'];
 
 interface LaunchProps {
   dial?: string;
@@ -76,25 +71,48 @@ function settingsFor(tab?: number): SettingsPage | 'root' | null {
   return null;
 }
 
+/** How many missed calls nobody has looked at yet. */
+function useUnseen() {
+  const {recents, ready} = useData();
+  const {loaded, get} = usePrefs();
+  const seen = Number(get('missed_seen')) || 0;
+  // The first time, all that is there counts as seen.
+  useEffect(() => {
+    if (loaded && ready && !seen) setPref('missed_seen', String(Date.now()));
+  }, [loaded, ready, seen]);
+  return useMemo(() => {
+    if (!seen) return 0;
+    let n = 0;
+    for (const r of recents) {
+      if (r.date <= seen) break; // newest first
+      if (isMissed(r.type)) n++;
+    }
+    return n;
+  }, [recents, seen]);
+}
+
 function Main({dial, tab}: LaunchProps) {
   const t = useTheme();
   const {get, loaded} = usePrefs();
   const {ui} = useCallState();
-  const contactUI = useContactUI();
-  const {contacts} = useData();
-  // People, not phone-number rows: the same count the Contacts search box shows.
-  const peopleCount = useMemo(() => new Set(contacts.map(c => c.contactId)).size, [contacts]);
   const {width} = useWindowDimensions();
-  const initialTab = dial ? TAB.KEYPAD : tab === TAB.MISSED ? TAB.RECENTS : tab != null && tab >= 0 && tab <= TAB.KEYPAD ? tab : TAB.RECENTS;
-  const top = useTopInset();
-  const [current, setCurrent] = useState(initialTab);
+  const classic = get('calls_view') === 1;
+  // With favourites and recents on one page there is no page of favourites alone.
+  const pageOf = (id: number) => (id === TAB.MISSED || (id === TAB.FAVOURITES && !classic) ? TAB.RECENTS : id);
+  const initialTab = dial ? TAB.KEYPAD : tab != null && ((tab >= 0 && tab <= TAB.KEYPAD) || tab === TAB.MISSED) ? pageOf(tab) : TAB.RECENTS;
+  const live = useLive(ui);
+  const top = useTopInset() + (live === 'capsule' ? 62 : live === 'room' ? 44 : 0);
+  const [chosen, setCurrent] = useState(initialTab);
+  const current = pageOf(chosen);
   const [visited, setVisited] = useState<Set<number>>(() => new Set([initialTab]));
   const initialSettings = settingsFor(tab);
   const [settings, setSettings] = useState<SettingsPage | 'root' | null>(initialSettings);
+  const [searching, setSearching] = useState(false);
   const [dialReq, setDialReq] = useState(dial ? {number: dial, seq: 1} : undefined);
   /** Counts how often a notification of missed calls was tapped: Recents shows those then. */
   const [missedReq, setMissedReq] = useState(tab === TAB.MISSED ? 1 : 0);
   const [skipWelcome, setSkipWelcome] = useState(false);
+  const unseen = useUnseen();
 
   // Smooth transitions, all on the native driver.
   const fade = useRef(new Animated.Value(1)).current;
@@ -102,12 +120,14 @@ function Main({dial, tab}: LaunchProps) {
 
   const leaving = useRef(false);
 
-  const go = (id: number) => {
+  const go = (to: number) => {
+    const id = pageOf(to);
+    setSearching(false);
     if (id === current) return;
     setVisited(v => (v.has(id) ? v : new Set(v).add(id)));
     setCurrent(id);
-    fade.setValue(0.4);
-    Animated.timing(fade, {toValue: 1, duration: lasting(170), easing: Easing.out(Easing.quad), useNativeDriver: true}).start();
+    fade.setValue(0.3);
+    Animated.timing(fade, {toValue: 1, duration: lasting(190), easing: Easing.out(Easing.quad), useNativeDriver: true}).start();
   };
   const openSettings = (page: SettingsPage | 'root') => {
     const wasClosed = settings === null;
@@ -121,7 +141,7 @@ function Main({dial, tab}: LaunchProps) {
   };
   const closeSettings = () => {
     leaving.current = true;
-    Animated.timing(slide, {toValue: 1, duration: lasting(200), easing: Easing.in(Easing.cubic), useNativeDriver: true}).start(({finished}) => {
+    Animated.timing(slide, {toValue: 1, duration: lasting(motion.base), easing: glide, useNativeDriver: true}).start(({finished}) => {
       if (!finished || !leaving.current) return;
       leaving.current = false;
       setSettings(null);
@@ -133,11 +153,22 @@ function Main({dial, tab}: LaunchProps) {
   };
 
   // Stable callbacks that always run the latest closures (the tab bar is memoised; listeners register once).
-  const latest = useRef({go, openSettings, back, settings, current});
-  latest.current = {go, openSettings, back, settings, current};
+  const latest = useRef({go, openSettings, back, settings, current, searching});
+  latest.current = {go, openSettings, back, settings, current, searching};
   const select = useCallback((id: number) => latest.current.go(id), []);
   const openContacts = useCallback(() => latest.current.go(TAB.CONTACTS), []);
-  const {bar, scope} = useGlassBar(NAV, current, select);
+  const toSettings = useCallback(() => latest.current.openSettings('root'), []);
+  const search = useCallback(() => setSearching(true), []);
+  const tabs = useMemo<BarTab[]>(
+    () => [
+      ...(classic ? [{id: TAB.FAVOURITES, icon: 'starFilled' as const, label: 'Favourites'}] : []),
+      {id: TAB.RECENTS, icon: 'clockFill', label: classic ? 'Recents' : 'Calls', badge: unseen},
+      {id: TAB.CONTACTS, icon: 'personCircle', label: 'Contacts'},
+      {id: TAB.KEYPAD, icon: 'grid', label: 'Keypad'},
+    ],
+    [classic, unseen],
+  );
+  const {bar, scope} = useGlassBar(tabs, current, select, search);
 
   useEffect(() => {
     loadPrefs();
@@ -163,7 +194,7 @@ function Main({dial, tab}: LaunchProps) {
         else if (v.tab >= 0) {
           setSettings(null);
           if (v.tab === TAB.MISSED) setMissedReq(n => n + 1);
-          L.go(v.tab === TAB.MISSED ? TAB.RECENTS : v.tab);
+          L.go(v.tab);
         }
       }
     });
@@ -172,6 +203,10 @@ function Main({dial, tab}: LaunchProps) {
       const L = latest.current;
       if (L.settings) {
         L.back();
+        return true;
+      }
+      if (L.searching) {
+        setSearching(false);
         return true;
       }
       if (L.current !== TAB.RECENTS) {
@@ -186,19 +221,29 @@ function Main({dial, tab}: LaunchProps) {
     };
   }, []);
 
-  // Recents in sight for a moment: the missed calls have been seen.
-  const atRecents = current === TAB.RECENTS && !settings;
+  // Recents in sight for a moment: the missed calls have been seen. Their dots stay until the page is left.
+  const atRecents = current === TAB.RECENTS && !settings && !searching;
   useEffect(() => {
     if (!atRecents) return;
     let wait: ReturnType<typeof setTimeout> | undefined;
+    let looked = false;
     const look = () => {
       clearTimeout(wait);
-      wait = setTimeout(() => front() === 'dialer' && Native.missedSeen(), 1500);
+      wait = setTimeout(() => {
+        if (front() !== 'dialer') return;
+        looked = true;
+        void Native.missedSeen();
+      }, 1500);
+    };
+    const leave = () => {
+      clearTimeout(wait);
+      if (looked) setPref('missed_seen', String(Date.now()));
+      looked = false;
     };
     look();
-    const off = onFront(screen => screen === 'dialer' && look());
+    const off = onFront(screen => (screen === 'dialer' ? look() : leave()));
     return () => {
-      clearTimeout(wait);
+      leave();
       off();
     };
   }, [atRecents]);
@@ -209,79 +254,78 @@ function Main({dial, tab}: LaunchProps) {
   const screen = (id: number) => {
     switch (id) {
       case TAB.FAVOURITES:
-        return <FavouritesScreen onOpenContacts={openContacts} />;
+        return <FavouritesScreen onOpenContacts={openContacts} onSettings={toSettings} />;
       case TAB.CONTACTS:
-        return <ContactsScreen />;
+        return <ContactsScreen onSettings={toSettings} />;
       case TAB.KEYPAD:
-        return <KeypadScreen request={dialReq} />;
+        return <KeypadScreen request={dialReq} onSettings={toSettings} />;
       default:
-        return <RecentsScreen missedReq={missedReq} />;
+        return <RecentsScreen missedReq={missedReq} together={!classic} onSettings={toSettings} />;
     }
   };
 
   return (
     <View style={{flex: 1, backgroundColor: t.bg}}>
-      <Aurora />
-      <View style={{flex: 1, paddingTop: top}}>
-        {ui ? <LiveCall ui={ui} /> : null}
-        {current !== TAB.KEYPAD ? (
-          <LargeTitle
-            title={TITLES[current]}
-            right={
-              <>
-                {current === TAB.CONTACTS && peopleCount > 0 ? <Text style={{color: t.sub, fontSize: 15, fontWeight: '600', marginRight: 10}}>{peopleCount}</Text> : null}
-                {current === TAB.CONTACTS ? <IconBtn glass icon="plus" label="New contact" onPress={() => contactUI.newContact()} /> : null}
-                <View style={{width: 8}} />
-                <IconBtn glass icon="settings" label="Settings" onPress={() => openSettings('root')} />
-              </>
-            }
-          />
-        ) : (
-          <View style={{flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 12, paddingTop: 8}}>
-            <IconBtn glass icon="settings" label="Settings" onPress={() => openSettings('root')} />
-          </View>
-        )}
-
-        {/* Tabs stay mounted after their first visit: switching back is instant and keeps the scroll position. */}
-        <Animated.View style={{flex: 1, opacity: fade}}>
-          {NAV.map(({id}) =>
-            visited.has(id) ? (
-              <View key={id} style={{flex: 1, display: id === current ? 'flex' : 'none'}}>
-                {scope(id, screen(id))}
-              </View>
-            ) : null,
-          )}
+      <TopRoom.Provider value={top}>
+        {/* Under a page that comes in from the right, this one moves a little aside. */}
+        <Animated.View style={{flex: 1, transform: [{translateX: slide.interpolate({inputRange: [0, 1], outputRange: [-width * 0.26, 0]})}]}}>
+          <Page over={searching ? null : bar}>
+            {/* Tabs stay mounted after their first visit: switching back is instant and keeps the scroll position. */}
+            <Animated.View style={{flex: 1, opacity: fade, backgroundColor: t.bg}}>
+              {tabs.map(({id}) =>
+                visited.has(id) || id === current ? (
+                  <View key={id} style={{flex: 1, display: id === current ? 'flex' : 'none'}}>
+                    {scope(id, screen(id))}
+                  </View>
+                ) : null,
+              )}
+            </Animated.View>
+          </Page>
+          {searching ? <SearchScreen from={tabs.find(x => x.id === current)} onClose={() => setSearching(false)} /> : null}
         </Animated.View>
-      </View>
-
-      {/* Floating glass tab bar: shrinks to a pill while you scroll down, comes back when you scroll up. */}
-      {bar}
+      </TopRoom.Provider>
 
       {settings ? (
         <Animated.View
           style={{
-            position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.bg,
-            transform: [{translateX: slide.interpolate({inputRange: [0, 1], outputRange: [0, width]})}],
+            position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.grouped, boxShadow: '0px 0px 30px rgba(0,0,0,0.12)',
+            transform: [{translateX: slide.interpolate({inputRange: [0, 1], outputRange: [0, width + 30]})}],
           }}>
-          <Aurora />
-          <View style={{flex: 1, paddingTop: top}}>
-            <View style={{flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingTop: 8, paddingBottom: 4}}>
-              <IconBtn glass icon="back" label="Back" onPress={back} />
-              <Text style={{color: t.text, fontSize: 20, fontWeight: '700', marginLeft: 12, flex: 1}} numberOfLines={1} accessibilityRole="header">
-                {settings === 'root' ? 'Settings' : PAGE_TITLES[settings]}
-              </Text>
-            </View>
+          <TopRoom.Provider value={top + TOP_BAR}>
             <SettingsScreen page={settings === 'root' ? null : settings} onPage={p => setSettings(p)} />
-          </View>
+          </TopRoom.Provider>
+          <TopBar room={top} color={t.grouped} title={settings === 'root' ? 'Settings' : PAGE_TITLES[settings]} left={<IconBtn glass icon="back" label="Back" onPress={back} />} />
         </Animated.View>
       ) : null}
+      {ui && live === 'capsule' ? <LiveCall ui={ui} /> : null}
     </View>
   );
+}
+
+/** Where a call that goes on is shown: here, or already by the launcher's own pill (whose room is kept free then). */
+function useLive(ui: CallUi | null): 'capsule' | 'room' | null {
+  const where = () => {
+    if (!ui) return null;
+    // The status bar's own pill says it, while a call goes on.
+    if (ui.state !== CALL_STATE.RINGING && LauncherKit?.callInBar?.()) return null;
+    // The pill over the screen already says it: a capsule would lie under it.
+    return LauncherKit?.callIslandShowing?.() ? 'room' : 'capsule';
+  };
+  const [, again] = useState(0);
+  const on = ui !== null;
+  useEffect(() => {
+    if (!on) return;
+    const id = setInterval(() => again(n => n + 1), 1000);
+    return () => clearInterval(id);
+  }, [on]);
+  return where();
 }
 
 /** Dark capsule at the top while a call is on: who, how long, and a red button to hang up. Tap to return. */
 function LiveCall({ui}: {ui: CallUi}) {
   const t = useTheme();
+  const top = useTopInset();
+  const {index} = useData();
   const ringing = ui.state === CALL_STATE.RINGING;
   const active = ui.state === CALL_STATE.ACTIVE && ui.connectTimeMs > 0;
   const [now, setNow] = useState(Date.now());
@@ -292,30 +336,27 @@ function LiveCall({ui}: {ui: CallUi}) {
   }, [active]);
   const who = ui.name ?? (isBlankNumber(ui.number) ? 'Private number' : formatNumber(ui.number));
   const status = ringing ? 'Incoming call' : active ? formatElapsed(elapsedSec(ui.connectTimeMs, now)) : ui.state === CALL_STATE.HOLDING ? 'On hold' : 'Calling…';
-  // The status bar's own pill says it, while a call goes on.
-  if (!ringing && LauncherKit?.callInBar?.()) return null;
-  // The pill over the screen already says it: this bar would lie under it. Its room is kept, so the pill covers nothing.
-  if (LauncherKit?.callIslandShowing?.()) return <View style={{height: 44}} />;
   return (
-    <Tap onPress={() => Native.openInCall()} accessibilityRole="button" accessibilityLabel={`${status}, ${who}. Open call screen`} scaleTo={0.97} style={{marginHorizontal: 14, marginTop: 6}}>
-      <View style={{height: 50, borderRadius: 25, backgroundColor: '#0B0B10', flexDirection: 'row', alignItems: 'center', paddingLeft: 8, paddingRight: 6, elevation: 6}}>
-        <View style={{width: 36, height: 36, borderRadius: 18, backgroundColor: ringing ? t.primary : t.green, alignItems: 'center', justifyContent: 'center'}}>
-          <Icon name="phoneFill" size={18} color="#fff" />
+    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, {top: top + 4, left: 14, right: 14}]}>
+      <Tap onPress={() => Native.openInCall()} accessibilityRole="button" accessibilityLabel={`${status}, ${who}. Open call screen`} scaleTo={0.97}>
+        <View style={{height: 56, borderRadius: 28, backgroundColor: '#000', flexDirection: 'row', alignItems: 'center', paddingLeft: 8, paddingRight: 8, boxShadow: `0px 6px 20px rgba(0,0,0,0.2), inset 0px 0px 0px 0.8px rgba(255,255,255,${t.dark ? 0.16 : 0})`}}>
+          <Avatar name={ui.name} uri={ui.number ? index.find(ui.number)?.photoUri : null} size={40} />
+          <View style={{flex: 1, marginLeft: 11}}>
+            <Text style={{color: '#fff', fontWeight: '600', fontSize: 16}} numberOfLines={1}>{who}</Text>
+            <Text style={{color: ringing ? '#7DB8FF' : '#30D158', fontSize: 14, fontVariant: ['tabular-nums']}}>{status}</Text>
+          </View>
+          <Icon name="wave" size={24} color={ringing ? '#7DB8FF' : '#30D158'} strokeWidth={2.6} />
+          <Tap
+            onPress={() => {
+              Native.hangUp().catch(quiet);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={ringing ? 'Decline' : 'End call'}
+            style={{marginLeft: 12, width: 40, height: 40, borderRadius: 20, backgroundColor: '#FF3B30', alignItems: 'center', justifyContent: 'center'}}>
+            <Icon name="endFill" size={21} color="#fff" />
+          </Tap>
         </View>
-        <View style={{flex: 1, marginLeft: 10}}>
-          <Text style={{color: '#fff', fontWeight: '700', fontSize: 15}} numberOfLines={1}>{who}</Text>
-          <Text style={{color: ringing ? '#7DB8FF' : '#6EE39A', fontSize: 13, fontVariant: ['tabular-nums']}}>{status}</Text>
-        </View>
-        <Tap
-          onPress={() => {
-            Native.hangUp().catch(quiet);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={ringing ? 'Decline' : 'End call'}
-          style={{width: 38, height: 38, borderRadius: 19, backgroundColor: t.red, alignItems: 'center', justifyContent: 'center'}}>
-          <Icon name="endFill" size={18} color="#fff" />
-        </Tap>
-      </View>
-    </Tap>
+      </Tap>
+    </View>
   );
 }

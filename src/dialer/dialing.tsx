@@ -2,13 +2,22 @@ import React, {createContext, useCallback, useContext, useMemo, useState} from '
 import {View} from 'react-native';
 import {Text} from '../design/systemFont';
 import {Sheet, Switch} from './components/ui';
+import {Icon} from './components/Icon';
 import {Tap} from './components/Tap';
-import {Glass} from './components/glass';
 import {Native, Sim, quiet} from './native';
 import {getPref, setPref} from './prefs';
 import {useTheme} from './theme';
 
-const SIM_COLORS = ['#30C35B', '#0A7CFF', '#FF9500', '#AF52DE'];
+export const SIM_COLORS = ['#34C759', '#0088FF', '#FF8D28', '#AF52DE'];
+
+/** A SIM's number on its own colour. */
+export function SimSign({n, size = 40}: {n: number; size?: number}) {
+  return (
+    <View style={{width: size, height: size, borderRadius: size / 2, backgroundColor: SIM_COLORS[n % SIM_COLORS.length], alignItems: 'center', justifyContent: 'center'}}>
+      <Text style={{color: '#fff', fontWeight: '700', fontSize: size * 0.43}}>{n + 1}</Text>
+    </View>
+  );
+}
 
 interface DialCtx {
   call: (number: string) => void;
@@ -77,25 +86,24 @@ export function DialProvider({children}: {children: React.ReactNode}) {
   return (
     <Ctx.Provider value={value}>
       {children}
-      <Sheet visible={pending !== null} onClose={() => setPending(null)} title="Call with" scroll={false}>
-        <View style={{paddingHorizontal: 16, paddingBottom: 16}}>
+      <Sheet visible={pending !== null} onClose={() => setPending(null)} title="Call With" scroll={false}>
+        <View style={{paddingHorizontal: 16, paddingBottom: 18}}>
           {pending?.sims.map((sim, i) => (
             <Tap key={sim.id} onPress={() => pick(sim)} accessibilityRole="button" accessibilityLabel={`SIM ${i + 1}, ${sim.label}`} scaleTo={0.97} style={{marginBottom: 10}}>
-              <Glass radius={20} style={{flexDirection: 'row', alignItems: 'center', padding: 14}}>
-                <View style={{width: 40, height: 40, borderRadius: 12, backgroundColor: SIM_COLORS[i % SIM_COLORS.length], alignItems: 'center', justifyContent: 'center', marginRight: 14}}>
-                  <Text style={{color: '#fff', fontWeight: '800', fontSize: 17}}>{i + 1}</Text>
+              <View style={{flexDirection: 'row', alignItems: 'center', height: 68, borderRadius: 34, backgroundColor: t.sheetCard, paddingLeft: 14, paddingRight: 20}}>
+                <SimSign n={i} />
+                <View style={{flex: 1, marginLeft: 13}}>
+                  <Text style={{color: t.text, fontSize: 17, fontWeight: '600'}} numberOfLines={1}>{sim.label}</Text>
+                  <Text style={{color: t.sub, fontSize: 14}}>{sim.number && sim.number.length > 4 ? `SIM ${i + 1} · •••• ${sim.number.slice(-4)}` : `SIM ${i + 1}`}</Text>
                 </View>
-                <View style={{flex: 1}}>
-                  <Text style={{color: t.text, fontSize: 16.5, fontWeight: '600'}} numberOfLines={1}>{sim.label}</Text>
-                  <Text style={{color: t.sub, fontSize: 13.5, marginTop: 1}}>{sim.number && sim.number.length > 4 ? `SIM ${i + 1} · •••• ${sim.number.slice(-4)}` : `SIM ${i + 1}`}</Text>
-                </View>
-              </Glass>
+                <Icon name="phoneFill" size={21} color={t.green} />
+              </View>
             </Tap>
           ))}
-          <Glass radius={16} style={{flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10}}>
-            <Text style={{color: t.text, fontSize: 15.5, flex: 1}}>Always use this SIM</Text>
+          <View style={{flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 8}}>
+            <Text style={{color: t.text, fontSize: 17, flex: 1}}>Always use this SIM</Text>
             <Switch value={always} onValueChange={setAlways} label="Always use this SIM" />
-          </Glass>
+          </View>
         </View>
       </Sheet>
     </Ctx.Provider>

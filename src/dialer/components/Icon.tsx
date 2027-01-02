@@ -1,7 +1,7 @@
 import React, {memo} from 'react';
-import Svg, {Circle, Path, Rect} from 'react-native-svg';
+import Svg, {Circle, Defs, G, Mask, Path, Rect} from 'react-native-svg';
 
-/** Simple 24×24 line icons drawn with react-native-svg (crisp at any size, same on every phone). */
+/** Simple 24×24 signs drawn with react-native-svg (crisp at any size, same on every phone): lines, and full ones for what is chosen or stands on a button. */
 const P = {
   phone: () => <Path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z" />,
   phoneEnd: () => <Path d="M3 14.5c5-4.7 13-4.7 18 0l-2.2 2.8-3.6-1.4v-2.6a9.5 9.5 0 00-6.4 0v2.6l-3.6 1.4z" />,
@@ -34,10 +34,91 @@ const P = {
   ),
   settings: () => (
     <>
-      <Circle cx={12} cy={12} r={3} />
-      <Path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" />
+      <Circle cx={12} cy={12} r={3.200} />
+      <Path d="M10.16 4.32L10.36 2.14A10 10 0 0 1 13.64 2.14L13.84 4.32A7.9 7.9 0 0 1 16.13 5.27L17.81 3.86A10 10 0 0 1 20.14 6.19L18.73 7.87A7.9 7.9 0 0 1 19.68 10.16L21.86 10.36A10 10 0 0 1 21.86 13.64L19.68 13.84A7.9 7.9 0 0 1 18.73 16.13L20.14 17.81A10 10 0 0 1 17.81 20.14L16.13 18.73A7.9 7.9 0 0 1 13.84 19.68L13.64 21.86A10 10 0 0 1 10.36 21.86L10.16 19.68A7.9 7.9 0 0 1 7.87 18.73L6.19 20.14A10 10 0 0 1 3.86 17.81L5.27 16.13A7.9 7.9 0 0 1 4.32 13.84L2.14 13.64A10 10 0 0 1 2.14 10.36L4.32 10.16A7.9 7.9 0 0 1 5.27 7.87L3.86 6.19A10 10 0 0 1 6.19 3.86L7.87 5.27A7.9 7.9 0 0 1 10.16 4.32Z" />
     </>
   ),
+  clockFill: f => (
+    <Path fill={f} stroke="none" fillRule="evenodd" d="M12 2.4a9.6 9.6 0 100 19.2 9.6 9.6 0 000-19.2zm.9 4.5a.9.9 0 00-1.8 0v4.2H7.7a.9.9 0 000 1.8H12a.9.9 0 00.9-.9z" />
+  ),
+  personCircle: f => (
+    <Path
+      fill={f}
+      stroke="none"
+      fillRule="evenodd"
+      d="M12 2.4a9.6 9.6 0 100 19.2 9.6 9.6 0 000-19.2zm0 3.7a3.5 3.5 0 110 7 3.5 3.5 0 010-7zm0 13.9a8 8 0 01-5.7-2.4c1-2.1 3.1-3.3 5.7-3.3s4.7 1.2 5.7 3.3A8 8 0 0112 20z"
+    />
+  ),
+  grid: f => <>{[5, 12, 19].map(x => [5, 12, 19].map(y => <Circle key={`${x}${y}`} cx={x} cy={y} r={2.3} fill={f} stroke="none" />))}</>,
+  filter: () => <Path d="M3.5 7h17M6.8 12.2h10.4M10 17.4h4" />,
+  dots: f => <>{[5, 12, 19].map(x => <Circle key={x} cx={x} cy={12} r={2} fill={f} stroke="none" />)}</>,
+  videoFill: f => (
+    <>
+      <Rect x={1.8} y={5.8} width={14} height={12.4} rx={3.6} fill={f} stroke="none" />
+      <Path fill={f} stroke="none" d="M17.2 10.5l3.7-2.6c.6-.4 1.3 0 1.3.7v6.8c0 .7-.7 1.1-1.3.7l-3.7-2.6z" />
+    </>
+  ),
+  micFill: f => (
+    <>
+      <Rect x={8.6} y={2.6} width={6.8} height={11.6} rx={3.4} fill={f} stroke="none" />
+      <Path d="M5.4 11.2a6.6 6.6 0 0013.2 0M12 18v3M8.8 21h6.4" />
+    </>
+  ),
+  micOffFill: f => (
+    <>
+      <Defs>
+        <Mask id="cut">
+          <Rect x={0} y={0} width={24} height={24} fill="#fff" />
+          <Path d="M3 4.6L19.8 21.4" stroke="#000" strokeWidth={2} />
+        </Mask>
+      </Defs>
+      <G mask="url(#cut)">
+        <Rect x={8.6} y={2.6} width={6.8} height={11.6} rx={3.4} fill={f} stroke="none" />
+        <Path d="M5.4 11.2a6.6 6.6 0 0013.2 0M12 18v3M8.8 21h6.4" />
+      </G>
+      <Path d="M4.2 3.2L21 20" />
+    </>
+  ),
+  speakerFill: f => (
+    <>
+      <Path fill={f} stroke="none" d="M1.8 9.9c0-.7.5-1.2 1.2-1.2h2.7l4-3.5c.7-.6 1.7-.1 1.7.8v12c0 .9-1 1.4-1.7.8l-4-3.5H3c-.7 0-1.2-.5-1.2-1.2z" />
+      <Path d="M14.4 9.2a4.4 4.4 0 010 5.6M17.1 6.9a8 8 0 010 10.2M19.8 4.7a11.6 11.6 0 010 14.6" />
+    </>
+  ),
+  pauseFill: f => (
+    <>
+      <Rect x={5.8} y={4.5} width={4.4} height={15} rx={1.5} fill={f} stroke="none" />
+      <Rect x={13.8} y={4.5} width={4.4} height={15} rx={1.5} fill={f} stroke="none" />
+    </>
+  ),
+  recordRing: f => (
+    <>
+      <Circle cx={12} cy={12} r={9.2} />
+      <Circle cx={12} cy={12} r={4.8} fill={f} stroke="none" />
+    </>
+  ),
+  stop: f => <Rect x={6} y={6} width={12} height={12} rx={3} fill={f} stroke="none" />,
+  wave: () => <Path d="M3.5 10.5v3M7.75 7.5v9M12 4v16M16.25 8v8M20.5 10.5v3" />,
+  addCall: f => (
+    <>
+      <Path
+        fill={f}
+        stroke="none"
+        transform="translate(-1 3.400) scale(.9)"
+        d="M19.23 15.26l-2.54-.29c-.61-.07-1.21.14-1.64.57l-1.84 1.84c-2.83-1.44-5.15-3.75-6.59-6.59l1.85-1.85c.43-.43.64-1.03.57-1.64l-.29-2.52c-.08-.7-.65-1.23-1.33-1.23H5.05c-.75 0-1.4.65-1.33 1.4.53 9.08 7.79 16.33 16.86 16.86.74.05 1.39-.6 1.39-1.35v-1.73c.01-.68-.52-1.25-1.22-1.32z"
+      />
+      <Path d="M17.5 2.8v7M14 6.3h7" />
+    </>
+  ),
+  trashFill: f => (
+    <Path
+      fill={f}
+      stroke="none"
+      d="M9.7 2.6h4.6c.7 0 1.3.5 1.4 1.2l.2 1.3h3.8a.9.9 0 010 1.8H4.3a.9.9 0 010-1.8h3.8l.2-1.3c.1-.7.7-1.2 1.4-1.2zM5.4 8.4h13.2l-.8 10.6c-.1 1.4-1.2 2.4-2.6 2.4H8.8c-1.4 0-2.5-1-2.6-2.4z"
+    />
+  ),
+  bellFill: f => <Path fill={f} stroke="none" d="M12 2.6a1.3 1.3 0 00-1.3 1.3v.5A6.3 6.3 0 005.7 10.6v3.7c0 .5-.2.9-.5 1.3l-1 1.2c-.5.7-.1 1.6.8 1.6h14c.9 0 1.3-.9.8-1.6l-1-1.2c-.3-.4-.5-.8-.5-1.3v-3.7a6.3 6.3 0 00-5-6.2v-.5A1.3 1.3 0 0012 2.6zM9.6 19.7a2.5 2.5 0 004.8 0z" />,
+  gift: () => <Path d="M4 11h16v9H4zM3 7.5h18V11H3zM12 7.5V20M12 7.5C9 7.5 7.5 6 7.5 4.8S8.7 3 9.7 3c1.5 0 2.3 1.8 2.3 4.5zM12 7.5c3 0 4.5-1.5 4.5-2.7S15.3 3 14.3 3C12.8 3 12 4.8 12 7.5z" />,
   back: () => <Path d="M15 5l-7 7 7 7" />,
   chevron: () => <Path d="M9 5l7 7-7 7" />,
   more: f => (

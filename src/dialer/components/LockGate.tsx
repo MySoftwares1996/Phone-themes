@@ -58,12 +58,10 @@ export function LockGate({children}: {children: React.ReactNode}) {
     <View style={{flex: 1, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center', padding: 32}}>
       {loaded ? (
         <>
-          <View style={{width: 84, height: 84, borderRadius: 42, backgroundColor: t.fill, alignItems: 'center', justifyContent: 'center'}}>
-            <Icon name="shield" size={38} color={t.primary} />
-          </View>
-          <Text style={{color: t.text, fontSize: 22, fontWeight: '800', marginTop: 18}}>Dialer is locked</Text>
-          <Text style={{color: t.sub, fontSize: 15, marginTop: 6, textAlign: 'center'}}>Use your fingerprint, face or screen lock to open it.</Text>
-          <Button label="Unlock" onPress={unlock} style={{marginTop: 22}} />
+          <Icon name="lock" size={58} color={t.sub} />
+          <Text style={{color: t.text, fontSize: 24, fontWeight: '700', letterSpacing: -0.3, marginTop: 18}}>Dialer is Locked</Text>
+          <Text style={{color: t.sub, fontSize: 16, lineHeight: 22, marginTop: 5, textAlign: 'center'}}>Use your fingerprint, face or screen lock to open it.</Text>
+          <Button label="Unlock" onPress={unlock} style={{marginTop: 24}} />
         </>
       ) : null}
     </View>

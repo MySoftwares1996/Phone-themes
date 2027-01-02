@@ -25,6 +25,22 @@ function sameRows<T extends object>(a: T[], b: T[]): boolean {
   return a.length === b.length && a.every((row, i) => (Object.keys(row) as (keyof T)[]).every(k => row[k] === b[i][k]));
 }
 
+/** Whom a number belongs to, for the pages of a call: they come up by themselves, without these lists. */
+export function usePerson(number: string | null): ContactEntry | null {
+  const [who, setWho] = useState<ContactEntry | null>(() => (number && last ? new ContactIndex(last.contacts).find(number) : null));
+  useEffect(() => {
+    if (!number) return setWho(null);
+    let here = true;
+    const look = (list: ContactEntry[]) => here && setWho(new ContactIndex(list).find(number));
+    if (last) look(last.contacts);
+    else Native.contacts().then(look).catch(quiet);
+    return () => {
+      here = false;
+    };
+  }, [number]);
+  return who;
+}
+
 let shownNow = 0;
 let ahead: {off: () => void; timer: ReturnType<typeof setTimeout> | null} | null = null;
 

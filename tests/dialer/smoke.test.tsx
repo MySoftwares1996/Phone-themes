@@ -46,7 +46,7 @@ jest.mock('expo', () => {
     {},
     {
       get: (_t, name: string) => {
-        if (name === 'addListener') return (event: string, f: () => void) => (event === 'onStatusChanged' && ((globalThis as { changed?: () => void }).changed = f), { remove: () => {} });
+        if (name === 'addListener') return (event: string, f: () => void) => (event === 'onStatusChanged' && ((globalThis as { changed?: (() => void)[] }).changed ??= []).push(f), { remove: () => {} });
         if (name === 'getPhoneStatus') return () => ({ darkTheme: mockState.dark });
         if (name === 'front') return () => 'dialer';
         if (!calls.has(name)) calls.set(name, jest.fn(() => (name === 'open' ? undefined : Promise.resolve(name in answers ? answers[name]() : true))));
@@ -93,28 +93,37 @@ const textOf = (tree: renderer.ReactTestRenderer) =>
   tree.root
     .findAll((n) => typeof n.type === 'string')
     .flatMap((n) => n.children.filter((c): c is string => typeof c === 'string'))
-    .join(' | ');
-const press = async (tree: renderer.ReactTestRenderer, label: string) => {
+    .join(' | ')
+    .replace(/\n/g, ' ');
+/** `last`: where a page under this one has the same word. */
+const press = async (tree: renderer.ReactTestRenderer, label: string, last = false) => {
   const hits = tree.root.findAll((n) => typeof n.props.onPress === 'function' && (n.props.accessibilityLabel === label || n.props.label === label || n.props.title === label));
   expect([label, hits.length > 0]).toEqual([label, true]);
-  await act(async () => hits[0].props.onPress({ nativeEvent: {} }));
+  await act(async () => hits.at(last ? -1 : 0)!.props.onPress({ nativeEvent: {} }));
   await settle();
 };
 const crashed = (tree: renderer.ReactTestRenderer) => textOf(tree).includes('Something went wrong');
 
-test('the four tabs and the settings pages draw', async () => {
+test.each([
+  ['Unified', 0, ['Contacts', 'Keypad', 'Calls']],
+  ['Classic', 1, ['Contacts', 'Keypad', 'Favourites', 'Recents']],
+])('the pages of the bar, the search and the settings draw (%s)', async (_, calls_view, tabs) => {
+  mockState.prefs = { onboarded: true, calls_view };
   const tree = await draw(<DialerRoot />);
   expect(crashed(tree)).toBe(false);
   expect(textOf(tree)).toContain('Asha Test');
-  for (const tab of ['Contacts', 'Keypad', 'Favourites', 'Recents']) {
+  for (const tab of tabs) {
     await press(tree, tab);
     expect([tab, crashed(tree)]).toEqual([tab, false]);
   }
+  await press(tree, 'Search');
+  expect(textOf(tree)).toContain('Often Called');
+  await press(tree, 'Close search');
   await press(tree, 'Settings');
   expect(textOf(tree)).toContain('Recordings');
   expect(textOf(tree)).not.toContain('Software Update');
   for (const page of ['Calls', 'Voice clarity', 'Recordings', 'Blocked numbers', 'Clean up contacts', 'Display and sounds', 'Backup and help']) {
-    await press(tree, page);
+    await press(tree, page, true);
     expect([page, crashed(tree)]).toEqual([page, false]);
     await press(tree, 'Back');
   }
@@ -145,7 +154,7 @@ test('“Automatic” goes by the phone’s own dark theme: the launcher around 
   await act(async () => loadPrefs());
   for (const [dark, words] of [[false, 'dark-content'], [true, 'light-content']] as const) {
     mockState.dark = dark;
-    act(() => (globalThis as { changed?: () => void }).changed!());
+    act(() => (globalThis as { changed?: (() => void)[] }).changed!.forEach((f) => f()));
     const tree = await draw(<DialerRoot />);
     expect(told).toHaveBeenLastCalledWith(words);
     act(() => tree.unmount());
@@ -166,9 +175,11 @@ test('the welcome screen draws before setup', async () => {
 const call = { state: 2, number: '+919000000001', name: 'Asha Test', connectTimeMs: 0, callCount: 1, canMerge: false, isConference: false, canHold: true, heldLabel: null, simLabel: null, participants: [] };
 
 test.each([
-  ['ringing', 2],
-  ['active', 4],
-])('the %s call screen draws', async (_name, state) => {
+  ['ringing', 2, 0],
+  ['ringing, with two buttons,', 2, 1],
+  ['active', 4, 0],
+])('the %s call screen draws', async (_name, state, call_style) => {
+  mockState.prefs = { onboarded: true, call_style };
   mockState.call = { ...call, state, connectTimeMs: state === 4 ? Date.now() - 5000 : 0 };
   const tree = await draw(<CallRoot />);
   expect(crashed(tree)).toBe(false);

@@ -21,6 +21,7 @@ jest.mock('../src/dialer/native', () => ({
     callAudio: async () => null,
     isRecording: async () => false,
     photo: async () => null,
+    contacts: async () => [],
     spamFlags: async () => [],
   },
 }));

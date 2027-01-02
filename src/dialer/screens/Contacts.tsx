@@ -1,8 +1,9 @@
-import {memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
-import {FlatList, StyleSheet, TextInputInstance, View, PanResponder} from 'react-native';
+import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {FlatList, PanResponder, StyleSheet, View} from 'react-native';
 import { SOFT_SCROLL } from '../../design/softScroll';
 import {Text} from '../../design/systemFont';
-import {Avatar, Button, ContextMenu, Empty, Glass, Row, SearchField, SheetAction} from '../components/ui';
+import {Avatar, Button, ContextMenu, Empty, Glass, IconBtn, LargeTitle, Row, SheetAction, TOP_BAR, TopBar, useUnder} from '../components/ui';
+import {Icon} from '../components/Icon';
 import {SwipeRow} from '../components/Swipe';
 import {PermissionCard} from './PermissionCard';
 import {useContactUI} from '../contacts/ContactUI';
@@ -13,79 +14,74 @@ import {P, ask, usePermission} from '../permissions';
 import {toast} from '../toast';
 import {Palette, useTheme} from '../theme';
 import {ContactPerson, toPeople} from '../logic/contacts';
-import {digitsOnly, formatNumber} from '../logic/dial';
-import {BAR_SPACE, useBar} from '../components/GlassBar';
+import {formatNumber} from '../logic/dial';
+import {useBar, useBarSpace} from '../components/GlassBar';
+import {useTopRoom} from '../components/insets';
+import {PersonPreview} from './Favourites';
 
-const HEADER_H = 38;
-const ROW_H = 64;
-const LETTER_H = 17;
+const TITLE_H = 52;
+const HEADER_H = 40;
+const ROW_H = 56;
+const LETTER_H = 15.5;
 
-type Item = {kind: 'letter'; letter: string} | {kind: 'person'; p: ContactPerson; first: boolean; last: boolean};
+type Item = {kind: 'letter'; letter: string} | {kind: 'person'; p: ContactPerson; last: boolean};
 
 const letterOf = (name: string) => {
   const c = name.trim().charAt(0).toUpperCase();
   return c >= 'A' && c <= 'Z' ? c : '#';
 };
 
-export function ContactsScreen() {
+/** Everybody, by their first letter. Searching has a page of its own. */
+export function ContactsScreen({onSettings}: {onSettings?: () => void}) {
   const t = useTheme();
   const {contacts, reload, ready} = useData();
   const {call} = useDial();
   const contactUI = useContactUI();
   const perm = usePermission(P.READ_CONTACTS);
-  const [query, setQuery] = useState('');
-  const deferred = useDeferredValue(query); // typing stays instant; filtering catches up
+  const room = useTopRoom();
+  const barSpace = useBarSpace();
+  const [under, see] = useUnder(34);
   const [menu, setMenu] = useState<ContactPerson | null>(null);
   const people = useMemo(() => toPeople(contacts), [contacts]);
 
   const {items, offsets, letters} = useMemo(() => {
-    const q = deferred.trim();
-    const digits = digitsOnly(q).replace(/\D/g, '');
-    const words = q.toLowerCase();
-    const list = q ? people.filter(p => p.name.toLowerCase().includes(words) || (digits.length > 0 && p.numbers.some(n => digitsOnly(n).includes(digits)))) : people;
     // "#" (names that don't start with A–Z) goes last, like iOS.
-    let sorted = list;
-    if (!q) {
-      const named: ContactPerson[] = [];
-      const others: ContactPerson[] = [];
-      for (const p of list) (letterOf(p.name) === '#' ? others : named).push(p);
-      sorted = named.concat(others);
-    }
+    const named: ContactPerson[] = [];
+    const others: ContactPerson[] = [];
+    for (const p of people) (letterOf(p.name) === '#' ? others : named).push(p);
+    const sorted = named.concat(others);
     const first = sorted.map(p => letterOf(p.name));
     const out: Item[] = [];
     const offs: number[] = [];
     const index: {letter: string; at: number}[] = [];
-    let y = 0;
+    let y = TITLE_H;
     sorted.forEach((p, i) => {
       const L = first[i];
-      const prev = first[i - 1] ?? null;
-      const next = first[i + 1] ?? null;
-      if (!q && L !== prev) {
+      if (L !== first[i - 1]) {
         index.push({letter: L, at: out.length});
         out.push({kind: 'letter', letter: L});
         offs.push(y);
         y += HEADER_H;
       }
-      out.push({kind: 'person', p, first: q ? i === 0 : L !== prev, last: q ? i === sorted.length - 1 : L !== next});
+      out.push({kind: 'person', p, last: L !== first[i + 1]});
       offs.push(y);
       y += ROW_H;
     });
     return {items: out, offsets: offs, letters: index};
-  }, [people, deferred]);
+  }, [people]);
 
-  // The shrunken tab bar's search button: jump to the top and open the keyboard on the search field.
-  const {onScroll, searchSeq} = useBar();
+  const {onScroll, topSeq} = useBar();
   const listRef = useRef<FlatList<Item>>(null);
-  const searchRef = useRef<TextInputInstance>(null);
+  const topped = useRef(topSeq);
   useEffect(() => {
-    if (!searchSeq) return;
+    if (topped.current === topSeq) return;
+    topped.current = topSeq;
     listRef.current?.scrollToOffset({offset: 0, animated: true});
-    searchRef.current?.focus();
-  }, [searchSeq]);
+  }, [topSeq]);
 
   const getItemLayout = useCallback(
-    (_: unknown, i: number) => ({length: items[i]?.kind === 'letter' ? HEADER_H : ROW_H, offset: offsets[i] ?? 0, index: i}),
-    [items, offsets],
+    (_: unknown, i: number) => ({length: items[i]?.kind === 'letter' ? HEADER_H : ROW_H, offset: room + TOP_BAR + (offsets[i] ?? 0), index: i}),
+    [items, offsets, room],
   );
   const jump = useCallback((at: number) => listRef.current?.scrollToOffset({offset: offsets[at] ?? 0, animated: false}), [offsets]);
   const open = useCallback((p: ContactPerson) => contactUI.openContact(p.contactId), [contactUI]);
@@ -98,8 +94,23 @@ export function ContactsScreen() {
     } else toast('Allow contacts access to change favourites.');
   };
 
+  const buttons = (
+    <TopBar
+      room={room}
+      color={t.bg}
+      title="Contacts"
+      shown={under}
+      right={<><IconBtn glass icon="settings" label="Settings" onPress={() => onSettings?.()} /><IconBtn glass icon="plus" label="New contact" onPress={() => contactUI.newContact()} /></>}
+    />
+  );
   if (!perm.granted) {
-    return <PermissionCard title="Allow contacts access" body="Dialer needs permission to show names and photos for your contacts. They never leave your phone." blocked={perm.blocked} onPress={perm.request} />;
+    return (
+      <View style={{flex: 1, paddingTop: room + TOP_BAR}}>
+        <LargeTitle title="Contacts" />
+        <PermissionCard title="Allow contacts access" body="Dialer needs permission to show names and photos for your contacts. They never leave your phone." blocked={perm.blocked} onPress={perm.request} />
+        {buttons}
+      </View>
+    );
   }
 
   const menuActions: SheetAction[] = menu
@@ -114,8 +125,8 @@ export function ContactsScreen() {
 
   return (
     <View style={{flex: 1}}>
-      <SearchField value={query} onChange={setQuery} placeholder={people.length ? `Search ${people.length} contacts` : 'Search'} inputRef={searchRef} style={{marginHorizontal: 16, marginTop: 6, marginBottom: 6}} />
-      <FlatList {...SOFT_SCROLL}
+      <FlatList
+        {...SOFT_SCROLL}
         ref={listRef}
         data={items}
         keyExtractor={it => (it.kind === 'letter' ? `l-${it.letter}` : `p-${it.p.contactId}`)}
@@ -123,79 +134,62 @@ export function ContactsScreen() {
         initialNumToRender={16}
         maxToRenderPerBatch={16}
         windowSize={11}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        onScroll={onScroll}
+        onScroll={e => {
+          see(e.nativeEvent.contentOffset.y);
+          onScroll?.(e);
+        }}
         scrollEventThrottle={32}
-        contentContainerStyle={{paddingBottom: BAR_SPACE, paddingRight: letters.length > 1 ? 12 : 0}}
+        contentContainerStyle={{paddingTop: room + TOP_BAR, paddingBottom: barSpace}}
+        ListHeaderComponent={<View style={{height: TITLE_H}}><LargeTitle title="Contacts" /></View>}
         ListEmptyComponent={
-          !ready ? undefined : query ? (
-            <Empty icon="search" title="No Results" text={`No contacts match "${query.trim()}".`} />
-          ) : (
-            <Empty icon="person" title="No Contacts" text="People you add appear here." action={<Button label="Create Contact" icon="userPlus" onPress={() => contactUI.newContact()} />} />
-          )
+          !ready ? undefined : <Empty icon="personCircle" title="No Contacts" text="People you add appear here." action={<Button label="Create Contact" icon="userPlus" onPress={() => contactUI.newContact()} />} />
         }
+        ListFooterComponent={people.length ? <Text style={{color: t.sub, fontSize: 17, textAlign: 'center', marginTop: 22}}>{`${people.length} ${people.length === 1 ? 'Contact' : 'Contacts'}`}</Text> : undefined}
         renderItem={({item}) =>
           item.kind === 'letter' ? (
-            <Text style={{height: HEADER_H, color: t.sub, fontSize: 15, fontWeight: '800', paddingHorizontal: 22, paddingTop: 14}} accessibilityRole="header">{item.letter}</Text>
+            <Text style={{height: HEADER_H, color: t.text, fontSize: 17, fontWeight: '600', paddingHorizontal: 20, paddingTop: 14}} accessibilityRole="header">{item.letter}</Text>
           ) : (
-            <PersonRow t={t} p={item.p} first={item.first} last={item.last} onOpen={open} onCall={call} onMenu={setMenu} />
+            <PersonRow t={t} p={item.p} last={item.last} onOpen={open} onCall={call} onMenu={setMenu} />
           )
         }
       />
-      {!query && letters.length > 1 ? <Scrubber t={t} letters={letters} onJump={jump} /> : null}
-      <ContextMenu
-        visible={menu !== null}
-        onClose={() => setMenu(null)}
-        actions={menuActions}
-        preview={
-          menu ? (
-            <View style={{flexDirection: 'row', alignItems: 'center', padding: 16}}>
-              <Avatar name={menu.name} uri={menu.photoUri} size={54} />
-              <View style={{flex: 1, marginLeft: 14}}>
-                <Text style={{color: t.text, fontSize: 18, fontWeight: '700'}} numberOfLines={1}>{menu.name}</Text>
-                <Text style={{color: t.sub, fontSize: 14, marginTop: 2}} numberOfLines={1}>{formatNumber(menu.numbers[0])}</Text>
-              </View>
-            </View>
-          ) : null
-        }
-      />
+      {letters.length > 1 ? <Scrubber t={t} room={room + TOP_BAR} foot={barSpace} letters={letters} onJump={jump} /> : null}
+      {buttons}
+      <ContextMenu visible={menu !== null} onClose={() => setMenu(null)} actions={menuActions} preview={menu ? <PersonPreview name={menu.name} uri={menu.photoUri} line={formatNumber(menu.numbers[0])} /> : null} />
     </View>
   );
 }
 
 const PersonRow = memo(function PersonRow({
-  t, p, first, last, onOpen, onCall, onMenu,
+  t, p, last, onOpen, onCall, onMenu,
 }: {
-  t: Palette; p: ContactPerson; first: boolean; last: boolean; onOpen: (p: ContactPerson) => void; onCall: (n: string) => void; onMenu: (p: ContactPerson) => void;
+  t: Palette; p: ContactPerson; last: boolean; onOpen: (p: ContactPerson) => void; onCall: (n: string) => void; onMenu: (p: ContactPerson) => void;
 }) {
   return (
-    <View
-      style={{
-        height: ROW_H, marginHorizontal: 16, overflow: 'hidden', backgroundColor: t.solid,
-        borderTopLeftRadius: first ? 22 : 0, borderTopRightRadius: first ? 22 : 0,
-        borderBottomLeftRadius: last ? 22 : 0, borderBottomRightRadius: last ? 22 : 0,
-      }}>
-      <SwipeRow
-        start={{icon: 'phoneFill', label: 'Call', color: t.green, onPress: () => onCall(p.numbers[0])}}
-        end={[{icon: 'messageFill', label: 'Message', color: t.primary, onPress: () => Native.sendSms(p.numbers[0])}]}>
+    <SwipeRow
+      round
+      start={{icon: 'phoneFill', label: 'Call', color: t.green, onPress: () => onCall(p.numbers[0])}}
+      end={[{icon: 'messageFill', label: 'Message', color: t.primary, onPress: () => Native.sendSms(p.numbers[0])}]}>
+      <View style={{height: ROW_H, backgroundColor: t.solid}}>
         <Row
-          style={{height: ROW_H, minHeight: ROW_H, paddingVertical: 0, backgroundColor: t.solid}}
+          style={{height: ROW_H, minHeight: ROW_H, paddingVertical: 0}}
+          role="button"
           onPress={() => onOpen(p)}
           onLongPress={() => onMenu(p)}
-          left={<Avatar name={p.name} uri={p.photoUri} size={42} />}
+          left={<Avatar name={p.name} uri={p.photoUri} size={40} />}
+          label={p.starred ? `${p.name}, favourite` : p.name}
           title={p.name}
-          subtitle={formatNumber(p.numbers[0]) + (p.numbers.length > 1 ? `  +${p.numbers.length - 1}` : '')}
-          right={p.starred ? <View style={{width: 8, height: 8, borderRadius: 4, backgroundColor: t.star, marginLeft: 6}} /> : undefined}
+          titleStyle={{fontWeight: '500'}}
+          right={p.starred ? <View style={{marginRight: 16}}><Icon name="starFilled" size={13} color={t.star} /></View> : undefined}
         />
-      </SwipeRow>
-      {!last ? <View style={{position: 'absolute', left: 71, right: 0, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: t.line}} /> : null}
-    </View>
+        {!last ? <View style={{position: 'absolute', left: 72, right: 20, bottom: 0, height: StyleSheet.hairlineWidth, backgroundColor: t.line}} /> : null}
+      </View>
+    </SwipeRow>
   );
 });
 
 /** A–Z index on the right edge: drag along it to jump; a glass bubble shows the letter under your finger. */
-function Scrubber({t, letters, onJump}: {t: Palette; letters: {letter: string; at: number}[]; onJump: (at: number) => void}) {
+function Scrubber({t, room, foot, letters, onJump}: {t: Palette; /** What floats over the list at its top and its foot. */ room: number; foot: number; letters: {letter: string; at: number}[]; onJump: (at: number) => void}) {
   const [active, setActive] = useState<number | null>(null);
   const last = useRef(-1);
   const pick = (y: number) => {
@@ -227,11 +221,11 @@ function Scrubber({t, letters, onJump}: {t: Palette; letters: {letter: string; a
   ).current;
   const h = letters.length * LETTER_H;
   return (
-    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, {justifyContent: 'center', alignItems: 'flex-end', paddingBottom: BAR_SPACE / 2}]}>
+    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, {justifyContent: 'center', alignItems: 'flex-end', paddingTop: room, paddingBottom: foot}]}>
       {active != null ? (
-        <View pointerEvents="none" style={{position: 'absolute', right: 52, top: '50%', marginTop: -BAR_SPACE / 4 - h / 2 + active * LETTER_H - 22}}>
-          <Glass blur radius={30} style={{width: 60, height: 60, alignItems: 'center', justifyContent: 'center'}}>
-            <Text style={{color: t.primary, fontSize: 28, fontWeight: '800'}}>{letters[active].letter}</Text>
+        <View pointerEvents="none" style={{position: 'absolute', right: 46, top: '50%', marginTop: (room - foot) / 2 - h / 2 + active * LETTER_H - 24}}>
+          <Glass blur radius={31} style={{width: 62, height: 62, alignItems: 'center', justifyContent: 'center'}}>
+            <Text style={{color: t.text, fontSize: 30, fontWeight: '600'}}>{letters[active].letter}</Text>
           </Glass>
         </View>
       ) : null}
@@ -240,11 +234,11 @@ function Scrubber({t, letters, onJump}: {t: Palette; letters: {letter: string; a
           accessible
           accessibilityRole="adjustable"
           accessibilityLabel="Contact index"
-          style={{width: 26, height: h, marginRight: 2, borderRadius: 13, backgroundColor: active != null ? t.fill : 'transparent', alignItems: 'center'}}>
+          style={{width: 24, height: h, borderRadius: 12, alignItems: 'center'}}>
           {/* The letters take no touches, so a touch's height is measured from the strip itself. */}
           <View pointerEvents="none" style={{alignItems: 'center'}}>
           {letters.map((L, i) => (
-            <Text key={L.letter} style={{height: LETTER_H, lineHeight: LETTER_H, fontSize: 12.5, fontWeight: '700', color: active === i ? t.text : t.primary}}>
+            <Text key={L.letter} style={{height: LETTER_H, lineHeight: LETTER_H, fontSize: 11.5, fontWeight: '600', color: active === i ? t.text : t.primary}}>
               {L.letter}
             </Text>
           ))}

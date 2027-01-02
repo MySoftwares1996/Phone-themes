@@ -9,13 +9,14 @@ import {ErrorBoundary} from './components/ErrorBoundary';
 import {watchJsStalls} from './stallWatch';
 import {useTheme} from './theme';
 
-// Keeps the screen clear of the navigation bar and the keyboard (Android draws apps edge to edge).
-function Frame({children, color, under}: {children: React.ReactNode; color: string; /** What lies behind all of it, the navigation bar too. */ under?: React.ReactNode}) {
+// Keeps the screen clear of the keyboard (Android draws apps edge to edge), and of the navigation bar: `whole`: its pages go
+// down to the screen's edge and leave that room themselves.
+function Frame({children, color, under, whole}: {children: React.ReactNode; color: string; /** What lies behind all of it, the navigation bar too. */ under?: React.ReactNode; whole?: boolean}) {
   const {bottom} = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView behavior="padding" style={{flex: 1, backgroundColor: color}}>
       {under}
-      <View style={{flex: 1, paddingBottom: bottom}}>
+      <View style={{flex: 1, paddingBottom: whole ? 0 : bottom}}>
         <View style={{flex: 1}}>{children}</View>
       </View>
     </KeyboardAvoidingView>
@@ -29,7 +30,7 @@ export function DialerRoot(props: {dial?: string; tab?: number}) {
   const {bg} = useTheme();
   return (
     <SafeArea>
-      <Frame color={bg}>
+      <Frame color={bg} whole>
         <ErrorBoundary>
           <App {...props} />
         </ErrorBoundary>

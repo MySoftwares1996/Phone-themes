@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useMemo, useState} from 'react';
 import {ScrollView, View} from 'react-native';
 import { SOFT_SCROLL } from '../../design/softScroll';
 import {Text} from '../../design/systemFont';
@@ -6,7 +6,7 @@ import {ActionSheet, Cell, Confirm, Glass, Group, Segmented, Switch} from '../co
 import {AppIcon} from '../components/AppIcon';
 import {Icon} from '../components/Icon';
 import {Tap} from '../components/Tap';
-import {BAR_SPACE} from '../components/GlassBar';
+import {useFoot, useTopRoom} from '../components/insets';
 import {Native, Sim, VersionInfo, quiet} from '../native';
 import {loadPrefs, setPref, usePrefs} from '../prefs';
 import {useTheme} from '../theme';
@@ -17,6 +17,7 @@ import {useData} from '../data';
 import {RecordingsCard} from './RecordingsCard';
 import {BlockedScreen} from './Blocked';
 import {CleanerScreen} from './Cleaner';
+import {SpeedDial} from './Favourites';
 import {focusSummary, manualOn, nextOccurrence, stepTime, timeLabel} from '../logic/focus';
 
 export type SettingsPage = 'calls' | 'voice' | 'recordings' | 'blocked' | 'cleaner' | 'display' | 'about';
@@ -35,13 +36,18 @@ function Toggle({label, hint, value, onChange}: {label: string; hint?: string; v
   return <Cell title={label} subtitle={hint} onPress={() => onChange(!value)} right={<Switch value={value} onValueChange={onChange} label={label} />} />;
 }
 
-const scroll = {paddingTop: 4, paddingBottom: BAR_SPACE / 2};
+/** Room over and under a page: what floats over it in the phone app. */
+export function useEnds() {
+  const top = useTopRoom();
+  const foot = useFoot();
+  return useMemo(() => ({paddingTop: 4 + top, paddingBottom: 40 + foot}), [top, foot]);
+}
 
-/** One page of the settings. Also in Settings of the home screen, under Dialer. */
-export function PageView({page}: {page: SettingsPage}) {
+/** One page of the settings. Also in Settings of the home screen, under Dialer. `own`: in the phone app itself, where it can call. */
+export function PageView({page, own}: {page: SettingsPage; own?: boolean}) {
   switch (page) {
     case 'calls':
-      return <CallsPage />;
+      return <CallsPage own={own} />;
     case 'voice':
       return <VoicePage />;
     case 'recordings':
@@ -58,6 +64,7 @@ export function PageView({page}: {page: SettingsPage}) {
 }
 
 export function SettingsScreen({page, onPage}: {page: SettingsPage | null; onPage: (p: SettingsPage) => void}) {
+  const ends = useEnds();
   const t = useTheme();
   const [ver, setVer] = useState<VersionInfo | null>(null);
   const [isDefault, setIsDefault] = useState(true);
@@ -75,19 +82,16 @@ export function SettingsScreen({page, onPage}: {page: SettingsPage | null; onPag
     );
   }, [refresh]);
 
-  if (page) return <PageView page={page} />;
+  if (page) return <PageView page={page} own />;
 
   return (
-    <ScrollView {...SOFT_SCROLL} contentContainerStyle={scroll}>
-      <Glass radius={26} style={{marginHorizontal: 16, marginTop: 8, padding: 16, flexDirection: 'row', alignItems: 'center'}}>
-        <View style={{borderRadius: 18, overflow: 'hidden'}}>
-          <AppIcon size={62} />
+    <ScrollView {...SOFT_SCROLL} contentContainerStyle={ends}>
+      <Glass radius={26} style={{marginHorizontal: 16, marginTop: 8, paddingHorizontal: 20, paddingVertical: 20, alignItems: 'center'}}>
+        <View style={{borderRadius: 17, overflow: 'hidden'}}>
+          <AppIcon size={64} />
         </View>
-        <View style={{flex: 1, marginLeft: 14}}>
-          <Text style={{color: t.text, fontSize: 21, fontWeight: '800', letterSpacing: -0.4}}>Dialer</Text>
-          <Text style={{color: t.sub, fontSize: 13.5, marginTop: 2}}>{ver ? `Version ${ver.name}` : ' '}</Text>
-          <Text style={{color: isDefault ? t.green : t.orange, fontSize: 13, fontWeight: '600', marginTop: 2}}>{isDefault ? 'Default phone app' : 'Not your default phone app'}</Text>
-        </View>
+        <Text style={{color: t.text, fontSize: 22, fontWeight: '700', letterSpacing: -0.3, marginTop: 10}}>Dialer</Text>
+        <Text style={{color: isDefault ? t.sub : t.orange, fontSize: 15, marginTop: 1, textAlign: 'center'}}>{isDefault ? 'Your phone app' : 'Not your phone app yet'}{ver ? ` · Version ${ver.name}` : ''}</Text>
       </Glass>
       {!isDefault ? (
         <Group footer="Needed to answer calls, record them and block numbers.">
@@ -96,10 +100,10 @@ export function SettingsScreen({page, onPage}: {page: SettingsPage | null; onPag
       ) : null}
       <Group>
         <Cell icon="phoneFill" color={t.green} title="Calls" value={counts.sim ?? undefined} chevron onPress={() => onPage('calls')} />
-        <Cell icon="speaker" color={t.teal} title="Voice clarity" chevron onPress={() => onPage('voice')} />
-        <Cell icon="record" color={t.red} title="Recordings" value={counts.rec > 0 ? String(counts.rec) : undefined} chevron onPress={() => onPage('recordings')} />
+        <Cell icon="speakerFill" color={t.teal} title="Voice clarity" chevron onPress={() => onPage('voice')} />
+        <Cell icon="recordRing" color={t.red} title="Recordings" value={counts.rec > 0 ? String(counts.rec) : undefined} chevron onPress={() => onPage('recordings')} />
         <Cell icon="block" color={t.indigo} title="Blocked numbers" value={counts.blocked > 0 ? String(counts.blocked) : undefined} chevron onPress={() => onPage('blocked')} />
-        <Cell icon="people" color={t.teal} title="Clean up contacts" chevron onPress={() => onPage('cleaner')} />
+        <Cell icon="people" color={t.primary} title="Clean up contacts" chevron onPress={() => onPage('cleaner')} />
       </Group>
       <Group>
         <Cell icon="sun" color={t.orange} title="Display and sounds" chevron onPress={() => onPage('display')} />
@@ -110,22 +114,23 @@ export function SettingsScreen({page, onPage}: {page: SettingsPage | null; onPag
 }
 
 function VoicePage() {
+  const ends = useEnds();
   const t = useTheme();
   const {get, set} = usePrefs();
   const tip = (title: string, body: string) => (
-    <View style={{paddingHorizontal: 16, paddingVertical: 12}}>
-      <Text style={{color: t.text, fontSize: 15.5, fontWeight: '600'}}>{title}</Text>
-      <Text style={{color: t.sub, fontSize: 13.5, lineHeight: 19, marginTop: 3}}>{body}</Text>
+    <View style={{paddingHorizontal: 20, paddingVertical: 13}}>
+      <Text style={{color: t.text, fontSize: 17}}>{title}</Text>
+      <Text style={{color: t.sub, fontSize: 14.5, lineHeight: 20, marginTop: 2}}>{body}</Text>
     </View>
   );
   return (
-    <ScrollView {...SOFT_SCROLL} contentContainerStyle={scroll}>
+    <ScrollView {...SOFT_SCROLL} contentContainerStyle={ends}>
       <Group footer="Bluetooth carries calls as low-quality mono, which sounds thin and muffled. With this on, a call starts on the phone's earpiece even when a Bluetooth device is connected. You can still switch to Bluetooth from the call screen.">
         <Toggle label="Prefer phone over Bluetooth" value={get('prefer_earpiece')} onChange={v => set('prefer_earpiece', v)} />
       </Group>
       <Group header="Phone settings that improve voice" footer="Android and the network decide how the other person sounds. These open the phone's own settings.">
-        <Cell icon="globe" color={t.green} title="Mobile network (VoLTE, Wi-Fi Calling)" chevron onPress={() => Native.openSystemScreen('mobile')} />
-        <Cell icon="speaker" color={t.orange} title="Sound and call noise reduction" chevron onPress={() => Native.openSystemScreen('sound')} />
+        <Cell icon="globe" color={t.green} title="Mobile network" subtitle="VoLTE and Wi-Fi Calling" chevron onPress={() => Native.openSystemScreen('mobile')} />
+        <Cell icon="speakerFill" color={t.orange} title="Sound" subtitle="Call noise reduction" chevron onPress={() => Native.openSystemScreen('sound')} />
         <Cell icon="bluetooth" color={t.primary} title="Bluetooth devices" chevron onPress={() => Native.openSystemScreen('bluetooth')} />
       </Group>
       <Group header="Tips">
@@ -143,7 +148,7 @@ function TimeRow({title, minutes, onChange}: {title: string; minutes: number; on
   const step = (label: string, by: number) => (
     <Tap onPress={() => onChange(stepTime(minutes, by))} accessibilityRole="button" accessibilityLabel={`${title} ${by > 0 ? 'later' : 'earlier'}`} hitSlop={6} scaleTo={0.9}
       style={{width: 36, height: 36, borderRadius: 18, backgroundColor: t.fill, alignItems: 'center', justifyContent: 'center'}}>
-      <Text style={{color: t.primary, fontSize: 20, fontWeight: '600', marginTop: -1}}>{label}</Text>
+      <Text style={{color: t.text, fontSize: 20, fontWeight: '500', marginTop: -1}}>{label}</Text>
     </Tap>
   );
   return (
@@ -152,7 +157,7 @@ function TimeRow({title, minutes, onChange}: {title: string; minutes: number; on
       right={
         <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
           {step('−', -30)}
-          <Text style={{color: t.text, fontSize: 16, fontWeight: '600', minWidth: 74, textAlign: 'center', fontVariant: ['tabular-nums']}}>{timeLabel(minutes)}</Text>
+          <Text style={{color: t.text, fontSize: 17, minWidth: 78, textAlign: 'center', fontVariant: ['tabular-nums']}}>{timeLabel(minutes)}</Text>
           {step('+', 30)}
         </View>
       }
@@ -212,7 +217,8 @@ function FocusGroup() {
   );
 }
 
-function CallsPage() {
+function CallsPage({own}: {own?: boolean}) {
+  const ends = useEnds();
   const t = useTheme();
   const {get, set} = usePrefs();
   const [sims, setSims] = useState<Sim[]>([]);
@@ -221,7 +227,13 @@ function CallsPage() {
   }, []);
   const current = get('default_sim') as string | null;
   return (
-    <ScrollView {...SOFT_SCROLL} contentContainerStyle={scroll}>
+    <ScrollView {...SOFT_SCROLL} contentContainerStyle={ends}>
+      <Group header="Calls page" footer="Unified shows favourites and recents on one page. Classic gives each a page of its own.">
+        <View style={{padding: 12}}>
+          <Segmented options={['Unified', 'Classic']} selected={get('calls_view') as number} onSelect={i => set('calls_view', i)} />
+        </View>
+        <Toggle label="Tap a call to call back" hint="Off: a tap opens that person's page" value={get('row_calls')} onChange={v => set('row_calls', v)} />
+      </Group>
       {sims.length > 1 ? (
         <Group header="Default SIM for calls">
           <Cell title="Ask every time" onPress={() => set('default_sim', null)} right={!current ? <Icon name="check" size={20} color={t.primary} strokeWidth={2.6} /> : undefined} />
@@ -230,6 +242,7 @@ function CallsPage() {
           ))}
         </Group>
       ) : null}
+      {own ? <SpeedDial /> : null}
       <Group header="Spam" footer="Telemarketer (140-series) and listed spam numbers are rejected before they ring and stay in Recents. Saved contacts are never blocked. Block more from a call's menu in Recents.">
         <Toggle label="Block promotional calls" value={get('block_spam')} onChange={v => set('block_spam', v)} />
         <Toggle label="Community spam list" hint="Downloads a list of reported numbers about once a day. Your numbers are never sent anywhere." value={get('community_spam')} onChange={v => set('community_spam', v)} />
@@ -259,9 +272,10 @@ function CallsPage() {
 }
 
 function RecordingsPage() {
+  const ends = useEnds();
   const {get, set} = usePrefs();
   return (
-    <ScrollView {...SOFT_SCROLL} contentContainerStyle={scroll}>
+    <ScrollView {...SOFT_SCROLL} contentContainerStyle={ends}>
       <Group footer="Otherwise the reminder that the call is being recorded shows only the first time.">
         <Toggle label="Ask before recording" value={get('ask_record')} onChange={v => set('ask_record', v)} />
       </Group>
@@ -271,9 +285,10 @@ function RecordingsPage() {
 }
 
 function DisplayPage() {
+  const ends = useEnds();
   const {get, set} = usePrefs();
   return (
-    <ScrollView {...SOFT_SCROLL} contentContainerStyle={scroll}>
+    <ScrollView {...SOFT_SCROLL} contentContainerStyle={ends}>
       <Group header="Appearance">
         <View style={{padding: 12}}>
           <Segmented options={['Automatic', 'Dark', 'Light']} selected={get('theme_mode') as number} onSelect={i => set('theme_mode', i)} />
@@ -303,6 +318,7 @@ function DisplayPage() {
 
 /** Circular progress for the download. */
 function AboutPage() {
+  const ends = useEnds();
   const t = useTheme();
   const [ver, setVer] = useState<VersionInfo | null>(null);
   const {recents, index} = useData();
@@ -342,13 +358,13 @@ function AboutPage() {
   };
   const pasteBackup = async () => apply((await Native.readClipboard().catch(() => null)) ?? '');
   return (
-    <ScrollView {...SOFT_SCROLL} contentContainerStyle={scroll}>
+    <ScrollView {...SOFT_SCROLL} contentContainerStyle={ends}>
       <View style={{alignItems: 'center', paddingTop: 14, paddingBottom: 8}}>
-        <View style={{borderRadius: 24, overflow: 'hidden', elevation: 6}}>
+        <View style={{borderRadius: 24, overflow: 'hidden'}}>
           <AppIcon size={86} />
         </View>
-        <Text style={{color: t.text, fontSize: 24, fontWeight: '800', marginTop: 12}}>Dialer</Text>
-        <Text style={{color: t.sub, fontSize: 13.5, marginTop: 2}}>{ver ? `Version ${ver.name} · Android API ${ver.sdk}` : ' '}</Text>
+        <Text style={{color: t.text, fontSize: 24, fontWeight: '700', marginTop: 12}}>Dialer</Text>
+        <Text style={{color: t.sub, fontSize: 15, marginTop: 1}}>{ver ? `Version ${ver.name} · Android API ${ver.sdk}` : ' '}</Text>
       </View>
       <Group>
         <Cell icon="share" color={t.green} title="Export call history" subtitle="Share a spreadsheet (CSV) of your recent calls" onPress={exportCsv} />
@@ -360,17 +376,17 @@ function AboutPage() {
         <Cell icon="shield" color={t.indigo} title="Permissions and battery" chevron onPress={() => Native.openAppSettings()} />
       </Group>
       <Group header="Crash report" footer={crash ? undefined : 'No crashes recorded.'}>
-        {crash ? <Text style={{color: t.sub, fontSize: 12.5, padding: 14, fontFamily: 'monospace'}} numberOfLines={6}>{crash}</Text> : null}
+        {crash ? <Text style={{color: t.sub, fontSize: 12.5, paddingHorizontal: 20, paddingVertical: 14, fontFamily: 'monospace'}} numberOfLines={6}>{crash}</Text> : null}
         {crash ? <Cell title="Share report" titleColor={t.primary} onPress={() => Native.shareCrash()} /> : null}
         {crash ? <Cell title="Clear" destructive onPress={async () => { await Native.clearCrash().catch(quiet); setCrash(null); }} /> : null}
       </Group>
       <Group header="Diagnostics" footer="Stays on this phone. Share it only if you want help with a problem. Nothing is uploaded.">
-        <Text style={{color: t.sub, fontSize: 12.5, padding: 14, fontFamily: 'monospace'}} numberOfLines={8}>{activity ? activity.split('\n').slice(-8).join('\n') : 'Nothing recorded yet.'}</Text>
+        <Text style={{color: t.sub, fontSize: 12.5, paddingHorizontal: 20, paddingVertical: 14, fontFamily: 'monospace'}} numberOfLines={8}>{activity ? activity.split('\n').slice(-8).join('\n') : 'Nothing recorded yet.'}</Text>
         <Cell title="Share activity log" titleColor={t.primary} onPress={() => Native.shareActivityLog().then(ok => !ok && toast('Nothing to share yet'))} />
         <Cell title="Clear" destructive onPress={async () => { await Native.clearActivityLog().catch(quiet); setActivity(null); }} />
       </Group>
       <Confirm visible={licences} title="Open-Source licences" cancel="Close" onCancel={() => setLicences(false)}>
-        <Text style={{color: t.text, fontSize: 13.5, lineHeight: 19, textAlign: 'center'}}>
+        <Text style={{color: t.text, fontSize: 15, lineHeight: 21}}>
           {'React Native, React, Hermes · Expo · react-native-svg (MIT)\nAndroidX · Kotlin coroutines (Apache 2.0)'}
         </Text>
       </Confirm>
