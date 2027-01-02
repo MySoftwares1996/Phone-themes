@@ -23,7 +23,7 @@
   "Then the other open tests, in the order of `pending/virtual-phone/queue-1.txt` and `queue-2.txt`.",
   "Random use last (`stress.py`). Then tell the owner the result with the list, and ask before an air update or an APK if something was repaired."
  ],
- "apk": "newest APK: 1 January, 9:26 pm, https://github.com/MySoftwares1996/Phone-themes/actions/runs/53160908804/artifacts/18410821204 (not known whether the owner has installed it). Newest air update: 2 January, 7:23 pm (run 53306293183, e4ccf09): the wallpaper itself behind the status bar on the App drawer and Settings (Behind the bar), and the colours of one's own photo; before it 4:50 pm (19d1d39): Backup and Restore; for that APK only",
+ "apk": "newest APK: 1 January, 9:26 pm, https://github.com/MySoftwares1996/Phone-themes/actions/runs/53160908804/artifacts/18410821204 (not known whether the owner has installed it). Newest air update: 2 January, 7:49 pm (run 53309182046, b370e33): the wallpaper strip behind the status bar stands still while the App drawer and Settings slide; before it 7:23 pm (e4ccf09): the wallpaper itself behind the status bar on the App drawer and Settings (Behind the bar), and the colours of one's own photo; before it 4:50 pm (19d1d39): Backup and Restore; for that APK only",
  "groups": [
   {
    "key": "A",
