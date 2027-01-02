@@ -47,7 +47,7 @@ def cards():
 def menu():
     """Touch and hold on an app in the drawer: every row of its menu."""
     b=Sheet('l-menu',10); library(); b.add(still(8),'App Library'); [print('  ',n) for n in names() if n.name and n.can]
-    app=pick(); hold_on(app,then='App info'); b.add(still(6),'menu of '+app); rows=[x.name for x in names() if x.can and x.name]; print(rows)
+    app=drawer_app(); hold_on(app,then='App info'); b.add(still(6),'menu of '+app); rows=[x.name for x in names() if x.can and x.name]; print(rows)
     says(all(any(r.startswith(w) for r in rows) for w in ('Add to home screen','Rest this app','Move to group','Hide app','App info')),'the menu has every row',rows)
     press('Add to home screen'); ok=until(lambda: not find('~^All of') and find(app),40); b.add(still(10),'added'); says(ok and not find('~^All of'),'its icon stands on the home screen',str(ok))
     # On the home screen that has room for it: the same name on the first one is only a suggestion inside a widget.
@@ -58,12 +58,12 @@ def menu():
     if k: press(k); time.sleep(1.5); library(); m=find('~^'+app+', resting'); b.add(still(6),'resting'); says(m,'the app rests',k); m and (R.tap(m.x,m.y),time.sleep(2),b.add(still(6),'a tap on it'),print([x.name for x in names() if x.name][-8:]),back(),time.sleep(1)); library(); hold_on('~^'+app,then='Stop resting'); press('Stop resting'); time.sleep(1.5); library(); says(find(app),'and is awake again')
     hold_on(app,then='App info'); press('~^Move to group'); time.sleep(1.2); b.add(still(6),'groups'); g=[x.name for x in names() if x.can and x.name and x.name not in ('Close','Back')]; print(g); press('New group',then='Group name'); field('Mine'); press('~^(Add|Create|Save|Make)'); time.sleep(2); library(); says(find('~Mine'),'a group of one’s own',[x.name for x in names() if 'Mine' in x.name]); b.add(still(6),'own group')
     hold_on(app,then='App info'); press('App info'); ok=until(lambda: 'settings' in top().lower(),30); time.sleep(2); b.add(still(12),'App info'); says(ok,'App info opens',top()); home(); b.save()
-def pick():
+def drawer_app():
     """An app of the drawer that is not in the dock: the same name there has a menu of its own."""
     return next(n.name for w in ('Clock','Files','Gmail','Calculator','Camera') for n in names() if n.can and n.name==w)
 def group():
     """G15 alone: Move to group, a new group with a name of one's own."""
-    b=Sheet('l-group',4); library(); app=pick(); hold_on(app,then='App info'); press('~^Move to group',then='New group'); time.sleep(1.2); b.add(still(6),'groups'); g=[x.name for x in names() if x.can and x.name and x.name not in ('Close','Back')]; print(g); press('New group',then='Group name'); field('Mine'); press('~^(Add|Create|Save|Make)'); time.sleep(2); library(); m=scroll_to('~Mine'); b.add(still(6),'own group'); says(m,'a group of one’s own',[x.name for x in names() if 'Mine' in x.name]); home(); b.save()
+    b=Sheet('l-group',4); library(); app=drawer_app(); hold_on(app,then='App info'); press('~^Move to group',then='New group'); time.sleep(1.2); b.add(still(6),'groups'); g=[x.name for x in names() if x.can and x.name and x.name not in ('Close','Back')]; print(g); press('New group',then='Group name'); field('Mine'); press('~^(Add|Create|Save|Make)'); time.sleep(2); library(); m=scroll_to('~Mine'); b.add(still(6),'own group'); says(m,'a group of one’s own',[x.name for x in names() if 'Mine' in x.name]); home(); b.save()
 def groups():
     b=Sheet('l-groups',8); library(); g=[n.name for n in names() if n.name.startswith('All of ')]; print(g)
     if g:
