@@ -1215,10 +1215,10 @@
      "what": "Bottom icon 3: Browser",
      "how": "lib.py dock",
      "state": "fail",
-     "note": "Failed; see home.txt of the session that ran it. Before: As above",
+     "note": "Failed; see home2.txt of the session that ran it. Before: As above",
      "area": "Home screen and search",
      "line": "dock: Browser",
-     "at": "2 Jan, 03:16 PM"
+     "at": "2 Jan, 03:51 PM"
     },
     {
      "id": "G4",
@@ -1283,37 +1283,41 @@
      "id": "G12",
      "what": "Remove from home screen",
      "how": "lib.py menu",
-     "state": "wait",
+     "state": "pass",
      "note": "Never run",
      "area": "Home screen and search",
-     "line": "and goes again"
+     "line": "and goes again",
+     "at": "2 Jan, 03:51 PM"
     },
     {
      "id": "G13",
      "what": "Rest this app",
      "how": "lib.py menu",
-     "state": "wait",
+     "state": "pass",
      "note": "Never run",
      "area": "Home screen and search",
-     "line": "the app rests"
+     "line": "the app rests",
+     "at": "2 Jan, 03:51 PM"
     },
     {
      "id": "G14",
      "what": "Stop resting",
      "how": "lib.py menu",
-     "state": "wait",
+     "state": "pass",
      "note": "Never run",
      "area": "Home screen and search",
-     "line": "and is awake again"
+     "line": "and is awake again",
+     "at": "2 Jan, 03:51 PM"
     },
     {
      "id": "G15",
      "what": "A group of your own",
      "how": "lib.py menu groups",
-     "state": "wait",
-     "note": "Never run",
+     "state": "fail",
+     "note": "Failed; see home2.txt of the session that ran it. Before: Never run",
      "area": "Home screen and search",
-     "line": "a group of one’s own"
+     "line": "a group of one’s own",
+     "at": "2 Jan, 03:51 PM"
     },
     {
      "id": "G16",
@@ -1341,10 +1345,10 @@
      "what": "Two taps lock the phone",
      "how": "lib.py twice",
      "state": "fail",
-     "note": "Failed; see home.txt of the session that ran it. Before: Did not lock, not known why: the two taps may have come too far apart on the slow phone. Needs Android’s own lock on: `locksettings set-disabled false`",
+     "note": "Failed; see home2.txt of the session that ran it. Before: Did not lock, not known why: the two taps may have come too far apart on the slow phone. Needs Android’s own lock on: `locksettings set-disabled false`",
      "area": "Home screen and search",
      "line": "two taps: the phone is locked",
-     "at": "2 Jan, 03:16 PM"
+     "at": "2 Jan, 03:51 PM"
     },
     {
      "id": "G20",
@@ -3526,5 +3530,5 @@
    ]
   }
  ],
- "at": "2 Jan, 03:16 PM"
+ "at": "2 Jan, 03:51 PM"
 }

@@ -13,6 +13,10 @@ The prompt for a new session that only tests: [CONTINUE.md](CONTINUE.md); for al
   patch in `pending/` for the next APK, which starts only after the owner's yes.
 - New features and new looks: first a preview, then the owner's yes, then the code. Repairs need no preview.
 - Pictures for the owner only with this theme on them, never Android's own pages.
+- **Test through the theme's own screens only, not Android's default ones** (owner, 2 Jan): "While testing you should follow my
+  themes screens only, Not default android systems." A test goes by the theme's home screen, App Library, Settings, Phone app,
+  Control Center and so on; it does not start from, or judge by, Android's Settings or its other pages. Where a step ends on an
+  Android page (App info, for one), only that it opened counts.
 - The repository is public: no picture, film, name or number of the owner goes into it.
 - Commit and push only on `claude/bold-mendel-844xd7`, no pull request. Short answers in simple words.
 
