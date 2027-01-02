@@ -1,12 +1,12 @@
 # Tests: what is open, what has passed
 
-**2 Jan, 05:58 PM** (India time). 415 of 457 tests have passed, 42 are open, and 6 of 6 points beside the list.
+**2 Jan, 07:25 PM** (India time). 439 of 457 tests have passed, 18 are open, and 6 of 6 points beside the list.
 
 How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINUE.md](CONTINUE.md). Results are written down with `python3 testing/status.py set <number> pass "words"`, not by hand.
 
 - Now: Nothing is running. The owner goes on from another account (2 January, 1:35 pm)
 - Test version: the code of this branch as it stands; the test version of the session before is gone with it: build your own (PLAN.md, "Begin")
-- APK and air update: newest APK: 1 January, 9:26 pm, https://github.com/MySoftwares1996/Phone-themes/actions/runs/53160908804/artifacts/18410821204 (not known whether the owner has installed it). Newest air update: 2 January, 4:50 pm (run 53290157318, 19d1d39): Backup and Restore with automatic backups into a folder and Android's Google backup; for that APK only
+- APK and air update: newest APK: 1 January, 9:26 pm, https://github.com/MySoftwares1996/Phone-themes/actions/runs/53160908804/artifacts/18410821204 (not known whether the owner has installed it). Newest air update: 2 January, 7:23 pm (run 53306293183, e4ccf09): the wallpaper itself behind the status bar on the App drawer and Settings (Behind the bar), and the colours of one's own photo; before it 4:50 pm (19d1d39): Backup and Restore; for that APK only
 
 ## Next steps
 
@@ -19,96 +19,62 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 
 🔁 tried, to be repeated · ⬜ never run · 🔵 running now · ❌ failed. All commands stand in `pending/virtual-phone/`.
 
-### 1. Control Center (10)
+### 1. Control Center (3)
 
 | | Test | Command | Last time |
 |---|---|---|---|
-| 🔁 M4 | Button Dark mode | `cc2.py mine` | Pressed, but the phone did not change within 43 s. The test waits longer now. One phone alone |
-| 🔁 M5 | Button Bluetooth | `cc2.py mine` | The virtual phone has no such switch: `tiles/` brings one. Not run with it yet. One phone alone |
-| 🔁 M6 | Button Wi-Fi | `cc2.py mine` | On and off worked, but on the first way the page needed 64 s. Mended since (a question that a switch asks stays; a switch that never answers says so). One phone alone |
-| 🔁 M7 | Button Mobile data | `cc2.py mine` | The virtual phone has no such switch: `tiles/` brings one. Not run with it yet. One phone alone |
-| 🔁 M9 | Volume keys of the phone | `cc2.py volume` | The theme’s bar comes, but Android pressed the key again and again by itself and the sound ran down to nothing. Mended since (`VolumeKeys`, in the APK of 1 Jan, 9:26 pm); not run with it yet |
-| 🔁 M15 | Button Scan QR | `cc2.py scan` | Google’s scanner does not answer on this phone. The camera opens then (mended 1 Jan); this phone needs an app that says it is a camera (the script sees to it) |
-| 🔁 M17 | Screen record | `cc2.py record` | "Start recording?" was closed again by the theme. Mended since (`QuickTap`, in the APK of 1 Jan, 9:26 pm); not run with it yet |
-| 🔁 M18 | Screen record is lit while it records | `cc2.py record` | As above |
-| ⬜ M19 | A second tap ends the recording | `cc2.py record` | Never run |
-| ⬜ M20 | Add a button and use it | `cc2.py edit` | Never run |
+| ❌ M5 | Button Bluetooth | `cc2.py mine` | Failed; see m-mine.txt of the session that ran it. Before: The virtual phone has no such switch: `tiles/` brings one. Not run with it yet. One phone alone |
+| ❌ M7 | Button Mobile data | `cc2.py mine` | Failed; see m-mine.txt of the session that ran it. Before: The virtual phone has no such switch: `tiles/` brings one. Not run with it yet. One phone alone |
+| ❌ M18 | Screen record is lit while it records | `cc2.py record` | Failed; see m-record.txt of the session that ran it. Before: As above |
 
-### 2. Recent apps and movements (5)
-
-| | Test | Command | Last time |
-|---|---|---|---|
-| ❌ Q13 | Two apps at once (Split View) | `t_rec.py setup split` | Failed; see q13-split.txt of the session that ran it. Before: Android opened the second app as a whole. Mended since: the home screen asks for it now (`AppWindows.asked`, in the APK of 1 Jan, 9:26 pm); not run with it yet |
-| ⬜ Q21 | An app opens out of its icon | `t_rec.py opening centres` | Never run on the newest version (passed on 30 Dec) |
-| ⬜ Q22 | An app opens out of the App Library | `t_rec.py opening centres` | Never run on the newest version |
-| ⬜ Q23 | Notification Center: comes in one piece | `t_rec.py opening centres` | Never run on the newest version (passed on 30 Dec) |
-| ⬜ Q24 | Control Center: comes in one piece | `t_rec.py opening centres` | Never run on the newest version (passed on 30 Dec) |
-
-### 3. Home screen and search (1)
+### 2. Home screen and search (1)
 
 | | Test | Command | Last time |
 |---|---|---|---|
 | ❌ G19 | Two taps lock the phone | `lib.py twice` | Failed; see home2.txt of the session that ran it. Before: Did not lock, not known why: the two taps may have come too far apart on the slow phone. Needs Android’s own lock on: `locksettings set-disabled false` |
 
-### 4. Widgets (4)
+### 3. Widgets (3)
 
 | | Test | Command | Last time |
 |---|---|---|---|
-| 🔁 H16 | Menu of a widget | `w1.py edit` | The menu was not open yet when the test looked |
 | ⬜ H21 | Home screens change places | `w1.py edit` | Never run |
 | 🔁 H23 | Photos widget: three photos chosen | `w1.py photos unhost` | "Adding your photos…" was still there when the test looked. It waits 110 s now. Needs the two galleries of `pillbox/` |
 | 🔁 H24 | Photos widget: swipe to the next photo | `w1.py photos unhost` | As above |
 
-### 5. App drawer and groups (3)
+### 4. App drawer and groups (1)
 
 | | Test | Command | Last time |
 |---|---|---|---|
-| ⬜ I1 | All apps in one list, A to Z | `start.py list` | Never run |
-| ⬜ I2 | An app opens out of the list | `start.py list` | Never run |
 | ⬜ I4 | A group gets a new name | `lib.py groups` | Never run |
 
-### 6. Settings (5)
-
-| | Test | Command | Last time |
-|---|---|---|---|
-| 🔁 B3 | Slider from Clear to Tinted | `t_new.py edit2` | The knob did not move in the test. The test now pulls at the knob itself: a tap does nothing there, by intention. Also look: the words of the status bar stay white over the dark editor (mended in the APK of 1 Jan, 9:26 pm) |
-| ⬜ F14 | Rows on one screen | `start.py list` | Never run |
-| 🔁 F19 | Darkness | `every.py y` | Last time 46 % → 73 % → 66 %: on the slow phone the way back stopped short of 46 % |
-| 🔁 F49 | Frosted glass | `every.py y` | The test found no number beside the slider. It looks for it in another way since |
-| 🔁 F50 | See-through | `every.py y` | As above |
-
-### 7. First start and Bank mode (3)
+### 5. First start and Bank mode (2)
 
 | | Test | Command | Last time |
 |---|---|---|---|
 | ⬜ D8 | Lock screen switched on out of Phone check | `start.py lockcheck` | Never run |
-| ⬜ D9 | Bank mode: switches the service off | `start.py bank` | Never run. Needs the phone for itself: it switches the service off and on |
 | ⬜ D10 | Bank mode off again: everything comes back | `start.py bank` | Never run |
 
-### 8. Recorder like OPPO’s (3)
+### 6. Recorder like OPPO’s (3)
 
 | | Test | Command | Last time |
 |---|---|---|---|
-| ⬜ K20 | Recorder that hides in the side bar, like OPPO’s: found and stopped | `t_side.py setup start record centre_stop clean` | Never run as a whole. `sidebar/` stands in for the recorder of a phone with ColorOS |
-| ⬜ K21 | The same: Pause and Resume | `t_side.py setup start record centre_stop clean` | As above |
-| ⬜ K22 | The same: stopped by the button in the Control Center | `t_side.py setup start record centre_stop clean` | As above |
+| ❌ K20 | Recorder that hides in the side bar, like OPPO’s: found and stopped | `t_side.py setup start record centre_stop clean` | Failed; see k-side.txt of the session that ran it. Before: Never run as a whole. `sidebar/` stands in for the recorder of a phone with ColorOS |
+| ❌ K21 | The same: Pause and Resume | `t_side.py setup start record centre_stop clean` | Failed; see k-side.txt of the session that ran it. Before: As above |
+| ❌ K22 | The same: stopped by the button in the Control Center | `t_side.py setup start record centre_stop clean` | Failed; see k-side.txt of the session that ran it. Before: As above |
 
-### 9. Films on their side (2)
+### 7. Films on their side (1)
 
 | | Test | Command | Last time |
 |---|---|---|---|
-| ⬜ S7 | An app whose film shrinks all the same is remembered | `t_land.py hint pause forget` | Never run. `films/` is the app with the film |
 | ⬜ S8 | A film that only stops | `t_land.py hint pause forget` | Never run |
 
-### 10. From 31 December (3)
+### 8. From 31 December (1)
 
 | | Test | Command | Last time |
 |---|---|---|---|
-| ⬜ V3 | Auto brightness: dark room, day, sun, night | `t_dec.py swipe light` | Never run. The script tells the virtual phone how light it is |
-| ⬜ V4 | Swipe right clears one notification of the small list | `t_dec.py swipe light` | Never run |
-| ⬜ V6 | Both copies of one app side by side | `t_copy.py lean copy both clean` | Never passed: the phone was too slow for two copies. Split View has to work first. `clean` takes the second account away again |
+| ❌ V3 | Auto brightness: dark room, day, sun, night | `t_dec.py swipe light` | Failed; see v-dec.txt of the session that ran it. Before: Never run. The script tells the virtual phone how light it is |
 
-### 11. Random use (3)
+### 9. Random use (3)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -116,7 +82,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ⬜ U2 | Random taps and swipes on phone 2 | `stress.py 22 15` | Never run on the newest version. 15 minutes; on the same phone if there is only one |
 | ⬜ U3 | No crash in all tests | `all of them` | Passed when every script above ended with "crashes 0". Last of all |
 
-### 12. Beside the list (6)
+### 10. Beside the list (6)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -161,10 +127,11 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ New in the app of 1 January: 29 of 30</summary>
+<summary>✅ New in the app of 1 January: 30 of 30</summary>
 
 - ✅ B1 Liquid Glass clock on the lock screen (1 Jan, 5:11 am)
 - ✅ B2 Nothing says that the glass could not be drawn (1 Jan, 5:11 am)
+- ✅ B3 Slider from Clear to Tinted (2 Jan, 07:25 PM)
 - ✅ B4 Settings opened right after a start (1 Jan, 3:25 am)
 - ✅ B5 Settings opened soon after a start (1 Jan, 3:27 am)
 - ✅ B6 Settings opened a little later (1 Jan, 3:29 am)
@@ -209,7 +176,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ First start and permissions: 7 of 10</summary>
+<summary>✅ First start and permissions: 8 of 10</summary>
 
 - ✅ D1 First start on a fresh phone (30 Dec, 6:35 pm)
 - ✅ D2 Phone Themes becomes the home app (30 Dec, 6:36 pm)
@@ -218,6 +185,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 - ✅ D5 Permission for the calendar (30 Dec, 6:42 pm)
 - ✅ D6 Permission for notifications and music (30 Dec, 6:43 pm)
 - ✅ D7 Battery without limits (1 Jan, 7:56 pm)
+- ✅ D9 Bank mode: switches the service off (2 Jan, 07:25 PM)
 
 </details>
 
@@ -258,7 +226,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ Every choice and switch in Settings: 52 of 56</summary>
+<summary>✅ Every choice and switch in Settings: 56 of 56</summary>
 
 - ✅ F1 Light or dark (1 Jan, 8:05 am)
 - ✅ F2 Movement (30 Dec, 7:18 pm)
@@ -273,10 +241,12 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 - ✅ F11 Double tap to lock (30 Dec, 7:25 pm)
 - ✅ F12 Layout (30 Dec, 7:26 pm)
 - ✅ F13 Apps in a row (30 Dec, 7:26 pm)
+- ✅ F14 Rows on one screen (2 Jan, 07:25 PM)
 - ✅ F15 Suggested apps (30 Dec, 7:27 pm)
 - ✅ F16 App drawer (30 Dec, 7:27 pm)
 - ✅ F17 Work screen (30 Dec, 7:28 pm)
 - ✅ F18 Widget style (30 Dec, 7:29 pm)
+- ✅ F19 Darkness (2 Jan, 07:25 PM)
 - ✅ F20 Background (30 Dec, 7:04 pm)
 - ✅ F21 Battery percentage (30 Dec, 7:05 pm)
 - ✅ F22 Battery size (30 Dec, 7:06 pm)
@@ -306,6 +276,8 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 - ✅ F46 In every app (30 Dec, 7:12 pm)
 - ✅ F47 Group by app (30 Dec, 7:12 pm)
 - ✅ F48 Blur behind it (30 Dec, 7:18 pm)
+- ✅ F49 Frosted glass (2 Jan, 07:25 PM)
+- ✅ F50 See-through (2 Jan, 07:25 PM)
 - ✅ F51 Volume keys (30 Dec, 8:39 pm)
 - ✅ F52 Control Center (30 Dec, 7:19 pm)
 - ✅ F53 Built-in phone app (30 Dec, 7:21 pm)
@@ -341,7 +313,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ Widgets: 30 of 34</summary>
+<summary>✅ Widgets: 31 of 34</summary>
 
 - ✅ H1 Clock (30 Dec, 7:33 pm)
 - ✅ H2 Photos (30 Dec, 7:58 pm)
@@ -358,6 +330,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 - ✅ H13 Music (30 Dec, 8:16 pm)
 - ✅ H14 Battery (30 Dec, 8:17 pm)
 - ✅ H15 Suggested apps (30 Dec, 8:18 pm)
+- ✅ H16 Menu of a widget (2 Jan, 07:25 PM)
 - ✅ H17 Made larger and smaller (30 Dec, 8:36 pm)
 - ✅ H18 Moved to another place (30 Dec, 7:37 pm)
 - ✅ H19 Taken away (30 Dec, 7:37 pm)
@@ -377,8 +350,10 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ App drawer, groups and hidden apps: 11 of 14</summary>
+<summary>✅ App drawer, groups and hidden apps: 13 of 14</summary>
 
+- ✅ I1 All apps in one list, A to Z (2 Jan, 07:25 PM)
+- ✅ I2 An app opens out of the list (2 Jan, 07:25 PM)
 - ✅ I3 A group opens (2 Jan, 03:16 PM)
 - ✅ I5 An app is hidden (31 Dec, 5:50 am)
 - ✅ I6 Hidden folder is locked (31 Dec, 5:52 am)
@@ -458,18 +433,25 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ Control Center: 13 of 23</summary>
+<summary>✅ Control Center: 20 of 23</summary>
 
 - ✅ M1 Swipe down on the right opens it (30 Dec, 7:33 pm)
 - ✅ M2 Button Do not disturb (30 Dec, 7:34 pm)
 - ✅ M3 Button Auto rotate (30 Dec, 8:07 pm)
+- ✅ M4 Button Dark mode (2 Jan, 07:25 PM)
+- ✅ M6 Button Wi-Fi (2 Jan, 07:25 PM)
 - ✅ M8 Button Flight mode (1 Jan, 7:18 pm)
+- ✅ M9 Volume keys of the phone (2 Jan, 07:25 PM)
 - ✅ M10 Brightness (30 Dec, 8:11 pm)
 - ✅ M11 Volume (30 Dec, 8:11 pm)
 - ✅ M12 Button Calculator (1 Jan, 7:00 pm)
 - ✅ M13 Button Camera (1 Jan, 7:09 pm)
 - ✅ M14 Button Torch (1 Jan, 7:04 pm)
+- ✅ M15 Button Scan QR (2 Jan, 07:25 PM)
 - ✅ M16 Button Cast (1 Jan, 7:05 pm)
+- ✅ M17 Screen record (2 Jan, 07:25 PM)
+- ✅ M19 A second tap ends the recording (2 Jan, 07:25 PM)
+- ✅ M20 Add a button and use it (2 Jan, 07:25 PM)
 - ✅ M21 Editor: “−” takes out the right button (30 Dec, 8:23 pm)
 - ✅ M22 Editor: “+” puts a button on (30 Dec, 8:25 pm)
 - ✅ M23 A missing app: the app says which one (30 Dec, 8:34 pm)
@@ -553,7 +535,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ Recent apps and movements: 19 of 24</summary>
+<summary>✅ Recent apps and movements: 24 of 24</summary>
 
 - ✅ Q1 Recent apps from the home screen (1 Jan, 5:57 pm)
 - ✅ Q2 A second time, at once (1 Jan, 5:19 pm)
@@ -567,6 +549,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 - ✅ Q10 Menu of a card: hide its content (1 Jan, 6:15 pm)
 - ✅ Q11 Menu of a card: App info (1 Jan, 6:16 pm)
 - ✅ Q12 Menu of a card: Manage (1 Jan, 6:17 pm)
+- ✅ Q13 Two apps at once (Split View) (2 Jan, 07:25 PM)
 - ✅ Q14 Back leaves the list (1 Jan, 5:32 pm)
 - ✅ Q15 Home leaves the list (1 Jan, 5:33 pm)
 - ✅ Q16 A tap beside the cards leaves it (1 Jan, 5:34 pm)
@@ -574,6 +557,10 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 - ✅ Q18 Menu of an app opens and closes (1 Jan, 6:44 pm)
 - ✅ Q19 Settings opens and closes (1 Jan, 6:44 pm)
 - ✅ Q20 A group opens and closes (1 Jan, 7:14 pm)
+- ✅ Q21 An app opens out of its icon (2 Jan, 07:25 PM)
+- ✅ Q22 An app opens out of the App Library (2 Jan, 07:25 PM)
+- ✅ Q23 Notification Center: comes in one piece (2 Jan, 07:25 PM)
+- ✅ Q24 Control Center: comes in one piece (2 Jan, 07:25 PM)
 
 </details>
 
@@ -637,7 +624,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ Films on their side: 6 of 8</summary>
+<summary>✅ Films on their side: 7 of 8</summary>
 
 - ✅ S1 Swipe down on the left (31 Dec, 1:31 am)
 - ✅ S2 Swipe down in the middle (31 Dec, 1:33 am)
@@ -645,6 +632,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 - ✅ S4 Swipe down on the right (31 Dec, 1:36 am)
 - ✅ S5 Once more on the left (31 Dec, 1:38 am)
 - ✅ S6 Closed again: the film is there as before (31 Dec, 1:39 am)
+- ✅ S7 An app whose film shrinks all the same is remembered (2 Jan, 07:25 PM)
 
 </details>
 
@@ -662,10 +650,12 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ From 31 December: 3 of 6</summary>
+<summary>✅ From 31 December: 5 of 6</summary>
 
 - ✅ V1 DND, Clear and Camera in one row (1 Jan, 8:12 pm)
 - ✅ V2 New clocks and dates (1 Jan, 3:06 pm)
+- ✅ V4 Swipe right clears one notification of the small list (2 Jan, 07:25 PM)
 - ✅ V5 Internet speed on the battery side (1 Jan, 5:12 am)
+- ✅ V6 Both copies of one app side by side (2 Jan, 07:25 PM)
 
 </details>

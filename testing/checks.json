@@ -231,10 +231,11 @@
      "id": "B3",
      "what": "Slider from Clear to Tinted",
      "how": "t_new.py edit2",
-     "state": "fixed",
+     "state": "pass",
      "note": "The knob did not move in the test. The test now pulls at the knob itself: a tap does nothing there, by intention. Also look: the words of the status bar stay white over the dark editor (mended in the APK of 1 Jan, 9:26 pm)",
      "area": "Settings",
-     "line": "the slider goes"
+     "line": "the slider goes",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "B4",
@@ -548,10 +549,11 @@
      "id": "D9",
      "what": "Bank mode: switches the service off",
      "how": "start.py bank",
-     "state": "wait",
+     "state": "pass",
      "note": "Never run. Needs the phone for itself: it switches the service off and on",
      "area": "First start and Bank mode",
-     "line": "Bank mode switches the service off"
+     "line": "Bank mode switches the service off",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "D10",
@@ -879,10 +881,11 @@
      "id": "F14",
      "what": "Rows on one screen",
      "how": "start.py list",
-     "state": "wait",
+     "state": "pass",
      "note": "Never run",
      "area": "Settings",
-     "line": "Rows on one screen"
+     "line": "Rows on one screen",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "F15",
@@ -916,10 +919,11 @@
      "id": "F19",
      "what": "Darkness",
      "how": "every.py y",
-     "state": "fixed",
+     "state": "pass",
      "note": "Last time 46 % → 73 % → 66 %: on the slow phone the way back stopped short of 46 %",
      "area": "Settings",
-     "line": "slide Darkness"
+     "line": "slide Darkness",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "F20",
@@ -1128,19 +1132,21 @@
      "id": "F49",
      "what": "Frosted glass",
      "how": "every.py y",
-     "state": "fixed",
+     "state": "pass",
      "note": "The test found no number beside the slider. It looks for it in another way since",
      "area": "Settings",
-     "line": "slide Frosted glass"
+     "line": "slide Frosted glass",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "F50",
      "what": "See-through",
      "how": "every.py y",
-     "state": "fixed",
+     "state": "pass",
      "note": "As above",
      "area": "Settings",
-     "line": "slide See-through"
+     "line": "slide See-through",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "F51",
@@ -1472,10 +1478,11 @@
      "id": "H16",
      "what": "Menu of a widget",
      "how": "w1.py edit",
-     "state": "fixed",
+     "state": "pass",
      "note": "The menu was not open yet when the test looked",
      "area": "Widgets",
-     "line": "the menu of a widget"
+     "line": "the menu of a widget",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "H17",
@@ -1619,19 +1626,21 @@
      "id": "I1",
      "what": "All apps in one list, A to Z",
      "how": "start.py list",
-     "state": "wait",
+     "state": "pass",
      "note": "Never run",
      "area": "App drawer and groups",
-     "line": "all apps in one list"
+     "line": "all apps in one list",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "I2",
      "what": "An app opens out of the list",
      "how": "start.py list",
-     "state": "wait",
+     "state": "pass",
      "note": "Never run",
      "area": "App drawer and groups",
-     "line": "an app opens out of the list"
+     "line": "an app opens out of the list",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "I3",
@@ -2028,28 +2037,31 @@
      "id": "K20",
      "what": "Recorder that hides in the side bar, like OPPO’s: found and stopped",
      "how": "t_side.py setup start record centre_stop clean",
-     "state": "wait",
-     "note": "Never run as a whole. `sidebar/` stands in for the recorder of a phone with ColorOS",
+     "state": "fail",
+     "note": "Failed; see k-side.txt of the session that ran it. Before: Never run as a whole. `sidebar/` stands in for the recorder of a phone with ColorOS",
      "area": "Recorder like OPPO’s",
-     "line": "app: Stop stops it"
+     "line": "app: Stop stops it",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "K21",
      "what": "The same: Pause and Resume",
      "how": "t_side.py setup start record centre_stop clean",
-     "state": "wait",
-     "note": "As above",
+     "state": "fail",
+     "note": "Failed; see k-side.txt of the session that ran it. Before: As above",
      "area": "Recorder like OPPO’s",
-     "line": "app: Resume goes on"
+     "line": "app: Resume goes on",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "K22",
      "what": "The same: stopped by the button in the Control Center",
      "how": "t_side.py setup start record centre_stop clean",
-     "state": "wait",
-     "note": "As above",
+     "state": "fail",
+     "note": "Failed; see k-side.txt of the session that ran it. Before: As above",
      "area": "Recorder like OPPO’s",
-     "line": "the Control Center stops it"
+     "line": "the Control Center stops it",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "K23",
@@ -2123,37 +2135,41 @@
      "id": "M4",
      "what": "Button Dark mode",
      "how": "cc2.py mine",
-     "state": "fixed",
+     "state": "pass",
      "note": "Pressed, but the phone did not change within 43 s. The test waits longer now. One phone alone",
      "area": "Control Center",
-     "line": "button Dark mode"
+     "line": "button Dark mode",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "M5",
      "what": "Button Bluetooth",
      "how": "cc2.py mine",
-     "state": "fixed",
-     "note": "The virtual phone has no such switch: `tiles/` brings one. Not run with it yet. One phone alone",
+     "state": "fail",
+     "note": "Failed; see m-mine.txt of the session that ran it. Before: The virtual phone has no such switch: `tiles/` brings one. Not run with it yet. One phone alone",
      "area": "Control Center",
-     "line": "button Bluetooth"
+     "line": "button Bluetooth",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "M6",
      "what": "Button Wi-Fi",
      "how": "cc2.py mine",
-     "state": "fixed",
+     "state": "pass",
      "note": "On and off worked, but on the first way the page needed 64 s. Mended since (a question that a switch asks stays; a switch that never answers says so). One phone alone",
      "area": "Control Center",
-     "line": "button Wi-Fi"
+     "line": "button Wi-Fi",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "M7",
      "what": "Button Mobile data",
      "how": "cc2.py mine",
-     "state": "fixed",
-     "note": "The virtual phone has no such switch: `tiles/` brings one. Not run with it yet. One phone alone",
+     "state": "fail",
+     "note": "Failed; see m-mine.txt of the session that ran it. Before: The virtual phone has no such switch: `tiles/` brings one. Not run with it yet. One phone alone",
      "area": "Control Center",
-     "line": "button Mobile data"
+     "line": "button Mobile data",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "M8",
@@ -2166,10 +2182,11 @@
      "id": "M9",
      "what": "Volume keys of the phone",
      "how": "cc2.py volume",
-     "state": "fixed",
+     "state": "pass",
      "note": "The theme’s bar comes, but Android pressed the key again and again by itself and the sound ran down to nothing. Mended since (`VolumeKeys`, in the APK of 1 Jan, 9:26 pm); not run with it yet",
      "area": "Control Center",
-     "line": "the volume keys show"
+     "line": "the volume keys show",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "M10",
@@ -2210,10 +2227,11 @@
      "id": "M15",
      "what": "Button Scan QR",
      "how": "cc2.py scan",
-     "state": "fixed",
+     "state": "pass",
      "note": "Google’s scanner does not answer on this phone. The camera opens then (mended 1 Jan); this phone needs an app that says it is a camera (the script sees to it)",
      "area": "Control Center",
-     "line": "button Scan QR"
+     "line": "button Scan QR",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "M16",
@@ -2226,37 +2244,41 @@
      "id": "M17",
      "what": "Screen record",
      "how": "cc2.py record",
-     "state": "fixed",
+     "state": "pass",
      "note": "\"Start recording?\" was closed again by the theme. Mended since (`QuickTap`, in the APK of 1 Jan, 9:26 pm); not run with it yet",
      "area": "Control Center",
-     "line": "button Screen record"
+     "line": "button Screen record",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "M18",
      "what": "Screen record is lit while it records",
      "how": "cc2.py record",
-     "state": "fixed",
-     "note": "As above",
+     "state": "fail",
+     "note": "Failed; see m-record.txt of the session that ran it. Before: As above",
      "area": "Control Center",
-     "line": "button Screen record is lit"
+     "line": "button Screen record is lit",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "M19",
      "what": "A second tap ends the recording",
      "how": "cc2.py record",
-     "state": "wait",
+     "state": "pass",
      "note": "Never run",
      "area": "Control Center",
-     "line": "button Screen record ends it"
+     "line": "button Screen record ends it",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "M20",
      "what": "Add a button and use it",
      "how": "cc2.py edit",
-     "state": "wait",
+     "state": "pass",
      "note": "Never run",
      "area": "Control Center",
-     "line": "an added button is there"
+     "line": "an added button is there",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "M21",
@@ -2797,11 +2819,11 @@
      "id": "Q13",
      "what": "Two apps at once (Split View)",
      "how": "t_rec.py setup split",
-     "state": "fail",
+     "state": "pass",
      "note": "Failed; see q13-split.txt of the session that ran it. Before: Android opened the second app as a whole. Mended since: the home screen asks for it now (`AppWindows.asked`, in the APK of 1 Jan, 9:26 pm); not run with it yet",
      "area": "Recent apps and movements",
      "line": "Split View",
-     "at": "2 Jan, 05:58 PM"
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "Q14",
@@ -2856,37 +2878,41 @@
      "id": "Q21",
      "what": "An app opens out of its icon",
      "how": "t_rec.py opening centres",
-     "state": "wait",
+     "state": "pass",
      "note": "Never run on the newest version (passed on 30 Dec)",
      "area": "Recent apps and movements",
-     "line": "phone app opens"
+     "line": "phone app opens",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "Q22",
      "what": "An app opens out of the App Library",
      "how": "t_rec.py opening centres",
-     "state": "wait",
+     "state": "pass",
      "note": "Never run on the newest version",
      "area": "Recent apps and movements",
-     "line": "an app opens out of"
+     "line": "an app opens out of",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "Q23",
      "what": "Notification Center: comes in one piece",
      "how": "t_rec.py opening centres",
-     "state": "wait",
+     "state": "pass",
      "note": "Never run on the newest version (passed on 30 Dec)",
      "area": "Recent apps and movements",
-     "line": "notes: the bar is one"
+     "line": "notes: the bar is one",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "Q24",
      "what": "Control Center: comes in one piece",
      "how": "t_rec.py opening centres",
-     "state": "wait",
+     "state": "pass",
      "note": "Never run on the newest version (passed on 30 Dec)",
      "area": "Recent apps and movements",
-     "line": "controls: the bar is one"
+     "line": "controls: the bar is one",
+     "at": "2 Jan, 07:25 PM"
     }
    ]
   },
@@ -3317,10 +3343,11 @@
      "id": "S7",
      "what": "An app whose film shrinks all the same is remembered",
      "how": "t_land.py hint pause forget",
-     "state": "wait",
+     "state": "pass",
      "note": "Never run. `films/` is the app with the film",
      "area": "Films on their side",
-     "line": "the second time the film stays large"
+     "line": "the second time the film stays large",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "S8",
@@ -3443,19 +3470,21 @@
      "id": "V3",
      "what": "Auto brightness: dark room, day, sun, night",
      "how": "t_dec.py swipe light",
-     "state": "wait",
-     "note": "Never run. The script tells the virtual phone how light it is",
+     "state": "fail",
+     "note": "Failed; see v-dec.txt of the session that ran it. Before: Never run. The script tells the virtual phone how light it is",
      "area": "From 31 December",
-     "line": "new light"
+     "line": "new light",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "V4",
      "what": "Swipe right clears one notification of the small list",
      "how": "t_dec.py swipe light",
-     "state": "wait",
+     "state": "pass",
      "note": "Never run",
      "area": "From 31 December",
-     "line": "new swipe"
+     "line": "new swipe",
+     "at": "2 Jan, 07:25 PM"
     },
     {
      "id": "V5",
@@ -3468,10 +3497,11 @@
      "id": "V6",
      "what": "Both copies of one app side by side",
      "how": "t_copy.py lean copy both clean",
-     "state": "wait",
+     "state": "pass",
      "note": "Never passed: the phone was too slow for two copies. Split View has to work first. `clean` takes the second account away again",
      "area": "From 31 December",
-     "line": "the first one and the copy side by side"
+     "line": "the first one and the copy side by side",
+     "at": "2 Jan, 07:25 PM"
     }
    ]
   },
@@ -3531,5 +3561,5 @@
    ]
   }
  ],
- "at": "2 Jan, 05:58 PM"
+ "at": "2 Jan, 07:25 PM"
 }
