@@ -32,7 +32,8 @@ The prompt for a new session: [CONTINUE.md](CONTINUE.md).
 
    `first.txt` says which part is running; it ends with "first.sh ended", or with "… FAILED" and the reason. Each part can be run again
    by itself. Put together on 2 January out of the steps by which the machine before was set up, and tried there in an empty folder:
-   `copy` and `small` work, `phone` was still being tried when this was written. If a part fails, look first whether a newer `first.sh` lies on the branch (`git fetch`).
+   `copy`, `small` and `phone` ran through (`phone` took 27 minutes); `tools` and `app` are the same steps as before, not run again there.
+   "TimeoutException" on the way is no fault: the phone is slow, and the theme becomes its home app all the same.
 4. Put the open tests in a line and let them run:
 
    ```bash
