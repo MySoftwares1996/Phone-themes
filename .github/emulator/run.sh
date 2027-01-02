@@ -3,6 +3,8 @@
 # Every step saves a screenshot (out/NN-name.png) and, where it checks something, a PASS/FAIL line in
 # out/report.txt. Runs inside the emulator job of .github/workflows/emulator-test.yml.
 set -u
+# The tests of pending/virtual-phone, a group at a time ("vpcc", "vprecents", …): vp.sh.
+case " ${ONLY:-} " in *" vp"*) exec bash "$(dirname "$0")/vp.sh";; esac
 PKG=com.phonethemes.launcher
 KIT=expo.modules.launcherkit
 OUT=${OUT:-out}
