@@ -741,3 +741,9 @@ part went in by JavaScript ("Behind the bar", key `barBehind`).
   icon) once more, then a blur, then the home screen, in about one second. Chrome and other apps go home cleanly. Only the
   theme's own screens, which live in the launcher's process, do this.
 - Opening the Phone app: for a moment the clock is gone from the bar and Android's grey icons show.
+
+## GitHub's phone: the bar solid over the home screen (2 Jan, run 53315363897, U1)
+Over the theme's home screen Android's own bar stays listed among the windows on GitHub's virtual phone, so `StatusStrip.choose()`
+keeps SOLID there (with `unlists` set once, `listedAnyway` never comes): a solid band (101,11,28) over a wallpaper whose top
+is (63,37,44)–(124,57,58). The owner's film of 2 Jan shows the home bar steady on the real phone. For the next APK: over an own
+screen that hides Android's bar itself, trust the screen rather than the list.
