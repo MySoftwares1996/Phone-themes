@@ -5,6 +5,13 @@ patches: `git apply pending/<name>.patch`, then delete the file.
 
 The owner, 31 Dec: "If any apk is required include next build itself." The APK is still started only when the owner says so.
 
+**Parked for the next APK: `status-bar-clear.patch`** (the owner, 2 Jan: "Status bar color is not matching with wallpaper as well any app with realistic way. This is the mostly important fix it as priority basis."):
+
+- **No gleam** (`StatusStripView`): the bar drew a white shine over everything it lay on, 15% at its top edge, to nothing at its foot. On a dark wallpaper or a dark app that was a lighter band. Now it is clear glass: what is behind it, as it is.
+- **See-through on the home screen at once** (`OwnScreens.keepsBarAway`, `StatusStrip.choose`): Android may give the home screen the say over its bar before the bar is told that home is in front; that word was lost, and the bar stayed solid six seconds (seen on GitHub's phone: "solid over MainActivity", then "clear" 6.0 s later, each time). Where the screen has the say and keeps Android's bar away, the bar is clear, whatever the list of windows says.
+- **Over other apps it follows what moves under it** (`StatusStrip.onEvent`, `again`): a picture of the app's top every 0.4 s while it scrolls (Android gives three a second at most), one more where it rests, and every 2.5 s for a while after anything happened (a page that loads). The words keep their colour until the page rests, so they do not turn to and fro.
+- Compiled here (`:launcher-kit:compileReleaseKotlin`); the fingerprint of the tree stays that of the APK of 1 Jan, 9:26 pm.
+
 **Parked for the next APK: `share-backup.patch`** (dialer): "Share backup…" on Settings → Backup and Restore sends the backup file to another app (Save to Drive, WhatsApp, Gmail…) through the dialer's file provider (`cache/exports`). The row stays hidden until an APK has `shareBackup`. Compiled in a test build on 2 Jan; not tried on a phone.
 
 Google Drive connect was dropped (the owner, 2 Jan: "I don't want this process", the Google Cloud setup). Instead, by air update: automatic backups into a folder the person picks once (`src/support/autoBackup.ts`, `backupFolder.ts`, `hooks/useAutoBackup.ts`), and a row about Android's own Google backup, which the APK of 1 Jan already allows (`allowBackup` true; `dialer_full_backup.xml` and `dialer_data_extraction.xml` leave out recordings, logs and two dialer files).

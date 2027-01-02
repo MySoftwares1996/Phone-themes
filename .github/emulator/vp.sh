@@ -31,6 +31,9 @@ declare -A PARTS_OF=(
   [vpfilmstop]="s8-stop:t_land.py:stop"
   [vprandoma]="u1-random:stress.py:11,15"
   [vprandomb]="u2-random:stress.py:22,15"
+  # The same two, under other names: with the parked native changes beside a run without them (a part's name is its queue).
+  [vpbara]="u1-random:stress.py:11,15"
+  [vpbarb]="u2-random:stress.py:22,15"
   [vplight]="v3-light:t_dec.py:light"
   [vpover]="z1-setup:t_rec.py:setup z1-over:t_phone.py:overlist"
   [vpwall]="z2-several:wall.py:several z2-wall:wall.py:mended"
