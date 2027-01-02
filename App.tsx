@@ -53,7 +53,8 @@ import { steps } from './src/controlcenter/useStepBack';
 import { useAutoBackup } from './src/hooks/useAutoBackup';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { isWorkTime, useNow, useScenery } from './src/scenery';
-import { glowOf, PHOTO_GLOW } from './src/wallpaper/wallpapers';
+import { PhotoStripesReader, usePhotoStripes } from './src/wallpaper/photoColours';
+import { glowOf, PHOTO_GLOW, type Wallpaper } from './src/wallpaper/wallpapers';
 
 // Not there as the home screen comes up: loaded a while later, in this order, or as they are asked for.
 const Recents = later(() => (require('./src/components/Recents') as typeof import('./src/components/Recents')).Recents);
@@ -119,7 +120,9 @@ function HomeScreen() {
   const closeSearch = useCallback(() => setSearchOpen(false), []);
   const now = useNow();
   const { picture, photo, greeting } = useScenery(settings, now);
-  const glow = useMemo(() => (photo ? PHOTO_GLOW : glowOf(picture)), [photo, picture]);
+  // One's own photo: its own colours once they are read (PhotoStripesReader), not those of the picture hung before.
+  const stripes = usePhotoStripes(photo);
+  const glow = useMemo(() => (photo ? (stripes ? glowOf({ colors: stripes as Wallpaper['colors'] }) : PHOTO_GLOW) : glowOf(picture)), [photo, picture, stripes]);
   const backdrop = useMemo(() => ({ picture, photo }), [picture, photo]);
   const markSwipeHintSeen = useCallback(() => update({ swipeHintSeen: true }), [update]);
   // The hint teaches once: gone after the first swipe up, or after a while on the home screen (a person who has
@@ -143,7 +146,7 @@ function HomeScreen() {
   useEffect(() => {
     setRecentsInPlace(settings.replaceRecents);
   }, [settings.replaceRecents]);
-  useEffect(() => tellRecentsGround({ picture, photo }, Dimensions.get('window')), [picture, photo]);
+  useEffect(() => tellRecentsGround({ picture, photo }, Dimensions.get('window'), stripes), [picture, photo, stripes]);
   useEffect(() => tellPhoneWallpaper(settings.phoneWallpaper ? { picture, photo } : null, Dimensions.get('window')), [picture, photo, settings.phoneWallpaper]);
   const { homeHandlers, drawer } = useHomeSheets({
     onPanel: openPanel,
@@ -269,6 +272,7 @@ function HomeScreen() {
     <View style={styles.fill} onTouchStart={noteTouch} {...(helpOpen || searchOpen || panel || recentsOpen ? undefined : homeHandlers)}>
       {/* White: every wallpaper is dark at its top, and the light sheets put a dark strip behind the status bar (StatusBarBand). */}
       <BarWords />
+      <PhotoStripesReader photo={photo} />
       <BlurTargetView ref={homeRef} style={styles.fill}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, stepped.wallpaper]}>
           <Animated.View style={[StyleSheet.absoluteFill, stepBack.wallpaper]}>

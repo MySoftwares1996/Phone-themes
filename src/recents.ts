@@ -157,6 +157,9 @@ export function leaveForApp() {
   };
 }
 
+/** Behind a photo whose colours are not read yet. */
+const PHOTO_GROUND = ['#1c2030', '#141824', '#101420'];
+
 /** How much the list darkens the home screen's background, which it lies on. */
 export const RECENTS_DARK = 0.3;
 
@@ -164,8 +167,9 @@ export const RECENTS_DARK = 0.3;
  * Tells the phone's side what hangs behind the home screen: for the moment until the list is drawn it covers the phone's
  * own recents with the same picture, so that nothing flashes.
  */
-export function tellRecentsGround(ground: Backdrop, { width, height }: { width: number; height: number }) {
-  LauncherKit?.setRecentsColors?.([...ground.picture.colors]);
+export function tellRecentsGround(ground: Backdrop, { width, height }: { width: number; height: number }, stripes?: readonly string[] | null) {
+  // A photo of one's own: its colours, not those of the picture hung before (a dark grey until they are read).
+  LauncherKit?.setRecentsColors?.([...(ground.photo ? (stripes ?? PHOTO_GROUND) : ground.picture.colors)]);
   LauncherKit?.setRecentsPicture?.(layersOf(ground, width, height), 1 - (1 - shadeOf(ground)) * (1 - RECENTS_DARK));
 }
 
