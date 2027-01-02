@@ -540,11 +540,11 @@
      "id": "D8",
      "what": "Lock screen switched on out of Phone check",
      "how": "start.py lockcheck",
-     "state": "fail",
+     "state": "pass",
      "note": "Failed; see d8-lock.txt of the session that ran it. Before: Never run",
      "area": "First start and Bank mode",
      "line": "lock screen: its step",
-     "at": "2 Jan, 10:50 PM"
+     "at": "2 Jan, 10:59 PM"
     },
     {
      "id": "D9",
@@ -1518,10 +1518,11 @@
      "id": "H21",
      "what": "Home screens change places",
      "how": "w1.py edit",
-     "state": "wait",
+     "state": "pass",
      "note": "Never run",
      "area": "Widgets",
-     "line": "a home screen changes its place"
+     "line": "a home screen changes its place",
+     "at": "2 Jan, 10:59 PM"
     },
     {
      "id": "H22",
@@ -3570,5 +3571,5 @@
    ]
   }
  ],
- "at": "2 Jan, 10:50 PM"
+ "at": "2 Jan, 10:59 PM"
 }

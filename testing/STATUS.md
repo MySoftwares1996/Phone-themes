@@ -1,6 +1,6 @@
 # Tests: what is open, what has passed
 
-**2 Jan, 10:50 PM** (India time). 446 of 457 tests have passed, 11 are open, and 6 of 6 points beside the list.
+**2 Jan, 10:59 PM** (India time). 448 of 457 tests have passed, 9 are open, and 6 of 6 points beside the list.
 
 How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINUE.md](CONTINUE.md). Results are written down with `python3 testing/status.py set <number> pass "words"`, not by hand.
 
@@ -33,19 +33,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 |---|---|---|---|
 | ❌ G19 | Two taps lock the phone | `lib.py twice` | Failed; see home2.txt of the session that ran it. Before: Did not lock, not known why: the two taps may have come too far apart on the slow phone. Needs Android’s own lock on: `locksettings set-disabled false` |
 
-### 3. Widgets (1)
-
-| | Test | Command | Last time |
-|---|---|---|---|
-| ⬜ H21 | Home screens change places | `w1.py edit` | Never run |
-
-### 4. First start and Bank mode (1)
-
-| | Test | Command | Last time |
-|---|---|---|---|
-| ❌ D8 | Lock screen switched on out of Phone check | `start.py lockcheck` | Failed; see d8-lock.txt of the session that ran it. Before: Never run |
-
-### 5. Recorder like OPPO’s (3)
+### 3. Recorder like OPPO’s (3)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -53,14 +41,14 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ❌ K21 | The same: Pause and Resume | `t_side.py setup start record centre_stop clean` | Failed; see k-side.txt of the session that ran it. Before: As above |
 | ❌ K22 | The same: stopped by the button in the Control Center | `t_side.py setup start record centre_stop clean` | Failed; see k-side.txt of the session that ran it. Before: As above |
 
-### 6. Random use (2)
+### 4. Random use (2)
 
 | | Test | Command | Last time |
 |---|---|---|---|
 | ❌ U1 | Random taps and swipes on phone 1 | `stress.py 11 15` | Failed; see u1-random.txt of the session that ran it. Before: Never run on the newest version. 15 minutes |
 | ❌ U2 | Random taps and swipes on phone 2 | `stress.py 22 15` | Failed; see u2-random.txt of the session that ran it. Before: Never run on the newest version. 15 minutes; on the same phone if there is only one |
 
-### 7. Beside the list (6)
+### 5. Beside the list (6)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -154,7 +142,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ First start and permissions: 9 of 10</summary>
+<summary>✅ First start and permissions: 10 of 10</summary>
 
 - ✅ D1 First start on a fresh phone (30 Dec, 6:35 pm)
 - ✅ D2 Phone Themes becomes the home app (30 Dec, 6:36 pm)
@@ -163,6 +151,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 - ✅ D5 Permission for the calendar (30 Dec, 6:42 pm)
 - ✅ D6 Permission for notifications and music (30 Dec, 6:43 pm)
 - ✅ D7 Battery without limits (1 Jan, 7:56 pm)
+- ✅ D8 Lock screen switched on out of Phone check (2 Jan, 10:59 PM)
 - ✅ D9 Bank mode: switches the service off (2 Jan, 07:25 PM)
 - ✅ D10 Bank mode off again: everything comes back (2 Jan, 09:53 PM)
 
@@ -292,7 +281,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ Widgets: 33 of 34</summary>
+<summary>✅ Widgets: 34 of 34</summary>
 
 - ✅ H1 Clock (30 Dec, 7:33 pm)
 - ✅ H2 Photos (30 Dec, 7:58 pm)
@@ -314,6 +303,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 - ✅ H18 Moved to another place (30 Dec, 7:37 pm)
 - ✅ H19 Taken away (30 Dec, 7:37 pm)
 - ✅ H20 Undo brings it back (30 Dec, 7:37 pm)
+- ✅ H21 Home screens change places (2 Jan, 10:59 PM)
 - ✅ H22 Cancel puts everything back (1 Jan, 3:26 pm)
 - ✅ H23 Photos widget: three photos chosen (2 Jan, 08:58 PM)
 - ✅ H24 Photos widget: swipe to the next photo (2 Jan, 08:58 PM)

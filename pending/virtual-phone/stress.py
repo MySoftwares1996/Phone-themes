@@ -6,6 +6,16 @@ def sh(c,t=60):
     try: return subprocess.run([A,'shell',c],capture_output=True,text=True,timeout=t).stdout.strip()
     except subprocess.TimeoutExpired: return 'TIMEOUT'
 BAR=int(os.environ.get('BAR','0'))
+if BAR<=0:
+    # Not given (GitHub's runs): the foot of the theme's own bar, as Android lists its window. Without it the test read
+    # row -8, the foot of the screen, and called the bar wrong on every step (2 Jan).
+    import re as _re
+    _m=_re.search(r'PhoneThemesStatusBar[\s\S]{0,2000}?frame=\[\d+,(\d+)\]\[\d+,(\d+)\]',sh('dumpsys window windows'))
+    BAR=int(_m.group(2)) if _m and int(_m.group(2))>int(_m.group(1)) else 0
+    if BAR<=0:
+        _n=_re.search(r'statusBars[^\n]*?frame=\[\d+,\d+\]\[\d+,(\d+)\]',sh('dumpsys window'))
+        BAR=int(_n.group(1)) if _n else 0
+    if BAR<=8: sys.exit(print('    0s FAIL random: the height of the status bar is not known, nothing was measured',flush=True))
 def grab():
     d=subprocess.run([A,'exec-out','screencap'],capture_output=True,timeout=60).stdout
     if len(d)<16: return None
