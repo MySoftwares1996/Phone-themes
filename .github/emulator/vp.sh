@@ -38,6 +38,9 @@ declare -A PARTS_OF=(
   # APK and the parked changes). Only letters: the workflow drops every other sign from a part's name.
   [vpbarlook]="z3-barlook:t_barlook.py:home,back"
   [vpbarlooknow]="z3-barlook:t_barlook.py:home,back"
+  # The Control Center pulled down and swiped up at once, twenty times: today's APK beside the parked changes.
+  [vpcentreup]="z4-centreup:t_centreup.py:many"
+  [vpcentreupnow]="z4-centreup:t_centreup.py:many"
   [vplight]="v3-light:t_dec.py:light"
   [vpover]="z1-setup:t_rec.py:setup z1-over:t_phone.py:overlist"
   [vpwall]="z2-several:wall.py:several z2-wall:wall.py:mended"
