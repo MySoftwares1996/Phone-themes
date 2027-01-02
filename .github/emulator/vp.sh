@@ -8,7 +8,7 @@ export S=$P/vpwork PROJECT=$P ANDROID_SERIAL=emulator-5554
 mkdir -p "$S"; cp -r "$P/pending/virtual-phone/." "$S/"; ln -sfn "$ANDROID_HOME" "$S/sdk"; cd "$S"
 say() { echo "$(date +%T) $*" | tee -a "$REPORT"; }
 
-declare -A GROUPS=(
+declare -A PARTS_OF=(
   [vpcc]="m-mine:cc2.py:mine m-scan:cc2.py:scan m-record:cc2.py:record m-volume:cc2.py:volume m-edit:cc2.py:edit"
   [vprecents]="z1-over:t_phone.py:overlist q13-split:t_rec.py:setup,split q21-open:t_rec.py:opening,centres"
   [vpwidgets]="h-edit:w1.py:edit h-photos:w1.py:photos,unhost z2-wall:wall.py:mended"
@@ -20,7 +20,7 @@ declare -A GROUPS=(
   [vprandom]="u1-random:stress.py:11,15 u2-random:stress.py:22,15"
 )
 part=$(printf '%s' "$ONLY" | tr ' ' '\n' | grep -m1 '^vp')
-list=${GROUPS[$part]:-}; [ -n "$list" ] || { say "FAIL  no such group: $part (there are: ${!GROUPS[*]})"; exit 1; }
+list=${PARTS_OF[$part]:-}; [ -n "$list" ] || { say "FAIL  no such group: $part (there are: ${!PARTS_OF[*]})"; exit 1; }
 
 # The tools the helpers are made with.
 SM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
