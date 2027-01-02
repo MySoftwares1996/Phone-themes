@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { themed } from '../pixel/md';
-import { useEffect, useState, type ReactNode } from 'react';
+import { memo, useEffect, useState, type ReactNode } from 'react';
 import { Animated, AppState, Pressable as Plain, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { feel } from '../design/feel';
@@ -21,7 +21,7 @@ import { useStepBack } from './useStepBack';
 import { crystal, readGlass } from './glass';
 import { HoldPopup, PopupLabel, PopupLink } from './HoldPopup';
 import { useLeftovers } from './leftovers';
-import { ago } from './logic';
+import { ago, dayAndDate, startOfDay } from './logic';
 import { muteApp, unmuteApp, useMutedApps } from './muted';
 import { ClearButton, UndoButton } from './ClearButton';
 import { codeOf, isFresh } from './code';
@@ -33,6 +33,11 @@ import { mayWait } from './snooze';
 import { Soft } from './Soft';
 import { SoftList, type Going, type SoftEntry } from './SoftList';
 import { SwipeAway } from './SwipeAway';
+
+/** The day and its date, in one line above the heading (the owner, 2 Jan 2027). Written anew only as the day turns. */
+const Today = memo(function Today({ day }: { day: number }) {
+  return <Text numberOfLines={1} adjustsFontSizeToFit style={styles.date}>{dayAndDate(day)}</Text>;
+});
 
 /** Apps in the order of their newest notification. */
 export function byApp(items: AppNotification[]): AppNotification[][] {
@@ -260,13 +265,16 @@ export function Now({ items: all, onOpened, shown: onShow = true, list }: { item
   // The button at the foot keeps its place until the page goes, once something was cleared.
   const clears = clearable.length > 0 || cleared.length > 0;
   const heading = (
-    <View style={styles.bar}>
-      <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.heading}>Notification Center</Text>
-      {nc.clear !== 'foot' && (
-        <Fading shown={access && (clearable.length > 0 || !!undoes)}>
-          {undoes ? <UndoButton ms={UNDO_MS} onUndo={undo} /> : <ClearButton kind={nc.clear} count={clearable.length} look={pane} onClear={clearAll} />}
-        </Fading>
-      )}
+    <View>
+      <Today day={startOfDay(now)} />
+      <View style={styles.bar}>
+        <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.heading}>Notification Center</Text>
+        {nc.clear !== 'foot' && (
+          <Fading shown={access && (clearable.length > 0 || !!undoes)}>
+            {undoes ? <UndoButton ms={UNDO_MS} onUndo={undo} /> : <ClearButton kind={nc.clear} count={clearable.length} look={pane} onClear={clearAll} />}
+          </Fading>
+        )}
+      </View>
     </View>
   );
 
@@ -498,6 +506,7 @@ const styles = themed(() => ({
   close: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
   count: { position: 'absolute', top: -7, right: -7, minWidth: 19, height: 19, paddingHorizontal: 4, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E8E8EE' },
   countText: { color: '#222222', fontSize: 12, fontWeight: '700' },
+  date: { color: 'rgba(255,255,255,0.8)', fontSize: 16, fontWeight: '700', marginTop: space.sm, marginBottom: 6, marginHorizontal: space.xs },
   bar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xs, paddingTop: space.sm },
   heading: { flex: 1, color: '#FFFFFF', fontSize: 24, fontWeight: '700' },
   clearAll: { minHeight: 36, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: 18 },

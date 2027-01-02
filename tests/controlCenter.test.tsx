@@ -93,7 +93,7 @@ import { along, isAcross, pageAfter, Row } from '../src/controlcenter/row';
 import { CONTROLS, DEFAULT_TILES, moveUp, searchControls, under as underName } from '../src/controlcenter/tiles';
 import { qrRows } from '../src/controlcenter/ToolSheet';
 import {
-  canSaveReminder, categoryOf, decorate, filterHistory, groupByApp, historyStats, readCcSettings, reminderTime, setOverride, statistics, whenText,
+  canSaveReminder, categoryOf, dayAndDate, decorate, filterHistory, groupByApp, historyStats, readCcSettings, reminderTime, setOverride, statistics, whenText,
   type HistoryItem,
 } from '../src/controlcenter/logic';
 
@@ -909,6 +909,23 @@ test('a switch pressed in one centre is right in the other at once', async () =>
 
 /** A stack is opened by a tap on it: it has no arrow of its own. */
 const openStack = () => act(async () => r!.root.findAll((n) => String(n.props?.accessibilityHint).startsWith('Opens the stack') && !!n.props.onPress)[0].props.onPress());
+
+test('the day and its date stand in one line above the heading, and turn with the day; an open stack has the page to itself', async () => {
+  jest.setSystemTime(new Date(2027, 0, 2, 23, 59, 30));
+  const n = (key: string) => ({ key, packageName: 'Water', appName: 'Water', title: key, text: '', postTime: 1, secret: false, clearable: true });
+  await act(async () => {
+    r = create(<Now items={[n('one'), n('two')]} onOpened={() => {}} />);
+  });
+  /** The words of the page, from the top down. */
+  const words = () => r!.root.findAll((x) => typeof x.type === 'string' && typeof x.props.children === 'string').map((x) => String(x.props.children));
+  expect(words().slice(0, 2)).toEqual([dayAndDate(Date.now()), 'Notification Center']);
+  expect(words()[0]).toMatch(/^Saturday (2 January|January 2)$/);
+  await settle(32_000);
+  expect(words()[0]).toMatch(/^Sunday (3 January|January 3)$/);
+  await openStack();
+  await settle(1200);
+  expect(words().filter((w) => /Sunday|Notification Center/.test(w))).toEqual([]);
+});
 
 test('one app\u2019s notifications can be cleared from its card', async () => {
   const kit = jest.requireMock('../modules/launcher-kit').LauncherKit;

@@ -210,6 +210,9 @@ export function ago(at: number, now: number) {
 
 export const startOfDay = (now: number) => new Date(now).setHours(0, 0, 0, 0);
 
+/** "Saturday 2 January", in the phone's own language and order, without the comma some of them have there. */
+export const dayAndDate = (at: number) => new Date(at).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+
 export function filterHistory(items: HistoryItem[], f: Filter, now: number): HistoryItem[] {
   const query = f.query.trim().toLowerCase();
   const from = f.today ? startOfDay(now) : 0;

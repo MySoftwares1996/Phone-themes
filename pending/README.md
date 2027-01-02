@@ -7,6 +7,10 @@ The owner, 31 Dec: "If any apk is required include next build itself." The APK i
 
 **Nothing is parked now.**
 
+**Ready, waits for the owner's word to go out by air** (to the APK of 1 Jan, 9:26 pm):
+
+- **The day and its date in one line above "Notification Center"** (the owner, 2 Jan, 8:25 am: "Add the date and day name above notification center line. / Preview first, / Direct implementation without testing.", then "2": taken as look 2 of the picture of 31 Dec, no clock but one small line with the day). `Today` in `src/controlcenter/Now.tsx`: "Saturday 2 January", in the phone's own language, turning at midnight; an open stack has the page to itself. JavaScript only. Computer checks only, as the owner wished: not tried on a phone.
+
 **The APK of 1 Jan, 9:26 pm (IST)**: run 53160908804, artifact 18410821204 (kept until 31 Jan), commit 6fe573e, fingerprint f584748346791bc0b3cf5889fff1ba2fd3b5b625 (once the owner has installed it, air updates from this code reach that APK only; the one before has 79c6578e). The owner, ~9:11 pm, in the middle of the tests: "Pause the testing. Start apk build." In it are the six mends that had waited for an APK. They compiled together in a test build of the same evening; **none of them was tried on a phone**, as the tests were paused before that build was fitted:
 
 - **Split View out of the recent apps** (`AppWindows.asked`; found in the tests of 1 Jan, evening: "split screen refused every way"). Android opens an app beside another one only when a page asks for it, never for a service (`ActivityStarter`: "Launch adjacent ignored due to missing source activity", Android 12L to 17); the theme asked from its service, so the second app came as a whole. Now the home screen asks, which lies behind everything. The way kept from before (`split`) is looked for anew (`splitWay`). A page of a helper app did it with the same two apps on a virtual phone, and the same call from a service or a shell did not.
@@ -81,7 +85,7 @@ Before: `recents-taps.patch` went into the APK of 1 Jan (second one of that day)
 **The APK before it** (the owner, 1 Jan 2027, ~00:40 am: "Add the glass clock and build APK"): run 53024623961, artifact 18355047503, fingerprint ee9c973b1031d96d118558aff797a0e21e89baa8. Air updates from here reach it no more.
 Tried on the computer only (Kotlin compiles, Robolectric, `scripts/check.sh`), nothing of it on a phone.
 
-- **No clock in the Notification Center** (the owner, 1 Jan: "Delete the notification center clock.", look 1 of the preview: no date either). JavaScript only, sent by air to the newest APK. The switch "Large clock" went with it: off, it had only made the clock another size. What was saved for that clock is passed over.
+- **No clock in the Notification Center** (the owner, 1 Jan: "Delete the notification center clock.", look 1 of the preview: no date either; since 2 Jan the day and its date are there again, see above). JavaScript only, sent by air to the newest APK. The switch "Large clock" went with it: off, it had only made the clock another size. What was saved for that clock is passed over.
 - **Sent by air on 1 Jan, 8:45 am (IST): the first tap on a card of the recent apps did nothing** (the owner, 1 Jan: "Fix the card tap"). Where the phone's launcher takes the finger at the foot for itself, the theme's access heard the rest of it alone (`HomeEdge.listen`).
   From Android 15 on the dispatcher keeps the fingers of each "device" apart, so the theme's own tap at the corner no longer ends that one: it never heard it lifted, took the next touch for the same finger and gave it to the launcher that had pilfered it.
   Seen in `dumpsys input` (`[Gesture Monitor] … touchingPointers`) before the lost tap; where Android had heard the end ("no displays touched") the first tap opened the app. Now `listen` is false from Android 15 on (`src/support/footFinger.ts`, a `recentsTune`, no APK):
