@@ -14,13 +14,13 @@ import {useSpamFlags} from '../spamFlags';
 import {Icon, IconName} from '../components/Icon';
 import {Tap} from '../components/Tap';
 import {ActionSheet, Glass, Grad, RoundBtn, Sheet, useLoop} from '../components/ui';
-import {ON, INK, DIM, Caller, Capsule, capText, useSize, endCall, simName, useTowardsPill} from './shared';
+import {ON, INK, DIM, Caller, Capsule, capText, useCallSizes, endCall, simName, useTowardsPill} from './shared';
 
 const QUICK_REPLIES = ["Can't talk now. I'll call you back.", "I'm on my way.", "I'm in a meeting.", 'Call me later?'];
 
 /** `taken`: answered, and not connected yet. */
 export function Ringing({ui, taken}: {ui: CallUi; taken: boolean}) {
-  const size = useSize() + 4;
+  const {side, low, answer: size} = useCallSizes();
   // Settings > Calls > Incoming call screen: slide to answer (default) or two big buttons.
   const slide = usePrefs().get('call_style') === 0;
   const [reply, setReply] = useState(false);
@@ -58,28 +58,31 @@ export function Ringing({ui, taken}: {ui: CallUi; taken: boolean}) {
   );
 
   return (
-    <View {...up} style={{flex: 1, justifyContent: 'space-between'}}>
-      <Caller
-        ui={ui}
-        ringing
-        line={
-          <>
-            <Text style={{color: DIM, fontSize: 16}}>{taken ? 'Connecting…' : ui.simLabel ? `Incoming call · ${simName(ui.simLabel)}` : 'Incoming call'}</Text>
-            {promo ? (
-              <Capsule dot={DARK.orange}>
-                <Text style={capText}>Suspected spam</Text>
-              </Capsule>
-            ) : null}
-            {region && region.kind !== 'unknown' ? (
-              <Capsule>
-                <Text style={capText}>{`${region.flag ? region.flag + '  ' : ''}${region.label}`}</Text>
-              </Capsule>
-            ) : null}
-          </>
-        }
-      />
-      <View style={{paddingBottom: 44}}>
-        <View style={{flexDirection: 'row', justifyContent: 'center', marginBottom: 34}}>
+    // On its side the phone has no room for the buttons under the name: "slide to answer" lay below the screen.
+    <View {...up} style={{flex: 1, flexDirection: side ? 'row' : 'column', justifyContent: 'space-between'}}>
+      <View style={side ? {flex: 1, justifyContent: 'center'} : {flexShrink: 1}}>
+        <Caller
+          ui={ui}
+          ringing
+          line={
+            <>
+              <Text style={{color: DIM, fontSize: 16}}>{taken ? 'Connecting…' : ui.simLabel ? `Incoming call · ${simName(ui.simLabel)}` : 'Incoming call'}</Text>
+              {promo ? (
+                <Capsule dot={DARK.orange}>
+                  <Text style={capText}>Suspected spam</Text>
+                </Capsule>
+              ) : null}
+              {region && region.kind !== 'unknown' ? (
+                <Capsule>
+                  <Text style={capText}>{`${region.flag ? region.flag + '  ' : ''}${region.label}`}</Text>
+                </Capsule>
+              ) : null}
+            </>
+          }
+        />
+      </View>
+      <View style={side ? {flex: 1, justifyContent: 'center'} : {paddingTop: 12, paddingBottom: low ? 28 : 44}}>
+        <View style={{flexDirection: 'row', justifyContent: 'center', marginBottom: low ? 24 : 34}}>
           {small('clock', 'Remind Me', () => setRemind(true))}
           {has ? small('messageFill', 'Message', () => setReply(true)) : null}
           {slide ? small('endFill', 'Decline', () => endCall(), true) : null}
@@ -130,8 +133,9 @@ export function Ringing({ui, taken}: {ui: CallUi; taken: boolean}) {
 
 /** Lock-screen answer: drag the green knob across the glass track (an accidental touch in a pocket won't answer). */
 export function SlideToAnswer({onDone, taken}: {onDone: () => void; taken: boolean}) {
-  const {width} = useWindowDimensions();
-  const track = Math.min(340, width - 48);
+  const {width, height} = useWindowDimensions();
+  // On its side it stands in the right half.
+  const track = Math.min(340, (width > height ? width / 2 : width) - 48);
   const knob = 64;
   const max = track - knob - 8;
   const x = useRef(new Animated.Value(0)).current;

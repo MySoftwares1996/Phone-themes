@@ -18,7 +18,7 @@ import {BarWords} from '../../design/BarWords';
 import {CRYSTAL} from '../../design/crystal';
 import {Appear} from '../../design/Appear';
 import {ContactUIProvider} from '../contacts/ContactUI';
-import {ON, INK, DIM, Elapsed, Caller, Capsule, Pulse, capText, useSize, endCall, simName, FACE, LINE, useTowardsPill} from './shared';
+import {ON, INK, DIM, Elapsed, Caller, Capsule, PictureRoom, Pulse, capText, useCallSizes, endCall, simName, FACE, LINE, useTowardsPill} from './shared';
 import {Ringing} from './Ringing';
 import {Ended} from './Ended';
 
@@ -117,9 +117,9 @@ function routeIcon(r: number): IconName {
 }
 
 function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audioRoute: number; audioMask: number; muted: boolean; recording: boolean}) {
-  const size = useSize();
-  const {width, height} = useWindowDimensions();
-  const landscape = width > height;
+  const sizes = useCallSizes();
+  const landscape = sizes.side;
+  const {height} = useWindowDimensions();
   const [pad, setPad] = useState(false);
   const [digits, setDigits] = useState('');
   const [routes, setRoutes] = useState(false);
@@ -207,8 +207,8 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
   };
 
   const btn = (icon: IconName, label: string, onPress: () => void, opts: {on?: boolean; disabled?: boolean} = {}) => (
-    <View style={{width: size + 30, alignItems: 'center', marginVertical: 10}}>
-      <RoundBtn icon={icon} label={label} size={size} tone="crystal" active={opts.on} activeTone="white" disabled={opts.disabled} captionColor={INK} onPress={onPress} />
+    <View style={{width: sizes.place, alignItems: 'center', marginVertical: sizes.air}}>
+      <RoundBtn icon={icon} label={label} size={sizes.circle} tone="crystal" active={opts.on} activeTone="white" disabled={opts.disabled} captionColor={INK} onPress={onPress} />
     </View>
   );
   const [noteOpen, setNoteOpen] = useState(false);
@@ -226,7 +226,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
   };
   useEffect(() => saveNote, []); // eslint-disable-line react-hooks/exhaustive-deps -- saves what was typed if the call ends first
   const controls = (
-    <View style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', maxWidth: (size + 30) * 3}}>
+    <View style={{flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', width: sizes.place * 3}}>
       {btn(routeIcon(audioRoute), hasExtraRoutes ? 'Audio' : 'Speaker', speaker, {on: speakerOn})}
       {btn(mutedOn ? 'micOff' : 'mic', 'Mute', toggleMute, {on: mutedOn})}
       {btn('keypad', 'Keypad', () => setPad(true))}
@@ -252,7 +252,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
     </Tap>
   );
 
-  const keySize = size + 2;
+  const keySize = sizes.key;
   const keypad = (
     <View style={{alignItems: 'center', marginBottom: 8}}>
       {[['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['*', '0', '#']].map(r => (
@@ -267,7 +267,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
                 setDigits(x => x + d);
                 Native.sendDtmf(d).catch(quiet);
               }}
-              style={{margin: 8}}>
+              style={{margin: sizes.keyAir}}>
               <View style={{width: keySize, height: keySize, borderRadius: keySize / 2, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center'}}>
                 <Text style={{color: INK, fontSize: keySize * 0.42, lineHeight: keySize * 0.5}}>{d}</Text>
                 <Text style={{color: DIM, fontSize: 12, fontWeight: '700', letterSpacing: 1.8, lineHeight: 16, minHeight: 16}}>{KEY_LETTERS[d]}</Text>
@@ -278,7 +278,7 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
       ))}
     </View>
   );
-  const end = <RoundBtn icon="endFill" label="End" tone="red" glow caption={false} size={size + 4} iconColor={ON} onPress={() => endCall()} />;
+  const end = <RoundBtn icon="endFill" label="End" tone="red" glow caption={false} size={sizes.end} iconColor={ON} onPress={() => endCall()} />;
 
   const title = ui.isConference ? 'Conference Call' : ui.name ?? (isBlankNumber(ui.number) ? 'Private Number' : formatNumber(ui.number));
   const [name, place] = nameAndPlace(title);
@@ -286,19 +286,23 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
   const pic = short ? 84 : 110;
   const ringing = !active && ui.state !== CALL_STATE.HOLDING;
   const who = (
-    <View style={{alignItems: 'center', paddingHorizontal: 24}}>
-      <View style={{width: pic + 40, height: pic + 40, alignItems: 'center', justifyContent: 'center', marginBottom: 8}}>
-        {ringing ? <Pulse size={pic + 24} /> : null}
-        <View style={{position: 'absolute', width: pic + 40, height: pic + 40, borderRadius: (pic + 40) / 2, backgroundColor: 'rgba(255,255,255,0.06)'}} />
-        <View style={{position: 'absolute', width: pic + 20, height: pic + 20, borderRadius: (pic + 20) / 2, backgroundColor: 'rgba(255,255,255,0.12)'}} />
-        <View nativeID={FACE} collapsable={false} style={{width: pic, height: pic, borderRadius: pic / 2, backgroundColor: '#F4F1FF', alignItems: 'center', justifyContent: 'center'}}>
-          {ui.isConference || !ui.name ? (
-            <Icon name={ui.isConference ? 'people' : 'person'} size={pic * 0.46} color="#3A2F63" />
-          ) : (
-            <Text style={{color: '#3A2F63', fontSize: pic * 0.36, fontWeight: '700'}}>{initialsOf(ui.name)}</Text>
-          )}
-        </View>
-      </View>
+    <View style={{alignItems: 'center', paddingHorizontal: 24, flexShrink: 1}}>
+      <PictureRoom size={pic} edge={20} style={{marginBottom: 8}}>
+        {is => (
+          <>
+            {ringing ? <Pulse size={is + 24} /> : null}
+            <View style={{position: 'absolute', width: is + 40, height: is + 40, borderRadius: (is + 40) / 2, backgroundColor: 'rgba(255,255,255,0.06)'}} />
+            <View style={{position: 'absolute', width: is + 20, height: is + 20, borderRadius: (is + 20) / 2, backgroundColor: 'rgba(255,255,255,0.12)'}} />
+            <View nativeID={FACE} collapsable={false} style={{width: is, height: is, borderRadius: is / 2, backgroundColor: '#F4F1FF', alignItems: 'center', justifyContent: 'center'}}>
+              {ui.isConference || !ui.name ? (
+                <Icon name={ui.isConference ? 'people' : 'person'} size={is * 0.46} color="#3A2F63" />
+              ) : (
+                <Text style={{color: '#3A2F63', fontSize: is * 0.36, fontWeight: '700'}}>{initialsOf(ui.name)}</Text>
+              )}
+            </View>
+          </>
+        )}
+      </PictureRoom>
       <Text style={{color: INK, fontSize: short ? 28 : 34, fontWeight: '800', letterSpacing: -0.8, textAlign: 'center'}} numberOfLines={2} adjustsFontSizeToFit>{name}</Text>
       {place ? <Text style={{color: INK, fontSize: 16, marginTop: 2, textAlign: 'center'}} numberOfLines={1}>{place}</Text> : null}
       {ui.name && !isBlankNumber(ui.number) && !ui.isConference ? <Text style={{color: DIM, fontSize: 14, marginTop: 3}}>{formatNumber(ui.number)}</Text> : null}
@@ -308,9 +312,9 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
   );
   // The long red bar at the foot of the panel.
   const endBar = (
-    <View style={{alignSelf: 'stretch', marginTop: 10, paddingHorizontal: 10}}>
+    <View style={{alignSelf: 'stretch', marginTop: sizes.air, paddingHorizontal: 10}}>
       <Tap accessibilityRole="button" accessibilityLabel="End" onPress={() => endCall()} scaleTo={0.96}>
-        <View style={{height: 60, borderRadius: 30, overflow: 'hidden', alignItems: 'center', justifyContent: 'center'}}>
+        <View style={{height: sizes.bar, borderRadius: sizes.bar / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center'}}>
           <Grad from="#FF7468" to="#E93A4E" />
           <Text style={{color: ON, fontSize: 18, fontWeight: '700'}}>End call</Text>
         </View>
@@ -319,11 +323,12 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
   );
   return (
     <View {...up} style={{flex: 1, flexDirection: landscape ? 'row' : 'column'}}>
-      <View style={{flex: 1, justifyContent: 'center'}}>
+      {/* The words never come closer to the buttons than this. */}
+      <View style={{flex: 1, justifyContent: 'center', paddingBottom: landscape || pad ? 0 : 12}}>
         {pad ? <Caller ui={ui} line={line} digits={digits} /> : who}
       </View>
       {pad ? (
-        <View key="keypad" style={{alignItems: 'center', justifyContent: 'center', paddingBottom: 30, flex: landscape ? 1 : undefined}}>
+        <View key="keypad" style={{alignItems: 'center', justifyContent: 'center', paddingBottom: sizes.keyFoot, flex: landscape ? 1 : undefined}}>
           {keypad}
           {/* End call in the middle, Hide on the right to get back to the call buttons. */}
           <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch'}}>
@@ -337,8 +342,8 @@ function Active({ui, audioRoute, audioMask, muted, recording}: {ui: CallUi; audi
           </View>
         </View>
       ) : (
-        <View key="buttons" style={{flex: landscape ? 1 : undefined, justifyContent: 'center', paddingHorizontal: 12, paddingBottom: 16}}>
-          <View style={[CRYSTAL, {borderRadius: 44, paddingVertical: 14, paddingHorizontal: 6, alignItems: 'center'}]}>
+        <View key="buttons" style={{flex: landscape ? 1 : undefined, justifyContent: 'center', paddingHorizontal: 12, paddingBottom: sizes.foot}}>
+          <View style={[CRYSTAL, {borderRadius: 44, paddingVertical: sizes.edge, paddingHorizontal: 6, alignItems: 'center'}]}>
             {active || recording ? recordPill : null}
             {controls}
             {endBar}

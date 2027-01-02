@@ -1,10 +1,12 @@
 import React, {memo, useEffect, useRef, useState} from 'react';
-import {Animated, View} from 'react-native';
+import {Animated, View, ViewStyle, useWindowDimensions} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {LauncherKit} from '../../../modules/launcher-kit';
 import {dragging} from '../../design/dragging';
 import {Text} from '../../design/systemFont';
 import {CallUi, Native} from '../native';
 import {getPref} from '../prefs';
+import {callSizes} from '../logic/callSizes';
 import {elapsedSec, formatElapsed} from '../logic/format';
 import {formatNumber, isBlankNumber} from '../logic/dial';
 import {initialsOf} from '../logic/contactForm';
@@ -61,6 +63,23 @@ export function Pulse({size}: {size: number}) {
   );
 }
 
+/**
+ * The place of the caller's picture. It gives way where the page is low, so that the words stay clear of the buttons; what stands in it is
+ * drawn for the size it really has. `edge`: free round it, for its rings.
+ */
+export function PictureRoom({size, edge = 0, name, style, children}: {size: number; edge?: number; name?: string; style?: ViewStyle; children: (size: number) => React.ReactNode}) {
+  const [has, setHas] = useState(size);
+  return (
+    <View
+      nativeID={name}
+      collapsable={false}
+      onLayout={e => setHas(Math.round(e.nativeEvent.layout.height) - 2 * edge)}
+      style={[{height: size + 2 * edge, aspectRatio: 1, flexShrink: 1, minHeight: 36 + 2 * edge, alignItems: 'center', justifyContent: 'center'}, style]}>
+      {children(has)}
+    </View>
+  );
+}
+
 /** Caller picture, name, and a line under it. With the call keypad open it shows the typed digits instead. */
 export function Caller({ui, line, digits, ringing}: {ui: CallUi; line: React.ReactNode; digits?: string; ringing?: boolean}) {
   const priv = isBlankNumber(ui.number);
@@ -69,20 +88,26 @@ export function Caller({ui, line, digits, ringing}: {ui: CallUi; line: React.Rea
   const pic = 112;
   if (ringing && !compact) {
     return (
-      <View style={{paddingTop: 30, paddingHorizontal: 26}}>
+      <View style={{paddingTop: 30, paddingHorizontal: 26, flexShrink: 1}}>
         <View style={{flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: -6}}>{line}</View>
         <Text style={{color: INK, fontSize: 50, fontWeight: '800', letterSpacing: -1.6, marginTop: 14}} numberOfLines={2} adjustsFontSizeToFit>{title}</Text>
         {ui.name && !priv && !ui.isConference ? <Text style={{color: DIM, fontSize: 16, marginTop: 4}}>{formatNumber(ui.number)}</Text> : null}
-        <View nativeID={FACE} collapsable={false} style={{alignSelf: 'center', width: pic, height: pic, alignItems: 'center', justifyContent: 'center', marginTop: 64}}>
-          <Pulse size={pic} />
-          <Glass radius={pic / 2} style={{width: pic, height: pic, alignItems: 'center', justifyContent: 'center'}}>
-            {ui.isConference || !ui.name ? (
-              <Icon name={ui.isConference ? 'people' : 'person'} size={52} color={INK} />
-            ) : (
-              <Text style={{color: INK, fontSize: 44, fontWeight: '700'}}>{initialsOf(ui.name)}</Text>
-            )}
-          </Glass>
-        </View>
+        {/* On a low page this room goes first, then some of the picture. */}
+        <View style={{height: 64, flexShrink: 100, minHeight: 12}} />
+        <PictureRoom size={pic} name={FACE} style={{alignSelf: 'center'}}>
+          {size => (
+            <>
+              <Pulse size={size} />
+              <Glass radius={size / 2} style={{width: size, height: size, alignItems: 'center', justifyContent: 'center'}}>
+                {ui.isConference || !ui.name ? (
+                  <Icon name={ui.isConference ? 'people' : 'person'} size={size * 0.46} color={INK} />
+                ) : (
+                  <Text style={{color: INK, fontSize: size * 0.39, fontWeight: '700'}}>{initialsOf(ui.name)}</Text>
+                )}
+              </Glass>
+            </>
+          )}
+        </PictureRoom>
       </View>
     );
   }
@@ -123,8 +148,11 @@ export function Capsule({children, dot}: {children: React.ReactNode; dot?: strin
 }
 export const capText = {color: INK, fontSize: 14, fontWeight: '600' as const};
 
-export function useSize() {
-  return getPref('big_buttons') ? 82 : 70;
+/** How large the buttons are on this page, however it is held. */
+export function useCallSizes() {
+  const {width, height, fontScale} = useWindowDimensions();
+  const {top, bottom} = useSafeAreaInsets();
+  return callSizes({width, height: height - top - bottom, big: getPref('big_buttons'), letters: fontScale});
 }
 
 /** The caller's picture by this name: the phone's side takes it along into the pill (CallFlight.kt). */

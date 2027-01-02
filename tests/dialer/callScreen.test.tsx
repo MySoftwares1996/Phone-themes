@@ -8,16 +8,19 @@ jest.mock('react-native-safe-area-context', () => {
   return {SafeAreaInsetsContext, SafeAreaProvider: ({children}: {children: unknown}) => children, useSafeAreaInsets: () => useContext(SafeAreaInsetsContext)};
 });
 
+// The phone of the owner.
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({__esModule: true, default: () => ({width: 359, height: 789, scale: 3, fontScale: 1})}));
+
 // The phone: every question waits in one line, as in Expo. `slow` is how long that line takes for each.
-interface Phone {call: object | null; ended: object | null; slow: number; did: string[]; hears: Record<string, ((e: {json: string | null}) => void)[]>; line: Promise<unknown>}
+interface Phone {call: object | null; ended: object | null; slow: number; did: string[]; prefs: object; hears: Record<string, ((e: {json: string | null}) => void)[]>; line: Promise<unknown>}
 jest.mock('expo', () => {
-  const mockPhone: Phone = {call: null, ended: null, slow: 0, did: [], hears: {}, line: Promise.resolve()};
+  const mockPhone: Phone = {call: null, ended: null, slow: 0, did: [], prefs: {}, hears: {}, line: Promise.resolve()};
   const act: Record<string, () => unknown> = {
     getCallState: () => mockPhone.call && JSON.stringify(mockPhone.call),
     getEnded: () => mockPhone.ended && JSON.stringify(mockPhone.ended),
     getCallAudio: () => null,
     isRecording: () => false,
-    getPrefs: () => '{}',
+    getPrefs: () => JSON.stringify(mockPhone.prefs),
     getRecordings: () => '[]',
     getContacts: () => '[]',
     getRecents: () => '[]',
@@ -61,7 +64,7 @@ const open = () => act(async () => void (tree = renderer.create(<CallRoot />)));
 
 beforeEach(() => {
   jest.useFakeTimers();
-  Object.assign(mockPhone, {call: null, ended: null, slow: 0, did: [], line: Promise.resolve()});
+  Object.assign(mockPhone, {call: null, ended: null, slow: 0, did: [], prefs: {}, line: Promise.resolve()});
   jest.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(async () => {
@@ -161,4 +164,24 @@ test('the page of a call that comes back out of the pill is there at once; the n
   act(() => tree.unmount());
   await open();
   expect(still()).toBe(false);
+});
+
+test.each([true, false])('the six buttons stand three in a row (larger buttons: %s)', async big => {
+  mockPhone.prefs = {big_buttons: big};
+  mockPhone.call = {...CALL, state: 1};
+  await open();
+  await wait(1000);
+  await tells('callState', CALL); // drawn with what was read meanwhile
+  const button = (label: string) => tree.root.findAll(n => n.props.label === label && typeof n.props.size === 'number')[0];
+  const six = ['Speaker', 'Mute', 'Keypad', 'Add call', 'Hold', 'Notes'].map(button);
+  expect(six.map(b => b.props.size)).toEqual(Array(6).fill(big ? 82 : 70));
+  const around = (is: (style: {width?: number; flexWrap?: string}) => boolean) => {
+    let n = six[0].parent;
+    while (n && !is(n.props.style ?? {})) n = n.parent;
+    return n!.props.style;
+  };
+  const place = around(s => !!s.width).width;
+  const row = around(s => s.flexWrap === 'wrap');
+  expect(row.width).toBe(3 * place);
+  expect(row.width).toBeLessThanOrEqual(359 - 2 * 12 - 2 * 6); // what the panel leaves
 });
