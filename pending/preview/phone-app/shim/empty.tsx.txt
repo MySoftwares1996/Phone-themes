@@ -1,0 +1,11 @@
+import { createContext } from 'react';
+const no = async () => null;
+export default createContext(null) as any;
+export const StatusBar = () => null;
+export const useUpdates = () => ({ currentlyRunning: { isEmbeddedLaunch: true, createdAt: undefined }, isUpdateAvailable: false, isUpdatePending: false, isChecking: false, isDownloading: false, availableUpdate: undefined, downloadedUpdate: undefined });
+export const isEnabled = false, createdAt: any = null, updateId: any = null, channel = '', runtimeVersion = 'preview';
+export const checkForUpdateAsync = async () => ({ isAvailable: false }), fetchUpdateAsync = no, reloadAsync = no;
+export const startActivityAsync = no, openApplication = () => {};
+export const setBackgroundColorAsync = no;
+export class File { exists = false; constructor(..._a: any[]) {} }
+export class Directory { exists = false; constructor(..._a: any[]) {} list() { return []; } }

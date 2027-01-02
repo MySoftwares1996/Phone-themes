@@ -1,12 +1,17 @@
-# Handover (2 Jan)
+# Handover (2 Jan, afternoon)
 
-**2 January 2027, about 11:30 am (IST): all open tests go to another account.** The owner had them put into the project, to go on with them from there. So:
+**2 January 2027, about 1:35 pm (IST): the owner goes on in another account** ("Refresh this complete with GitHub I will continue with another chat of different account"). All work is on `claude/bold-mendel-844xd7`. Nothing is left on the old machine only, nothing is parked, nothing is half done, no build and no test is running. The prompt for the new session: `pending/CONTINUE.md`.
 
-- **What is open and what has passed: `testing/STATUS.md`** (53 of 457 open, 6 points beside the list). How to set up a machine and run them: `testing/PLAN.md`. The prompt for the new session: `testing/CONTINUE.md`. Results are ticked off there by themselves (`testing/status.py read`).
-- The code is all here and nothing is parked. Newest APK: 1 January, 9:26 pm; newest air update: 2 January, 8:37 am, for that APK only (both at the top of `pending/README.md`). Whether the owner has installed that APK is not known: ask before an air update.
-- First of all the six mends of 1 January, evening, which no phone has seen yet (`pending/README.md`, "The APK of 1 Jan, 9:26 pm").
-- The owner's own phone shows what no virtual phone can: the screen recorder and auto brightness are "mostly working" there (1 January); what still fails is not told yet. Don't start on it unasked; a problem report made right after it fails would help.
+- **On the phone**: the newest APK is that of 1 January, 9:26 pm (fingerprint `f5847483`); the newest air update that of 2 January, 1:07 pm (run 53266897370, commit `2f1141d`), for that APK only. Whether the owner has installed that APK is not known. Both stand at the top of `pending/README.md`, with links and what is in them.
+- **Done last: the Phone app in the look of iOS 27**, with the fix of the six call buttons in it (three in a row again with "Larger buttons"). The owner saw twelve screens, then wrote "Once coding is completed start air update", and got twelve more with the closing message. No word on those yet, so wishes for this look may come next. Where its parts are: top of `pending/README.md`.
+  - `pending/preview/phone-app/` draws every page of it in a browser with made-up people; a preview takes a minute. Both pictures of the owner are there.
+  - No phone has seen it: "I just asked not testing". Test it only when the owner asks. Say so plainly when it comes up.
+  - Known and left: on a very small phone (320 x 568) the last two buttons of the page after a call need a short scroll.
+- **Tests: 52 of 457 open, and 6 points beside the list**: `testing/STATUS.md`; how: `testing/PLAN.md`; a prompt for the tests alone: `testing/CONTINUE.md`. Start them only when the owner says so. The Phone app's buttons have new names and places since today: `testing/PLAN.md`, "New names in the Phone app". First of all the six mends of 1 January, evening, which no phone has seen yet (`pending/README.md`, "The APK of 1 Jan, 9:26 pm").
+- **Only the owner's phone shows it**: the screen recorder and auto brightness are "mostly working" there (1 January); what still fails is not told yet. Don't start on it unasked; a problem report made right after it fails would help.
 - The line with day and date over "Notification Center" (2 January) is not to be tested: "Direct implementation without testing."
+- **The default branch** (`claude/nifty-johnson-5rdkll`) was brought to the state of 2 January, 8:38 am, by another session, and can be older than this branch. A new session starts there: check out `claude/bold-mendel-844xd7` first. A push to the default branch sends an air update by itself (`ota-update.yml`), unless its last commit says `[skip ci]`.
+- How the owner likes it: short answers in simple words, one question at a time, no delays. A preview first for anything new; then the yes, the code, the computer checks, and the air update when asked. An APK only after a yes.
 
 What follows is older (31 December and before); where it says something else, the lines above count.
 

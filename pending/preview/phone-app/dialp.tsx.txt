@@ -1,0 +1,8 @@
+// The whole Phone app as it is in the code, with made-up people. Options as JSON after the #.
+const w = window as any; w.__q = location.hash.length > 1 ? JSON.parse(decodeURIComponent(location.hash.slice(1))) : {}; w.__insets = { top: 40, bottom: 16.5, left: 0, right: 0 };
+require('./dialmock');
+const { createRoot } = require('react-dom/client'); const { View } = require('react-native');
+const { DialerRoot, CallRoot } = require('@app/src/dialer/root'); const { usePrefs, loadPrefs } = require('@app/src/dialer/prefs'); const q = w.__q;
+// Only for a page that starts with a call: what the launcher reads ahead on the phone.
+loadPrefs(); void usePrefs; const { Bar } = require('./dialbar');
+createRoot(document.getElementById('root')!).render(<View style={{ width: '100vw' as any, height: '100vh' as any, overflow: 'hidden' }}>{q.call && !q.bar ? <CallRoot /> : <DialerRoot tab={q.tab} dial={q.dial} />}<Bar light={q.dark || (q.call && !q.bar) || q.lightbar} /></View>);

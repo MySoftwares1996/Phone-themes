@@ -1,0 +1,5 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>html,body{margin:0;background:#000;overflow:hidden}:where(div[dir="auto"],span){flex-shrink:0}*{-webkit-font-smoothing:antialiased}::-webkit-scrollbar{display:none}</style><script>document.addEventListener('scroll', (e) => { const n = e.target; if (n.scrollLeft && getComputedStyle(n).overflowX === 'hidden') n.scrollLeft = 0; }, true);</script></head><body><div id="root"></div><script>
+document.head.append(Object.assign(document.createElement('style'), { textContent: `@font-face{font-family:Ionicons;src:url(ion.ttf)}` + [300, 400, 500, 600, 700].map((w) => `@font-face{font-family:Roboto;font-weight:${w === 300 ? '100 300' : w === 700 ? '700 900' : w};src:url(r${w}.woff2) format('woff2')}`).join('') }));
+window.fetch = async () => ({ ok: false, json: async () => ({}) });
+const s = document.createElement('script'); s.src = new URLSearchParams(location.search).get('js') + '.js'; document.body.append(s);
+</script></body></html>

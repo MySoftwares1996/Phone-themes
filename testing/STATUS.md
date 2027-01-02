@@ -1,12 +1,12 @@
 # Tests: what is open, what has passed
 
-**2 Jan, 11:47 AM** (India time). 405 of 457 tests have passed, 52 are open, and 6 of 6 points beside the list.
+**2 Jan, 01:34 PM** (India time). 405 of 457 tests have passed, 52 are open, and 6 of 6 points beside the list.
 
 How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINUE.md](CONTINUE.md). Results are written down with `python3 testing/status.py set <number> pass "words"`, not by hand.
 
-- Now: Nothing is running. On 2 January the owner had all open tests put here, to go on with them from another account
+- Now: Nothing is running. The owner goes on from another account (2 January, 1:35 pm)
 - Test version: the code of this branch as it stands; the test version of the session before is gone with it: build your own (PLAN.md, "Begin")
-- APK and air update: newest APK: 1 January, 9:26 pm, https://github.com/MySoftwares1996/Phone-themes/actions/runs/53160908804/artifacts/18410821204 (not known whether the owner has installed it). Newest air update: 2 January, 8:37 am, for that APK only
+- APK and air update: newest APK: 1 January, 9:26 pm, https://github.com/MySoftwares1996/Phone-themes/actions/runs/53160908804/artifacts/18410821204 (not known whether the owner has installed it). Newest air update: 2 January, 1:07 pm, for that APK only
 
 ## Next steps
 
@@ -23,7 +23,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 
 | | Test | Command | Last time |
 |---|---|---|---|
-| 🔁 A16 | Out of the pill again after the swipe | `t_phone.py flight` | Last time the call went into the pill, but after the swipe the second tap left the home screen in front. Mended since (the call page has a task of its own, in the APK of 1 Jan, 9:26 pm); not run with it yet. Also look: after "Close" there is what was there before the call |
+| 🔁 A16 | Out of the pill again after the swipe | `t_phone.py flight` | Last time the call went into the pill, but after the swipe the second tap left the home screen in front. Mended since (the call page has a task of its own, in the APK of 1 Jan, 9:26 pm); not run with it yet. Also look: after "Close" there is what was there before the call. The Phone app has a new look since 2 Jan, 1:07 pm: the script was fitted to it and not run since |
 
 ### 2. Control Center (10)
 
@@ -135,7 +135,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 
 | | Test | Command | Last time |
 |---|---|---|---|
-| 🔁 Z1 | The black pill answers over the recent apps | `t_phone.py overlist` | A tap on it closed the list. Mended since (`RecentApps.beside`, in the APK of 1 Jan, 9:26 pm) |
+| 🔁 Z1 | The black pill answers over the recent apps | `t_phone.py overlist` | A tap on it closed the list. Mended since (`RecentApps.beside`, in the APK of 1 Jan, 9:26 pm). The Phone app has a new look since 2 Jan, 1:07 pm: the script was fitted to it and not run since |
 | 🔁 Z2 | Wallpaper page: the heading "Lock and home screen" and the blur | `wall.py mended` | The heading lay half under the switch, "Blur on home screen" showed a black page for a moment. Mended since |
 | 🔁 Z3 | A long list of choices says that it goes on | `every.py r` | Mended since (`choice.tsx`): the list ends in the middle of an answer and the one in use is in view |
 | 🔁 Z4 | Switch "Fill the empty space" | `every.py r` | The test had looked on the wrong page: it is on iPhone status bar > Empty space |

@@ -5,7 +5,7 @@ const names = new Map();
 const has = (f) => { const d = path.dirname(f); if (!names.has(d)) names.set(d, new Set(fs.existsSync(d) ? fs.readdirSync(d) : [])); return names.get(d).has(path.basename(f)); };
 const exact = (base) => { for (const e of ['', '.ts', '.tsx', '.js', '.json']) { const f = base + e; if (has(f) && !fs.statSync(f).isDirectory()) return f; } for (const e of ['index.ts', 'index.tsx']) { const f = path.join(base, e); if (has(f)) return f; } };
 const here = import.meta.dirname;
-const repo = '/home/user/Phone-themes';
+const repo = process.env.REPO ?? '/home/user/Phone-themes';
 // The source to build: the working copy, or an older one put aside (APP_DIR). Packages always come from the repository.
 const app = process.env.APP_DIR ?? repo;
 const small = !!process.env.SMALL;

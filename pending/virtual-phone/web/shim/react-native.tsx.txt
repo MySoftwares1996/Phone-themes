@@ -15,7 +15,7 @@ const Fitted = ({ least = 0.5, face, ...p }: any) => {
   return createElement(WebText, { ...p, ref, style: face });
 };
 const Text = ({ style, adjustsFontSizeToFit, minimumFontScale, allowFontScaling, maxFontSizeMultiplier, ...p }: any) => adjustsFontSizeToFit && p.numberOfLines === 1 ? createElement(Fitted, { ...p, least: minimumFontScale, face: faced(style) }) : createElement(WebText, { ...p, style: faced(style) });
-export const TextInput = ({ style, maxFontSizeMultiplier, allowFontScaling, ...p }: any) => createElement(WebInput, { ...p, style: [faced(style), { outlineStyle: 'none' }] });
+export const TextInput = ({ style, maxFontSizeMultiplier, allowFontScaling, ...p }: any) => createElement(WebInput, { ...p, style: [{ position: 'relative' }, faced(style), { outlineStyle: 'none' }] });
 TextInput.State = { currentlyFocusedInput: () => { const e = document.activeElement as any; return e && /INPUT|TEXTAREA/.test(e.tagName) ? e : null; }, blurTextInput: (e: any) => e?.blur?.(), focusTextInput: (e: any) => e?.focus?.() };
 export const Platform = { ...P, OS: 'android', Version: 36, select: (o: any) => ('android' in o ? o.android : 'native' in o ? o.native : o.default), constants: { Release: '16', Model: 'Preview' } };
 export const PermissionsAndroid = { request: async () => 'granted', check: async () => true, requestMultiple: async () => ({}), PERMISSIONS: new Proxy({}, { get: (_t, n) => String(n) }), RESULTS: { GRANTED: 'granted', DENIED: 'denied', NEVER_ASK_AGAIN: 'never_ask_again' } };

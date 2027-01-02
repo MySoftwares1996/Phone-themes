@@ -1,0 +1,6 @@
+const w = window as any;
+export const requireOptionalNativeModule = (n: string) => w.__native?.[n] ?? null;
+export const requireNativeModule = requireOptionalNativeModule;
+export const requireNativeView = () => () => null;
+export const registerRootComponent = () => {};
+export class NativeModule { addListener() { return { remove() {} }; } }

@@ -57,9 +57,8 @@ def flight_(b,moving):
     def full(l,most=90): ok=until(lambda: find('Mute') and find('End'),most,1); ok or print('  ',l,[x.name for x in names() if x.name][:14]); return ok
     def card(): px=look().convert('RGB'); return all(max(px.getpixel(q))<10 for q in ((48,240),(1032,240)))
     for k in range(4):
-        # The page has a knob that slides; over another page it is a card with a button.
-        if incall(): drag(32,690,335,690,420)
-        else: a=find('Answer') or find('Accept'); a and R.tap(a.x,a.y)
+        # The page has a knob that slides, found by its words (the look of 2 January has it elsewhere); over another page it is a card with a button.
+        answers()
         if full('answered?',50): break
     says(full('on',60),'the call is on',top()); time.sleep(4); b.add(look(),'call screen')
     for how in ('Back','swipe'):
@@ -82,8 +81,7 @@ def overlist():
     b=Sheet('p-overlist',20); grants(); home(); comes('5550011'); time.sleep(4)
     def card(): px=look().convert('RGB'); return all(max(px.getpixel(q))<10 for q in ((48,240),(1032,240)))
     for k in range(4):
-        if incall(): drag(32,690,335,690,420)
-        else: a=find('Answer') or find('Accept'); a and R.tap(a.x,a.y)
+        answers()
         if until(lambda: find('Mute') and find('End'),50,1): break
     back(); until(lambda: 'MainActivity' in top(),60); time.sleep(8); b.add(look(),'home, the call in the pill')
     for k in range(3):
@@ -139,7 +137,7 @@ def missed():
     f=find('Missed'); R.tap(f.x,f.y); ok=until(lambda: (lambda q: q and all('Missed' in x or 'Declined' in x for x in q))(rows()),90,1); time.sleep(2); r=rows(); b.add(look(),'Missed'); print(r[:6]); says(ok and KIRAN(r[0]),'the page Missed begins with it, and has only missed ones',r[:4])
     f=find('All'); R.tap(f.x,f.y); time.sleep(4); home(); time.sleep(4); con('gsm call 5550004'); until(lambda: incall() or any('ncoming' in x for x in all_()),90,1); time.sleep(4); con('gsm cancel 5550004'); until(lambda: 'InCall' not in top(),60,1); time.sleep(10); home(); time.sleep(3)
     press('Phone'); until(lambda: 'Dialer' in top(),90,.5); ok=until(lambda: (rows() or [''])[0].count('0004'),150,1); time.sleep(2); r=rows(); b.add(look(),'missed just now'); print(r[:5]); says(ok and 'Missed' in r[0],'a call missed just now is the first in Recents',r[:2]); home(); b.save()
-PARTS.update(backs=backs,many=many,missed=missed,flight=flight,signs=signs,keypad=keypad,many2=many2) if 'PARTS' in globals() else None
+PARTS.update(backs=backs,many=many,missed=missed,flight=flight,overlist=overlist,signs=signs,keypad=keypad,many2=many2) if 'PARTS' in globals() else None
 if __name__=='__main__':
     # A helper of an earlier run would keep the eye out.
-    sh("su 0 pkill -f 'app_process / Grab'; true"); main(dict(missed=missed,backs=backs,many=many,flight=flight,signs=signs,keypad=keypad,many2=many2))
+    sh("su 0 pkill -f 'app_process / Grab'; true"); main(dict(missed=missed,backs=backs,many=many,flight=flight,overlist=overlist,signs=signs,keypad=keypad,many2=many2))

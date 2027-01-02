@@ -1,0 +1,58 @@
+// A made-up phone side for the Phone app: nobody in it is real.
+import { FACE } from './dialfaces';
+const w = window as any; const q = w.__q ?? {};
+const M = 60_000, H = 60 * M, D = 24 * H; const now = Date.now();
+const NAMES: [string, string?, boolean?][] = [
+  ['Amma', 'a', true], ['Priya', 'b', true], ['Nanna', undefined, true], ['Ravi Kumar', 'c', true], ['Sneha', 'd', true], ['Anita Rao'], ['Arjun', 'e'], ['Bhavya'], ['Deepak'], ['Dr. Mehta'], ['Esha'], ['Farhan'], ['Gopal'], ['Harini'], ['Ishaan'],
+  ['Jaya'], ['Kavya'], ['Kiran'], ['Lakshmi'], ['Manoj'], ['Meera Iyer'], ['Naveen'], ['Office'], ['Pooja'], ['Rahul'], ['Rohit Verma'], ['Sanjay'], ['Suresh'], ['Tara'], ['Uday'], ['Varun'], ['Vikram'], ['Zoya'],
+];
+const num = (i: number) => `98765${String(43210 + i * 7)}`;
+export const people = NAMES.map(([name, face, starred], i) => ({ id: i + 1, contactId: i + 1, name, number: num(i), starred: !!starred && !q.nofav, photoUri: face ? FACE[face] : null }));
+people.push({ id: 101, contactId: 4, name: 'Ravi Kumar', number: '04055500199', starred: !q.nofav, photoUri: FACE.c });
+const of = (name: string) => people.find((p) => p.name === name)!.number;
+let id = 900;
+const c = (ago: number, who: string, type: number, durationSec = 0) => ({ id: id--, number: /^\d*$/.test(who) ? who : of(who), name: /^\d*$/.test(who) ? null : who, type, date: now - ago, durationSec });
+export let calls = [
+  c(12 * M, 'Priya', 3), c(14 * M, 'Priya', 3), c(52 * M, 'Ravi Kumar', 2, 185), c(1.7 * H, 'Amma', 1, 760), c(2.4 * H, '9876500000', 1, 45), c(3.1 * H, '1409876543', 3), c(4.2 * H, 'Nanna', 2, 244), c(5.5 * H, 'Sneha', 1, 92),
+  c(D + 1 * H, 'Anita Rao', 1, 310), c(D + 2 * H, 'Kiran', 3), c(D + 2.1 * H, 'Kiran', 3), c(D + 3 * H, 'Office', 2, 66), c(D + 5 * H, '04055500123', 1, 128), c(D + 6 * H, 'Amma', 2, 1500),
+  c(2 * D, 'Dr. Mehta', 2, 75), c(2.2 * D, 'Arjun', 1, 420), c(2.4 * D, '18005550123', 1, 210), c(3 * D, 'Meera Iyer', 2, 33), c(3.2 * D, 'Priya', 1, 960), c(3.5 * D, '', 3), c(4 * D, 'Vikram', 2, 0), c(5 * D, 'Ravi Kumar', 1, 140), c(6 * D, 'Nanna', 1, 530), c(7 * D, 'Lakshmi', 2, 48), c(8 * D, 'Amma', 1, 610), c(9 * D, 'Rahul', 3), c(10 * D, 'Tara', 2, 320),
+];
+if (q.empty) calls = [];
+const two = (n: number) => String(n).padStart(2, '0');
+const rec = (ms: number, n: string) => { const d = new Date(ms); return `Call_${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}_${n}.m4a`; };
+let recs = [rec(calls[3]?.date ?? now, of('Amma')), rec(calls[7]?.date ?? now, of('Sneha')), rec(calls[13]?.date ?? now, of('Amma')), rec(now - 5 * D, of('Ravi Kumar'))].map((name, i) => ({ name, size: 420_000 + i * 310_000, modified: now - i * D }));
+const full = (cid: number) => {
+  const mine = people.filter((p) => p.contactId === cid); const p = mine[0]; const item = (i: number, value: string, type: number, label: string | null = null) => ({ id: i, value, type, label });
+  const [given, ...rest] = p.name.split(' ');
+  const rich = cid === 4;
+  return {
+    contactId: cid, rawContactId: cid, anyRawContactId: cid, displayName: p.name, photoUri: p.photoUri, starred: p.starred, ringtone: null, ringtoneTitle: null, account: { type: null, name: null, label: 'Phone' },
+    name: { id: 1, prefix: '', given, middle: '', family: rest.join(' '), suffix: '', phoneticGiven: '', phoneticMiddle: '', phoneticFamily: '' }, nickname: null, org: rich ? { id: 9, company: 'Sunrise Books', title: 'Manager' } : null, note: rich ? { id: 8, value: 'Met at the book fair' } : null,
+    phones: mine.map((m, i) => item(20 + i, m.number, i ? 3 : 2)), emails: rich ? [item(40, 'ravi@example.com', 2)] : [], addresses: rich ? [item(50, '12 Lake Road, Hyderabad', 1)] : [], websites: [], events: rich ? [item(60, '1990-03-14', 3)] : [], relations: [],
+    sources: [{ label: 'Phone', name: null, count: 1, readOnly: false }],
+  };
+};
+const apps = [{ pkg: 'x.chat', name: 'WhatsApp', icon: null, actions: [{ id: 1, mime: 'm', label: 'Message', kind: 0 }, { id: 2, mime: 'v', label: 'Voice call', kind: 1 }, { id: 3, mime: 'w', label: 'Video call', kind: 2 }] }];
+export const prefs: Record<string, unknown> = { ...(q.welcome ? {} : { onboarded: true }), default_sim: '1', speed_2: of('Amma'), speed_3: of('Ravi Kumar'), theme_mode: q.dark ? 1 : 2, big_buttons: !!q.big, ...q.prefs };
+const heard: Record<string, ((e: any) => void)[]> = {};
+export const tell = (event: string, value: unknown) => (heard[event] ?? []).forEach((f) => f({ json: JSON.stringify(value) }));
+const base = { state: 4, number: of('Ravi Kumar'), name: 'Ravi Kumar', connectTimeMs: now - 83_000, callCount: 1, canMerge: false, isConference: false, canHold: true, heldLabel: null, simLabel: 'SIM 1', participants: [] as object[] };
+const ON: Record<string, any> = {
+  dialing: { ui: { ...base, state: 1, connectTimeMs: 0, canHold: false } }, plain: { ui: { ...base, state: 1, number: '198', name: null, connectTimeMs: 0, canHold: false, simLabel: null } }, active: { ui: base }, letter: { ui: { ...base, name: 'Nanna', number: of('Nanna') } },
+  recording: { ui: base, recording: true, audio: { route: 8, mask: 9, muted: true } }, hold: { ui: { ...base, state: 3 } }, two: { ui: { ...base, callCount: 2, heldLabel: 'Amma' }, audio: { route: 2, mask: 11, muted: false } }, merge: { ui: { ...base, callCount: 2, canMerge: true, heldLabel: 'Amma' } },
+  people: { ui: { ...base, name: null, number: '', isConference: true, participants: [{ key: 1, label: 'Ravi Kumar', canSplit: true, canDrop: true }, { key: 2, label: 'Amma', canSplit: true, canDrop: true }] } },
+  ringing: { ui: { ...base, state: 2, connectTimeMs: 0, name: 'Priya', number: of('Priya') } }, unknown: { ui: { ...base, state: 2, connectTimeMs: 0, name: null, number: '9876500000' } }, spam: { ui: { ...base, state: 2, connectTimeMs: 0, name: null, number: '1409876543' } },
+  ended: { ui: null, ended: { number: of('Ravi Kumar'), name: 'Ravi Kumar', durationSec: 185, simId: '1' } }, endednew: { ui: null, ended: { number: '9876500000', name: null, durationSec: 45, simId: '1' } },
+};
+const on = ON[q.call] ?? { ui: null }; const audio = on.audio ?? { route: 1, mask: 9, muted: false };
+const J = JSON.stringify;
+const act: Record<string, (...a: any[]) => unknown> = {
+  getRecents: () => J(calls), getContacts: () => J(people), getContactFull: (cid) => J(full(cid)), getContactApps: () => J(apps), getContactAccounts: () => J([{ type: null, name: null, label: 'Phone', count: 33 }]), getSims: () => J([{ id: '1', label: 'Airtel', number: null }, { id: '2', label: 'Jio', number: null }]),
+  getCallState: () => on.ui && J(on.ui), getEnded: () => (on.ended ? J(on.ended) : null), getCallAudio: () => J(audio), isRecording: () => !!on.recording, getPrefs: () => J(prefs), getRecordings: () => J(recs), deleteRecording: (n) => { recs = recs.filter((r) => r.name !== n); return true; },
+  setMuted: (m) => { audio.muted = m; tell('callAudio', audio); }, setRoute: (r) => { audio.route = r; tell('callAudio', audio); }, startRecording: () => { tell('recording', true); return true; }, stopRecording: () => { tell('recording', false); return true; },
+  deleteCallLog: (ids) => { const gone = new Set(JSON.parse(ids)); calls = calls.filter((x) => !gone.has(x.id)); tell('dataChanged', null); return true; }, setStarred: (cid, yes) => { people.forEach((p) => p.contactId === cid && (p.starred = yes)); tell('dataChanged', null); return true; },
+  spamNumbers: (ns) => J(JSON.parse(ns).filter((n: string) => n.startsWith('140'))), canBlockNumbers: () => true, getBlocked: () => J([{ id: 1, number: '1409800001' }, { id: 2, number: '1409800002' }]), getVersionInfo: () => J({ name: '1.0', sdk: 36 }), isDefaultDialer: () => !q.welcome && !q.notdefault, hasPermission: () => true, isLocked: () => false,
+  isEmergencyNumber: () => false, getAppLog: () => '', getLastCrash: () => null, purgeRecordings: () => 0, copyText: () => true,
+};
+const dialer = new Proxy({}, { get: (_t, n: string) => n === 'addListener' ? (e: string, f: any) => { (heard[e] ??= []).push(f); return { remove() { heard[e] = heard[e].filter((x) => x !== f); } }; } : n === 'front' ? () => (q.call ? 'incall' : 'dialer') : n === 'getPhoneStatus' ? () => ({}) : n === 'safePause' ? () => {} : n === 'missedSeen' ? () => {} : async (...a: any[]) => (n in act ? act[n](...a) : true) });
+w.__native = { ...w.__native, Dialer: dialer }; w.__tell = tell; w.__on = on;

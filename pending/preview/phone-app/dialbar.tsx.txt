@@ -1,0 +1,16 @@
+// The theme's own status bar over the page, as the launcher lays it there on the phone.
+import { View } from 'react-native'; import { Text } from 'react-native'; import Svg, { Path, Rect } from 'react-native-svg';
+export function Bar({ light }: { light: boolean }) {
+  const c = light ? '#fff' : '#000';
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 26, paddingTop: 6, zIndex: 99 }}>
+      <Text style={{ color: c, fontSize: 15.5, fontWeight: '600' }}>6:42</Text>
+      <View style={{ position: 'absolute', left: '50%', marginLeft: -48, top: 9, width: 96, height: 27, borderRadius: 14, backgroundColor: '#000' }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+        <Svg width={17} height={12} viewBox="0 0 17 12"><Rect x={0} y={8} width={3} height={4} rx={1} fill={c} /><Rect x={4.6} y={5.4} width={3} height={6.6} rx={1} fill={c} /><Rect x={9.2} y={2.7} width={3} height={9.3} rx={1} fill={c} /><Rect x={13.8} y={0} width={3} height={12} rx={1} fill={c} /></Svg>
+        <Svg width={16} height={12} viewBox="0 0 16 12"><Path fill={c} d="M8 2.6c2.1 0 4 .8 5.5 2.2l1-1A9.3 9.3 0 0 0 8 1.100 9.300 9.300 0 0 0 1.500 3.800l1 1A7.900 7.900 0 0 1 8 2.600zM8 6c1.200 0 2.300.5 3.100 1.200l1-1A5.900 5.900 0 0 0 8 4.500c-1.600 0-3 .600-4.100 1.700l1 1C5.700 6.500 6.800 6 8 6zm0 2.300c-.7 0-1.300.3-1.700.7L8 10.900 9.700 9c-.4-.4-1-.700-1.700-.700z" /></Svg>
+        <Svg width={26} height={13} viewBox="0 0 26 13"><Rect x={0.6} y={0.6} width={21.8} height={11.8} rx={3.6} fill="none" stroke={c} strokeOpacity={0.4} strokeWidth={1.1} /><Rect x={2.2} y={2.2} width={15} height={8.6} rx={2.2} fill={c} /><Path d="M24 4.400v4.200c.9-.3 1.500-1.200 1.500-2.100s-.6-1.800-1.500-2.100z" fill={c} fillOpacity={0.45} /></Svg>
+      </View>
+    </View>
+  );
+}

@@ -1,7 +1,7 @@
 # Testing plan
 
 For whoever tests this app next, also from another account. What is open and what has passed: [STATUS.md](STATUS.md).
-The prompt for a new session: [CONTINUE.md](CONTINUE.md).
+The prompt for a new session that only tests: [CONTINUE.md](CONTINUE.md); for all else: [../pending/CONTINUE.md](../pending/CONTINUE.md).
 
 ## Orders of the owner
 
@@ -58,6 +58,22 @@ The prompt for a new session: [CONTINUE.md](CONTINUE.md).
 
 A PASS only proves what it asked: look at the sheets too. What each test looks for besides its own question: `FATAL EXCEPTION`, "isn't
 responding", a page that stays black, letters nobody can read, something cut off, a finger that is not followed.
+
+## New names in the Phone app
+
+Since 2 January, 1:07 pm the Phone app has the look of iOS 27. The open tests `t_phone.py flight` and `overlist` were fitted to it (they find
+the knob "slide to answer" by its words; `overlist` could not be started before, as it was missing in the script's table). Neither was run since.
+The other parts of `t_phone.py` and `callt.py` passed with the look before and were left as they are: where one has to run again, mind this.
+
+| Before | Now |
+|---|---|
+| Tabs Favourites, Recents, Contacts, Keypad | Calls (favourites on top, then "Recents"), Contacts, Keypad. With Settings > Calls > Classic: Favourites and Recents apart |
+| "All" and "Missed" on the page | behind the button "Filter, now All Calls" |
+| A tap on a call calls back | It opens the person; the round button "Call <name>" calls. The other way round with "Tap a call to call back" |
+| Search field on the page | round button "Search" beside the tabs |
+| Gear at the top of every page | button "Settings" at the top of Calls |
+| In a call: Hold, Add call, Merge, Swap, Notes on the page | "More": Add Call, Hold, Swap Calls, Call Note. The middle button is Record, Resume, Merge, People or Swap, whichever is wanted just then |
+| In a call: Mute, Speaker, Keypad, End; after it: Call Back, Message, Close | the same names, in other places |
 
 ## The virtual phone
 

@@ -1,0 +1,6 @@
+import { createElement } from 'react';
+import { Text } from 'react-native-web';
+import map from '@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Ionicons.json';
+const Icon: any = ({ name, size = 12, color, style, ...p }: any) => createElement(Text, { 'aria-hidden': true, ...p, style: [{ fontSize: size, color }, style, { fontFamily: 'Ionicons', fontWeight: 'normal', fontStyle: 'normal' }] }, String.fromCodePoint((map as any)[name] ?? 63));
+Icon.glyphMap = map; Icon.loadFont = async () => {}; Icon.displayName = 'Icon';
+export default Icon;

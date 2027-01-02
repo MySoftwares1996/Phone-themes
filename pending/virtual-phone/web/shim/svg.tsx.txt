@@ -1,9 +1,13 @@
-import { createElement, useImperativeHandle } from 'react';
+import { createContext, createElement, useContext, useId, useImperativeHandle } from 'react';
 import { StyleSheet } from 'react-native-web';
-const tag = (t: string) => ({ children, style, onPress, ...p }: any) => createElement(t, { ...p, style: style ? StyleSheet.flatten(style) : undefined }, children);
-const Svg = ({ ref, children, style, width, height, ...p }: any) => { const { transform, ...f }: any = StyleSheet.flatten(style) ?? {};
+// On the phone every Svg knows only its own gradients; in the browser one id counts for the whole page. So each Svg puts its own name before them.
+const Own = createContext('');
+const mine = (own: string, p: any) => { const o: any = { ...p }; for (const k of ['fill', 'stroke', 'mask', 'clipPath', 'filter']) if (typeof o[k] === 'string' && o[k].startsWith('url(#')) o[k] = o[k].replace('url(#', `url(#${own}`); return o; };
+const NAMED = new Set(['linearGradient', 'radialGradient', 'mask', 'clipPath', 'pattern', 'filter']);
+const tag = (t: string) => function Drawing({ children, style, onPress, ...p }: any) { const own = useContext(Own); return createElement(t, { ...mine(own, p), ...(NAMED.has(t) && p.id ? { id: own + p.id } : null), style: style ? StyleSheet.flatten(style) : undefined }, children); };
+const Svg = ({ ref, children, style, width, height, ...p }: any) => { const { transform, ...f }: any = StyleSheet.flatten(style) ?? {}; const own = 's' + useId().replace(/[^a-zA-Z0-9]/g, '') + '-';
   useImperativeHandle(ref, () => ({ toDataURL: (told: any, o: any) => { const im = new window.Image(); im.crossOrigin = 'anonymous'; im.onload = () => { const c = document.createElement('canvas'); c.width = o.width; c.height = o.height; c.getContext('2d')!.drawImage(im, 0, 0, o.width, o.height); told(c.toDataURL().replace('data:image/png;base64,', '')); }; im.src = [children].flat()[0].props.href.uri; } }));
-  return createElement('svg', { ...p, width: width ?? f.width, height: height ?? f.height, style: { display: 'block', flexShrink: 0, ...f } }, children); };
+  return createElement('svg', { ...mine(own, p), width: width ?? f.width, height: height ?? f.height, style: { display: 'block', flexShrink: 0, position: 'relative', ...(transform ? { transform } : null), ...f } }, createElement(Own.Provider, { value: own }, children)); };
 export default Svg;
 export { Svg };
 // A path may be moved by x and y on the phone; the browser knows only `transform` for it.
@@ -11,4 +15,4 @@ const Drawn = tag('path');
 export const Path = ({ x, y, ...p }: any) => createElement(Drawn as any, x || y ? { ...p, transform: `translate(${x ?? 0} ${y ?? 0})` } : p);
 export const Circle = tag('circle'), Rect = tag('rect'), Defs = tag('defs'), LinearGradient = tag('linearGradient'), RadialGradient = tag('radialGradient'), Stop = tag('stop'), G = tag('g'), Mask = tag('mask'), Line = tag('line'), Ellipse = tag('ellipse'), ClipPath = tag('clipPath'), Text = tag('text');
 
-export const Image = ({ href, ...p }: any) => createElement('image', { ...p, href: href?.uri });
+export const Image = ({ href, ...p }: any) => createElement('image', { ...mine(useContext(Own), p), href: /^content:/.test(href?.uri ?? '') ? undefined : href?.uri });

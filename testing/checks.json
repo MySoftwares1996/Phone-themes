@@ -1,5 +1,5 @@
 {
- "now": "Nothing is running. On 2 January the owner had all open tests put here, to go on with them from another account",
+ "now": "Nothing is running. The owner goes on from another account (2 January, 1:35 pm)",
  "areas": [
   "Calls",
   "Control Center",
@@ -23,7 +23,7 @@
   "Then the other open tests, in the order of `pending/virtual-phone/queue-1.txt` and `queue-2.txt`.",
   "Random use last (`stress.py`). Then tell the owner the result with the list, and ask before an air update or an APK if something was repaired."
  ],
- "apk": "newest APK: 1 January, 9:26 pm, https://github.com/MySoftwares1996/Phone-themes/actions/runs/53160908804/artifacts/18410821204 (not known whether the owner has installed it). Newest air update: 2 January, 8:37 am, for that APK only",
+ "apk": "newest APK: 1 January, 9:26 pm, https://github.com/MySoftwares1996/Phone-themes/actions/runs/53160908804/artifacts/18410821204 (not known whether the owner has installed it). Newest air update: 2 January, 1:07 pm, for that APK only",
  "groups": [
   {
    "key": "A",
@@ -139,9 +139,10 @@
      "what": "Out of the pill again after the swipe",
      "how": "t_phone.py flight",
      "state": "fixed",
-     "note": "Last time the call went into the pill, but after the swipe the second tap left the home screen in front. Mended since (the call page has a task of its own, in the APK of 1 Jan, 9:26 pm); not run with it yet. Also look: after \"Close\" there is what was there before the call",
+     "note": "Last time the call went into the pill, but after the swipe the second tap left the home screen in front. Mended since (the call page has a task of its own, in the APK of 1 Jan, 9:26 pm); not run with it yet. Also look: after \"Close\" there is what was there before the call. The Phone app has a new look since 2 Jan, 1:07 pm: the script was fitted to it and not run since",
      "area": "Calls",
-     "line": "after swipe: out"
+     "line": "after swipe: out",
+     "at": "2 Jan, 01:34 PM"
     },
     {
      "id": "A17",
@@ -3472,8 +3473,9 @@
      "what": "The black pill answers over the recent apps",
      "how": "t_phone.py overlist",
      "state": "fixed",
-     "note": "A tap on it closed the list. Mended since (`RecentApps.beside`, in the APK of 1 Jan, 9:26 pm)",
-     "area": "Beside the list"
+     "note": "A tap on it closed the list. Mended since (`RecentApps.beside`, in the APK of 1 Jan, 9:26 pm). The Phone app has a new look since 2 Jan, 1:07 pm: the script was fitted to it and not run since",
+     "area": "Beside the list",
+     "at": "2 Jan, 01:34 PM"
     },
     {
      "id": "Z2",
@@ -3518,5 +3520,5 @@
    ]
   }
  ],
- "at": "2 Jan, 11:47 AM"
+ "at": "2 Jan, 01:34 PM"
 }
