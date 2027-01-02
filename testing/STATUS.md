@@ -1,12 +1,12 @@
 # Tests: what is open, what has passed
 
-**2 Jan, 07:29 PM** (India time). 439 of 457 tests have passed, 18 are open, and 6 of 6 points beside the list.
+**2 Jan, 08:58 PM** (India time). 441 of 457 tests have passed, 16 are open, and 6 of 6 points beside the list.
 
 How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINUE.md](CONTINUE.md). Results are written down with `python3 testing/status.py set <number> pass "words"`, not by hand.
 
 - Now: Nothing is running. The owner goes on from another account (2 January, 1:35 pm)
 - Test version: the code of this branch as it stands; the test version of the session before is gone with it: build your own (PLAN.md, "Begin")
-- APK and air update: newest APK: 1 January, 9:26 pm, https://github.com/MySoftwares1996/Phone-themes/actions/runs/53160908804/artifacts/18410821204 (not known whether the owner has installed it). Newest air update: 2 January, 7:23 pm (run 53306293183, e4ccf09): the wallpaper itself behind the status bar on the App drawer and Settings (Behind the bar), and the colours of one's own photo; before it 4:50 pm (19d1d39): Backup and Restore; for that APK only
+- APK and air update: newest APK: 1 January, 9:26 pm, https://github.com/MySoftwares1996/Phone-themes/actions/runs/53160908804/artifacts/18410821204 (not known whether the owner has installed it). Newest air update: 2 January, 7:49 pm (run 53309182046, b370e33): the wallpaper strip behind the status bar stands still while the App drawer and Settings slide; before it 7:23 pm (e4ccf09): the wallpaper itself behind the status bar on the App drawer and Settings (Behind the bar), and the colours of one's own photo; before it 4:50 pm (19d1d39): Backup and Restore; for that APK only
 
 ## Next steps
 
@@ -33,13 +33,11 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 |---|---|---|---|
 | ❌ G19 | Two taps lock the phone | `lib.py twice` | Failed; see home2.txt of the session that ran it. Before: Did not lock, not known why: the two taps may have come too far apart on the slow phone. Needs Android’s own lock on: `locksettings set-disabled false` |
 
-### 3. Widgets (3)
+### 3. Widgets (1)
 
 | | Test | Command | Last time |
 |---|---|---|---|
 | ⬜ H21 | Home screens change places | `w1.py edit` | Never run |
-| 🔁 H23 | Photos widget: three photos chosen | `w1.py photos unhost` | "Adding your photos…" was still there when the test looked. It waits 110 s now. Needs the two galleries of `pillbox/` |
-| 🔁 H24 | Photos widget: swipe to the next photo | `w1.py photos unhost` | As above |
 
 ### 4. App drawer and groups (1)
 
@@ -72,7 +70,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 
 | | Test | Command | Last time |
 |---|---|---|---|
-| ❌ V3 | Auto brightness: dark room, day, sun, night | `t_dec.py swipe light` | Failed; see v-dec.txt of the session that ran it. Before: Never run. The script tells the virtual phone how light it is |
+| ❌ V3 | Auto brightness: dark room, day, sun, night | `t_dec.py swipe light` | Failed; see v3-light.txt of the session that ran it. Before: Never run. The script tells the virtual phone how light it is |
 
 ### 9. Random use (3)
 
@@ -313,7 +311,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ Widgets: 31 of 34</summary>
+<summary>✅ Widgets: 33 of 34</summary>
 
 - ✅ H1 Clock (30 Dec, 7:33 pm)
 - ✅ H2 Photos (30 Dec, 7:58 pm)
@@ -336,6 +334,8 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 - ✅ H19 Taken away (30 Dec, 7:37 pm)
 - ✅ H20 Undo brings it back (30 Dec, 7:37 pm)
 - ✅ H22 Cancel puts everything back (1 Jan, 3:26 pm)
+- ✅ H23 Photos widget: three photos chosen (2 Jan, 08:58 PM)
+- ✅ H24 Photos widget: swipe to the next photo (2 Jan, 08:58 PM)
 - ✅ H25 Photos widget: take one photo out (30 Dec, 9:02 pm)
 - ✅ H26 Photos widget: the photo is on the home screen (30 Dec, 9:02 pm)
 - ✅ H27 Apps with their own widgets are listed (30 Dec, 8:39 pm)

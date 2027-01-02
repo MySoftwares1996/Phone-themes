@@ -1532,19 +1532,21 @@
      "id": "H23",
      "what": "Photos widget: three photos chosen",
      "how": "w1.py photos unhost",
-     "state": "fixed",
+     "state": "pass",
      "note": "\"Adding your photos…\" was still there when the test looked. It waits 110 s now. Needs the two galleries of `pillbox/`",
      "area": "Widgets",
-     "line": "three photos in the widget"
+     "line": "three photos in the widget",
+     "at": "2 Jan, 08:58 PM"
     },
     {
      "id": "H24",
      "what": "Photos widget: swipe to the next photo",
      "how": "w1.py photos unhost",
-     "state": "fixed",
+     "state": "pass",
      "note": "As above",
      "area": "Widgets",
-     "line": "swiped to the next one"
+     "line": "swiped to the next one",
+     "at": "2 Jan, 08:58 PM"
     },
     {
      "id": "H25",
@@ -2258,7 +2260,7 @@
      "note": "Failed; see m-record.txt of the session that ran it. Before: As above",
      "area": "Control Center",
      "line": "button Screen record is lit",
-     "at": "2 Jan, 07:25 PM"
+     "at": "2 Jan, 08:58 PM"
     },
     {
      "id": "M19",
@@ -3473,10 +3475,10 @@
      "what": "Auto brightness: dark room, day, sun, night",
      "how": "t_dec.py swipe light",
      "state": "fail",
-     "note": "Failed; see v-dec.txt of the session that ran it. Before: Never run. The script tells the virtual phone how light it is",
+     "note": "Failed; see v3-light.txt of the session that ran it. Before: Never run. The script tells the virtual phone how light it is",
      "area": "From 31 December",
      "line": "new light",
-     "at": "2 Jan, 07:25 PM"
+     "at": "2 Jan, 08:58 PM"
     },
     {
      "id": "V4",
@@ -3563,5 +3565,5 @@
    ]
   }
  ],
- "at": "2 Jan, 07:29 PM"
+ "at": "2 Jan, 08:58 PM"
 }
