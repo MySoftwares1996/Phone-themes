@@ -416,9 +416,10 @@ export const AppDrawer = memo(function AppDrawer({ open, controller, blurTarget,
             )}
           </Clear>
         </Frost>
-        {/* Dark: the sheet runs up under the bar; its strip shows the wallpaper itself, not the frost. */}
-        {seamless && wallpaperBehind && <WallpaperStrip top={lip} />}
       </Animated.View>
+      {/* The wallpaper itself behind the clock and battery, standing still at the top of the screen while the sheet moves:
+          inside the sheet it rode up with it, a band of the wallpaper's top across the middle of the screen (owner's film, 2 Jan). */}
+      {wallpaperBehind && open && <WallpaperStrip />}
     </ThemeProvider>
   );
 });

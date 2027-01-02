@@ -21,17 +21,17 @@ export function useWallpaperBehind() {
 
 /**
  * The top of the wallpaper, as it is on the home screen, in the height of the status bar: so the bar is see-through onto
- * the wallpaper itself and nothing has to match a colour, also right after the wallpaper has changed. `top` moves it down,
- * where its parent starts above the screen.
+ * the wallpaper itself and nothing has to match a colour, also right after the wallpaper has changed. Its parent fills the
+ * screen and stands still: the wallpaper's top belongs at the screen's top, whatever slides under it.
  */
-export function WallpaperStrip({ top = 0 }: { top?: number }) {
+export function WallpaperStrip() {
   const { settings } = useLauncherSettings();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const ground = backdropOf(settings, new Date());
   if (!insets.top) return null;
   return (
-    <View pointerEvents="none" style={[styles.strip, { top, height: insets.top }]}>
+    <View pointerEvents="none" style={[styles.strip, { height: insets.top }]}>
       <View style={[styles.whole, { height }]}>
         <HomeBackdrop picture={ground.picture} photo={ground.photo} />
       </View>
@@ -40,6 +40,6 @@ export function WallpaperStrip({ top = 0 }: { top?: number }) {
 }
 
 const styles = StyleSheet.create({
-  strip: { position: 'absolute', left: 0, right: 0, overflow: 'hidden', zIndex: 5 },
+  strip: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden', zIndex: 5 },
   whole: { position: 'absolute', top: 0, left: 0, right: 0 },
 });

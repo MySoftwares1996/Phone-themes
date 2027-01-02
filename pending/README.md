@@ -732,3 +732,12 @@ will show whether finding the latest group needs a tweak (the publish run's log 
 The owner saw the preview of a strip of the wallpaper behind the status bar over other apps (chat, browser, music). Not
 written yet: StatusStrip.kt would paint a slice of the wallpaper instead of the app's colour. The App drawer and Settings
 part went in by JavaScript ("Behind the bar", key `barBehind`).
+
+## From the owner's film of 2 Jan, 7:24 pm (native, for the next APK; not mended yet)
+
+- Stop in the theme's pill did not stop the phone's own (ColorOS) recorder: "Saving…" for ~10 s, then "Your phone's
+  recorder didn't stop". PhoneRecorder.stop() found none of its ways; what its report() logs on that phone is needed.
+- Leaving the Phone app or Messages to the home screen: the bare wallpaper, then that app's start screen (white with its
+  icon) once more, then a blur, then the home screen, in about one second. Chrome and other apps go home cleanly. Only the
+  theme's own screens, which live in the launcher's process, do this.
+- Opening the Phone app: for a moment the clock is gone from the bar and Android's grey icons show.

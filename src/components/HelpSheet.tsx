@@ -257,10 +257,10 @@ export function HelpSheet({ visible, asked = null, updates, onAddWidgets }: { vi
             </Level>
           ))}
         </PagesContext.Provider>
-        {/* The wallpaper itself behind the clock and battery, over every page as they slide. */}
-        {wallpaperBehind && <WallpaperStrip />}
         <ChoiceSheet />
       </Animated.View>
+      {/* The wallpaper itself behind the clock and battery, over every page, and standing still while Settings comes up. */}
+      {wallpaperBehind && visible && <WallpaperStrip />}
     </View>
   );
 }
