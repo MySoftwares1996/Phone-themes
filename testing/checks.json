@@ -23,7 +23,7 @@
   "Then the other open tests, in the order of `pending/virtual-phone/queue-1.txt` and `queue-2.txt`.",
   "Random use last (`stress.py`). Then tell the owner the result with the list, and ask before an air update or an APK if something was repaired."
  ],
- "apk": "newest APK: 1 January, 9:26 pm, https://github.com/MySoftwares1996/Phone-themes/actions/runs/53160908804/artifacts/18410821204 (not known whether the owner has installed it). Newest air update: 2 January, 1:07 pm, for that APK only",
+ "apk": "newest APK: 1 January, 9:26 pm, https://github.com/MySoftwares1996/Phone-themes/actions/runs/53160908804/artifacts/18410821204 (not known whether the owner has installed it). Newest air update: 2 January, 3:37 pm (run 53282265293, b574daa): Backup and Restore, two taps to lock on a busy phone; for that APK only",
  "groups": [
   {
    "key": "A",
