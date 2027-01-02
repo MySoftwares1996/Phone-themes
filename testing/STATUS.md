@@ -1,6 +1,6 @@
 # Tests: what is open, what has passed
 
-**2 Jan, 03:51 PM** (India time). 413 of 457 tests have passed, 44 are open, and 6 of 6 points beside the list.
+**2 Jan, 04:31 PM** (India time). 414 of 457 tests have passed, 43 are open, and 6 of 6 points beside the list.
 
 How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINUE.md](CONTINUE.md). Results are written down with `python3 testing/status.py set <number> pass "words"`, not by hand.
 
@@ -44,11 +44,10 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ⬜ Q23 | Notification Center: comes in one piece | `t_rec.py opening centres` | Never run on the newest version (passed on 30 Dec) |
 | ⬜ Q24 | Control Center: comes in one piece | `t_rec.py opening centres` | Never run on the newest version (passed on 30 Dec) |
 
-### 3. Home screen and search (3)
+### 3. Home screen and search (2)
 
 | | Test | Command | Last time |
 |---|---|---|---|
-| ❌ G3 | Bottom icon 3: Browser | `lib.py dock` | Failed; see home2.txt of the session that ran it. Before: As above |
 | ❌ G15 | A group of your own | `lib.py menu groups` | Failed; see home2.txt of the session that ran it. Before: Never run |
 | ❌ G19 | Two taps lock the phone | `lib.py twice` | Failed; see home2.txt of the session that ran it. Before: Did not lock, not known why: the two taps may have come too far apart on the slow phone. Needs Android’s own lock on: `locksettings set-disabled false` |
 
@@ -318,10 +317,11 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ Home screen, dock and search: 17 of 20</summary>
+<summary>✅ Home screen, dock and search: 18 of 20</summary>
 
 - ✅ G1 Bottom icon 1: Phone (2 Jan, 03:16 PM)
 - ✅ G2 Bottom icon 2: Messages (2 Jan, 03:16 PM)
+- ✅ G3 Bottom icon 3: Browser (2 Jan, 04:31 PM)
 - ✅ G4 Bottom icon 4: Camera (31 Dec, 6:39 am)
 - ✅ G5 Search finds an app (31 Dec, 5:37 am)
 - ✅ G6 The first result opens (2 Jan, 03:16 PM)
