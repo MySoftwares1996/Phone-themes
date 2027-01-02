@@ -1,5 +1,5 @@
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
-index 29f269d..5b391ac 100644
+index 29f269d..36273f0 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
 +++ b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/OwnScreens.kt
 @@ -177,17 +177,43 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
@@ -47,6 +47,17 @@ index 29f269d..5b391ac 100644
    /**
     * Sees a finger that comes down from the top edge, where Android may answer with its own bar. On the [home] screen one that
     * comes up from the bottom edge is on its way to recent apps, and is that list's from then on.
+@@ -259,6 +285,10 @@ object OwnScreens : Application.ActivityLifecycleCallbacks {
+     }
+     shown = WeakReference(activity)
+     since = SystemClock.uptimeMillis()
++    // A screen that was there before anything watched, as the home screen is when the launcher starts, was never started
++    // here: it heard nothing of Android's bar, nor of its own focus, until it went behind an app and came back (GitHub's
++    // phone, 2 Jan: "said null" every time). Followed once only.
++    follow(activity)
+     bars(activity)
+     strip?.ownCame(activity)
+     RecentApps.ownCame()
 diff --git a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt b/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt
 index 06f7218..3896c74 100644
 --- a/modules/launcher-kit/android/src/main/java/expo/modules/launcherkit/StatusStrip.kt

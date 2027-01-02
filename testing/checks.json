@@ -1,5 +1,5 @@
 {
- "now": "Nothing is running. The status bar patch passed on GitHub's phone (U1, U2, U4 to U7); it waits for the owner's yes to an APK",
+ "now": "Testing the status bar patch on GitHub's phone: U1, U2 and U4 to U9 (run with pending=true)",
  "areas": [
   "Calls",
   "Control Center",
@@ -3611,5 +3611,5 @@
    ]
   }
  ],
- "at": "3 Jan, 12:17 AM"
+ "at": "3 Jan, 12:20 AM"
 }

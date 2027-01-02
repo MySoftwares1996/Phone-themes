@@ -1,10 +1,10 @@
 # Tests: what is open, what has passed
 
-**3 Jan, 12:17 AM** (India time). 454 of 461 tests have passed, 7 are open, and 6 of 6 points beside the list.
+**3 Jan, 12:20 AM** (India time). 454 of 461 tests have passed, 7 are open, and 6 of 6 points beside the list.
 
 How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINUE.md](CONTINUE.md). Results are written down with `python3 testing/status.py set <number> pass "words"`, not by hand.
 
-- Now: Nothing is running. The status bar patch passed on GitHub's phone (U1, U2, U4 to U7); it waits for the owner's yes to an APK
+- Now: Testing the status bar patch on GitHub's phone: U1, U2 and U4 to U9 (run with pending=true)
 - Test version: the code of this branch as it stands; the test version of the session before is gone with it: build your own (PLAN.md, "Begin")
 - APK and air update: newest APK: 1 January, 9:26 pm, https://github.com/MySoftwares1996/Phone-themes/actions/runs/53160908804/artifacts/18410821204 (not known whether the owner has installed it). Newest air update: 2 January, 7:49 pm (run 53309182046, b370e33): the wallpaper strip behind the status bar stands still while the App drawer and Settings slide; before it 7:23 pm (e4ccf09): the wallpaper itself behind the status bar on the App drawer and Settings (Behind the bar), and the colours of one's own photo; before it 4:50 pm (19d1d39): Backup and Restore; for that APK only
 
