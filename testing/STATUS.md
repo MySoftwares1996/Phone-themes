@@ -1,6 +1,6 @@
 # Tests: what is open, what has passed
 
-**2 Jan, 02:57 PM** (India time). 406 of 457 tests have passed, 51 are open, and 6 of 6 points beside the list.
+**2 Jan, 03:16 PM** (India time). 410 of 457 tests have passed, 47 are open, and 6 of 6 points beside the list.
 
 How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINUE.md](CONTINUE.md). Results are written down with `python3 testing/status.py set <number> pass "words"`, not by hand.
 
@@ -44,19 +44,16 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ⬜ Q23 | Notification Center: comes in one piece | `t_rec.py opening centres` | Never run on the newest version (passed on 30 Dec) |
 | ⬜ Q24 | Control Center: comes in one piece | `t_rec.py opening centres` | Never run on the newest version (passed on 30 Dec) |
 
-### 3. Home screen and search (9)
+### 3. Home screen and search (6)
 
 | | Test | Command | Last time |
 |---|---|---|---|
-| 🔁 G1 | Bottom icon 1: Phone | `lib.py dock` | The slow phone took the tap for a touch and hold: the app’s menu came. Changed since |
-| 🔁 G2 | Bottom icon 2: Messages | `lib.py dock` | As above |
-| 🔁 G3 | Bottom icon 3: Browser | `lib.py dock` | As above |
-| 🔁 G6 | The first result opens | `lib.py search` | Nothing had opened when the test looked |
+| ❌ G3 | Bottom icon 3: Browser | `lib.py dock` | Failed; see home.txt of the session that ran it. Before: As above |
 | ⬜ G12 | Remove from home screen | `lib.py menu` | Never run |
 | ⬜ G13 | Rest this app | `lib.py menu` | Never run |
 | ⬜ G14 | Stop resting | `lib.py menu` | Never run |
 | ⬜ G15 | A group of your own | `lib.py menu groups` | Never run |
-| 🔁 G19 | Two taps lock the phone | `lib.py twice` | Did not lock, not known why: the two taps may have come too far apart on the slow phone. Needs Android’s own lock on: `locksettings set-disabled false` |
+| ❌ G19 | Two taps lock the phone | `lib.py twice` | Failed; see home.txt of the session that ran it. Before: Did not lock, not known why: the two taps may have come too far apart on the slow phone. Needs Android’s own lock on: `locksettings set-disabled false` |
 
 ### 4. Widgets (4)
 
@@ -67,13 +64,12 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | 🔁 H23 | Photos widget: three photos chosen | `w1.py photos unhost` | "Adding your photos…" was still there when the test looked. It waits 110 s now. Needs the two galleries of `pillbox/` |
 | 🔁 H24 | Photos widget: swipe to the next photo | `w1.py photos unhost` | As above |
 
-### 5. App drawer and groups (4)
+### 5. App drawer and groups (3)
 
 | | Test | Command | Last time |
 |---|---|---|---|
 | ⬜ I1 | All apps in one list, A to Z | `start.py list` | Never run |
 | ⬜ I2 | An app opens out of the list | `start.py list` | Never run |
-| ⬜ I3 | A group opens | `lib.py groups` | Never run |
 | ⬜ I4 | A group gets a new name | `lib.py groups` | Never run |
 
 ### 6. Settings (5)
@@ -325,10 +321,13 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ Home screen, dock and search: 11 of 20</summary>
+<summary>✅ Home screen, dock and search: 14 of 20</summary>
 
+- ✅ G1 Bottom icon 1: Phone (2 Jan, 03:16 PM)
+- ✅ G2 Bottom icon 2: Messages (2 Jan, 03:16 PM)
 - ✅ G4 Bottom icon 4: Camera (31 Dec, 6:39 am)
 - ✅ G5 Search finds an app (31 Dec, 5:37 am)
+- ✅ G6 The first result opens (2 Jan, 03:16 PM)
 - ✅ G7 Search works out a sum (31 Dec, 5:39 am)
 - ✅ G8 Back leaves the search (31 Dec, 5:41 am)
 - ✅ G9 Search lies on frosted glass (31 Dec, 6:47 am)
@@ -378,8 +377,9 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ App drawer, groups and hidden apps: 10 of 14</summary>
+<summary>✅ App drawer, groups and hidden apps: 11 of 14</summary>
 
+- ✅ I3 A group opens (2 Jan, 03:16 PM)
 - ✅ I5 An app is hidden (31 Dec, 5:50 am)
 - ✅ I6 Hidden folder is locked (31 Dec, 5:52 am)
 - ✅ I7 It asks for the phone’s lock (31 Dec, 5:52 am)

@@ -1194,28 +1194,31 @@
      "id": "G1",
      "what": "Bottom icon 1: Phone",
      "how": "lib.py dock",
-     "state": "fixed",
+     "state": "pass",
      "note": "The slow phone took the tap for a touch and hold: the app’s menu came. Changed since",
      "area": "Home screen and search",
-     "line": "dock: Phone"
+     "line": "dock: Phone",
+     "at": "2 Jan, 03:16 PM"
     },
     {
      "id": "G2",
      "what": "Bottom icon 2: Messages",
      "how": "lib.py dock",
-     "state": "fixed",
+     "state": "pass",
      "note": "As above",
      "area": "Home screen and search",
-     "line": "dock: Messages"
+     "line": "dock: Messages",
+     "at": "2 Jan, 03:16 PM"
     },
     {
      "id": "G3",
      "what": "Bottom icon 3: Browser",
      "how": "lib.py dock",
-     "state": "fixed",
-     "note": "As above",
+     "state": "fail",
+     "note": "Failed; see home.txt of the session that ran it. Before: As above",
      "area": "Home screen and search",
-     "line": "dock: Browser"
+     "line": "dock: Browser",
+     "at": "2 Jan, 03:16 PM"
     },
     {
      "id": "G4",
@@ -1235,10 +1238,11 @@
      "id": "G6",
      "what": "The first result opens",
      "how": "lib.py search",
-     "state": "fixed",
+     "state": "pass",
      "note": "Nothing had opened when the test looked",
      "area": "Home screen and search",
-     "line": "the top hit opens"
+     "line": "the top hit opens",
+     "at": "2 Jan, 03:16 PM"
     },
     {
      "id": "G7",
@@ -1336,10 +1340,11 @@
      "id": "G19",
      "what": "Two taps lock the phone",
      "how": "lib.py twice",
-     "state": "fixed",
-     "note": "Did not lock, not known why: the two taps may have come too far apart on the slow phone. Needs Android’s own lock on: `locksettings set-disabled false`",
+     "state": "fail",
+     "note": "Failed; see home.txt of the session that ran it. Before: Did not lock, not known why: the two taps may have come too far apart on the slow phone. Needs Android’s own lock on: `locksettings set-disabled false`",
      "area": "Home screen and search",
-     "line": "two taps: the phone is locked"
+     "line": "two taps: the phone is locked",
+     "at": "2 Jan, 03:16 PM"
     },
     {
      "id": "G20",
@@ -1628,10 +1633,11 @@
      "id": "I3",
      "what": "A group opens",
      "how": "lib.py groups",
-     "state": "wait",
+     "state": "pass",
      "note": "Never run",
      "area": "App drawer and groups",
-     "line": "a group opens"
+     "line": "a group opens",
+     "at": "2 Jan, 03:16 PM"
     },
     {
      "id": "I4",
@@ -3520,5 +3526,5 @@
    ]
   }
  ],
- "at": "2 Jan, 02:57 PM"
+ "at": "2 Jan, 03:16 PM"
 }

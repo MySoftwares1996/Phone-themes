@@ -1,6 +1,10 @@
 # lib.py part…: dock, search, app menu, App Library with its groups, the locked "Hidden" folder, two taps to lock.
 from every import *
-def home(): go_home(); time.sleep(1.5); wait('Search apps and web',25); time.sleep(.6)
+def home():
+    # On the slow phone the search page may still be closing when the test looks: Home once more, and more time.
+    go_home(); time.sleep(1.5)
+    if not wait('Search apps and web',25): go_home(); time.sleep(3); wait('Search apps and web',45)
+    time.sleep(.6)
 def plainly():
     """Letters and display as they come: a test that was cut off may have left them large."""
     if sh('settings get system font_scale').strip() not in ('1.0','null','1') or 'Override' in sh('wm density'): sh('settings put system font_scale 1.0; wm density reset'); time.sleep(25)

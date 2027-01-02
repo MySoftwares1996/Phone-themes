@@ -149,6 +149,21 @@ describe('two taps on an empty place', () => {
     expect(mockAction).toHaveBeenCalledTimes(1);
   });
 
+  test('two quick taps lock also when a busy phone hands them over late; the time of the touch counts', () => {
+    const tap = page(true)!;
+    const touched = (t: number) => ({ nativeEvent: { pageX: 100, pageY: 100, timestamp: t } });
+    tap(touched(50_000));
+    // Handled 900 ms later, but touched 150 ms after the first.
+    jest.advanceTimersByTime(900);
+    tap(touched(50_150));
+    expect(mockAction.mock.calls).toEqual([['lockNow', 0]]);
+    // Touched far apart, handled at once: nothing.
+    mockAction.mockClear();
+    tap(touched(60_000));
+    tap(touched(61_000));
+    expect(mockAction).not.toHaveBeenCalled();
+  });
+
   test('do nothing until that is switched on', () => {
     expect(page(false)).toBeUndefined();
   });

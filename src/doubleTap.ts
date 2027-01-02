@@ -14,8 +14,10 @@ const NEAR = 60;
 let first = { at: 0, x: 0, y: 0 };
 
 function tap(e: GestureResponderEvent) {
-  const { pageX: x, pageY: y } = e.nativeEvent;
-  const now = Date.now();
+  const { pageX: x, pageY: y, timestamp } = e.nativeEvent;
+  // When the finger touched, not when this was handled: on a busy phone the handling comes late, and two quick taps
+  // would be two single ones.
+  const now = typeof timestamp === 'number' && timestamp > 0 ? timestamp : Date.now();
   const second = now - first.at < SOON && Math.hypot(x - first.x, y - first.y) < NEAR;
   // A third tap begins anew.
   first = { at: second ? 0 : now, x, y };
