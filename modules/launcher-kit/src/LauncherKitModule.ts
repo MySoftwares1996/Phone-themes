@@ -188,8 +188,6 @@ declare class LauncherKitModule extends NativeModule<{
   openCamera(): boolean;
   /** Android's picture chooser; the address of the launcher's own copy, or null when none was chosen. */
   pickLockPhotoAsync(): Promise<string | null>;
-  /** Backup and Restore: a key to the person's Google Drive (DriveAuth.kt). Missing before the APK after that of 1 January. */
-  driveTokenAsync?(ask: boolean): Promise<string | null>;
   /** The gallery apps on the phone. Missing in builds that know Android's file page only. */
   getPhotoAppsAsync?(): Promise<{ packageName: string; label: string }[]>;
   /** Photos out of one of them, or of Android's file page (''): the addresses of copies that last until the next time, none when nothing was chosen. */

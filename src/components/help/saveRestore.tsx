@@ -1,20 +1,21 @@
 import * as Updates from 'expo-updates';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { feel } from '../../design/feel';
 import { SoftPressable } from '../../design/SoftPressable';
 import { Text } from '../../design/systemFont';
+import { LauncherKit } from '../../../modules/launcher-kit';
 import { Native as Dialer } from '../../dialer/native';
 import { allowCalls, dialOf, loadEmergency } from '../../emergency';
 import { themed } from '../../pixel/md';
 import { useKept } from '../../settings/kept';
-import { AUTO_KEY, backUpToDrive, EVERY, EVERY_NAMES, fileName, KEEPS, LAST_KEY, readAuto, readLast, saveAuto, savedNow } from '../../support/autoBackup';
+import { AUTO_KEY, backUpToFolder, EVERY, EVERY_NAMES, fileName, KEEPS, LAST_KEY, readAuto, readLast, saveAuto, savedNow } from '../../support/autoBackup';
+import { listBackups, readBackup, type FolderFile } from '../../support/backupFolder';
 import { lastSaved, markSaved, partNames } from '../../support/backup';
-import { disconnectDrive, downloadBackup, driveAccount, driveBuiltIn, driveToken, FOLDER, listBackups, type DriveFile } from '../../support/drive';
 import { noted } from '../../support/errorLog';
 import { sources } from '../../support/backupSources';
-import { pickTextFile, saveTextFile } from '../../support/files';
+import { pickFolder, pickTextFile, saveTextFile } from '../../support/files';
 import {
   applyWholeBackup,
   makeWholeBackup,
@@ -44,8 +45,7 @@ const sizeOf = (text: string | number) => {
 
 type Step =
   | { at: 'start' }
-  | { at: 'drive' }
-  | { at: 'list'; files: DriveFile[] }
+  | { at: 'list'; files: FolderFile[] }
   | { at: 'choose'; file: WholeBackup; size: string; can: PartId[]; on: PartId[] }
   | { at: 'done'; back: PartId[]; not: PartId[] };
 
@@ -67,19 +67,13 @@ function Big({ label, onPress, busy }: { label: string; onPress: () => void; bus
   );
 }
 
-/** Settings → Backup and Restore: the whole app in one file, by itself into Google Drive, and the way back, part by part. */
+/** Settings → Backup and Restore: the whole app in one file, by itself into a folder of the person's, and the way back, part by part. */
 export function SaveRestore() {
   const [step, setStep] = useState<Step>({ at: 'start' });
   const [said, setSaid] = useState<{ title: string; detail: string; ok: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const auto = readAuto(useKept(AUTO_KEY));
   const last = readLast(useKept(LAST_KEY));
-  const [account, setAccount] = useState<string | null>(null);
-  const drive = driveBuiltIn();
-  const connected = drive && auto.drive;
-  useEffect(() => {
-    if (connected) driveAccount().then(setAccount).catch(noted('Backup'));
-  }, [connected]);
   // One thing at a time: a second tap while Android's or Google's own screen is coming up does nothing.
   const going = useRef(false);
   const once = async (what: () => Promise<void>, failed: string) => {
@@ -97,45 +91,38 @@ export function SaveRestore() {
     }
   };
 
-  /** Google's own page: the account, and whether the theme may keep its backups in Drive. */
-  const connect = () =>
+  /** The folder for the automatic backups, picked once; Android keeps the app's right to it. */
+  const chooseFolder = async () => {
+    const f = await pickFolder(!auto.folder);
+    if (!f) return null;
+    saveAuto({ folder: f.uri, place: f.name });
+    return f.uri;
+  };
+  const changeFolder = () =>
     once(async () => {
       setSaid(null);
-      if (!(await driveToken(true))) {
-        setSaid({ title: 'Google Drive is not connected', detail: 'Google did not give its yes. Try again, or check that this phone has a Google account.', ok: false });
-        return;
-      }
-      saveAuto({ drive: true });
-      setAccount(await driveAccount());
-      feel('done');
-    }, 'Could not connect Google Drive');
-
-  const disconnect = () =>
-    once(async () => {
-      await disconnectDrive();
-      saveAuto({ drive: false, on: false });
-      setAccount(null);
-      setStep({ at: 'start' });
-      setSaid({ title: 'Google Drive disconnected', detail: 'The backups already there stay in your Drive.', ok: true });
-    }, 'Could not disconnect');
+      await chooseFolder();
+    }, 'Could not use that folder');
 
   const switchAuto = (on: boolean) => {
-    if (on && !connected) return void connect().then(() => readAuto().drive && saveAuto({ on: true }));
-    saveAuto({ on });
+    if (!on) return saveAuto({ on: false });
+    if (auto.folder) return saveAuto({ on: true });
+    void once(async () => {
+      if (await chooseFolder()) saveAuto({ on: true });
+    }, 'Could not use that folder');
   };
 
-  /** To Drive when it is connected; else into a folder the person picks. */
+  /** Into the backup folder; the first time Android asks which one that is. */
   const backUpNow = () =>
     once(async () => {
       setSaid(null);
-      if (connected) {
-        const done = await backUpToDrive();
-        await savedNow();
-        feel('done');
-        setSaid({ title: 'Backed up', detail: `${done.name} (${sizeOf(done.size)})\nin Google Drive, ${FOLDER}`, ok: true });
-        return;
-      }
-      await toFolder();
+      const folder = auto.folder ?? (await chooseFolder());
+      if (!folder) return;
+      const done = await backUpToFolder(folder);
+      await savedNow();
+      feel('done');
+      const left = done.left ? `\nLeft out, as it is damaged: ${partNames(done.left)}` : '';
+      setSaid({ title: 'Backed up', detail: `${done.name} (${sizeOf(done.size)})\nin ${readAuto().place ?? 'your folder'}${left}`, ok: !done.left });
     }, 'Could not back up');
 
   const toFolder = async () => {
@@ -181,22 +168,30 @@ export function SaveRestore() {
       if (text != null) choose(text);
     }, 'Could not open that file');
 
-  const fromDrive = () =>
+  const fromFolder = () =>
     once(async () => {
       setSaid(null);
-      if (!(await driveToken(true))) {
-        setSaid({ title: 'Google Drive is not connected', detail: 'Connect it first, under Save to.', ok: false });
-        return;
-      }
-      saveAuto({ drive: true });
-      setStep({ at: 'list', files: await listBackups() });
-    }, 'Could not reach Google Drive');
+      const folder = auto.folder ?? (await chooseFolder());
+      if (folder) setStep({ at: 'list', files: listBackups(folder) });
+    }, 'Could not open the backup folder');
 
-  const pickFromDrive = (f: DriveFile) =>
+  const pickFromFolder = (f: FolderFile) =>
     once(async () => {
       setSaid(null);
-      choose(await downloadBackup(f.id));
+      choose(await readBackup(f.uri));
     }, 'Could not load that backup');
+
+  /** Android's (or Google's) own backup page; Android's Settings where neither is there. */
+  const androidBackup = () => {
+    for (const action of ['com.google.android.gms.backup.ACTION_BACKUP_SETTINGS', 'android.settings.SETTINGS']) {
+      try {
+        LauncherKit?.startScreen?.(action, null, null, 0);
+        return;
+      } catch {
+        // The next one.
+      }
+    }
+  };
 
   const restore = (file: WholeBackup, can: PartId[], on: PartId[]) =>
     once(async () => {
@@ -281,46 +276,25 @@ export function SaveRestore() {
     return (
       <>
         {note}
-        <Heading>Your backups in Google Drive</Heading>
+        <Heading>{`Your backups in ${auto.place ?? 'your folder'}`}</Heading>
         <Card icons>
           {step.files.length ? (
             step.files.map((f) => (
               <Row
-                key={f.id}
+                key={f.uri}
                 title="Phone Themes backup"
                 subtitle={`${dayOf(f.at)}, ${timeOf(f.at)}`}
                 value={sizeOf(f.size)}
-                icon="logo-google"
-                tint={TINTS.blue}
-                onPress={() => pickFromDrive(f)}
+                icon="document-text"
+                tint={TINTS.yellow}
+                onPress={() => pickFromFolder(f)}
               />
             ))
           ) : (
-            <Row title="No backups in Drive yet" subtitle="Back up now, or switch on Automatic backup" icon="cloud-outline" tint={TINTS.grey} />
+            <Row title="No backups in this folder yet" subtitle="Back up now, or switch on Automatic backup" icon="folder-open" tint={TINTS.grey} />
           )}
         </Card>
         <Footer>Tap one: then you choose which parts come back.</Footer>
-        <Row title="Back" icon="chevron-back" tint={TINTS.grey} onPress={() => setStep({ at: 'start' })} />
-      </>
-    );
-  }
-
-  if (step.at === 'drive') {
-    return (
-      <>
-        {note}
-        <Heading>Google Drive</Heading>
-        <Card icons>
-          {connected ? (
-            <Row title="Google Drive" subtitle={account ?? 'Connected'} value="Connected" icon="logo-google" tint={TINTS.green} />
-          ) : (
-            <Row title="Connect Google Drive" subtitle="With the Google account of this phone" icon="logo-google" tint={TINTS.blue} onPress={connect} chevron />
-          )}
-          <Row title="Folder" value={FOLDER} icon="folder" tint={TINTS.yellow} />
-          <SwitchRow title="Only on Wi-Fi" subtitle="Automatic backups wait for Wi-Fi" icon="wifi" tint={TINTS.cyan} value={auto.wifi} onValueChange={(wifi) => saveAuto({ wifi })} />
-          {connected && <Row title="Disconnect" icon="log-out" tint={TINTS.red} danger onPress={disconnect} />}
-        </Card>
-        <Footer>Backups go straight into your Drive, also if this phone is lost. The theme sees only its own folder, nothing else in your Drive.</Footer>
         <Row title="Back" icon="chevron-back" tint={TINTS.grey} onPress={() => setStep({ at: 'start' })} />
       </>
     );
@@ -332,39 +306,38 @@ export function SaveRestore() {
       {note}
       <Heading>Status</Heading>
       <Card icons>
-        <SwitchRow
-          title="Automatic backup"
-          subtitle={drive ? 'A new backup file by itself' : 'Comes with the next APK'}
-          icon="sync"
-          tint={TINTS.green}
-          value={auto.on && connected}
-          onValueChange={drive ? switchAuto : () => setSaid({ title: 'Comes with the next APK', detail: 'Google Drive and automatic backups need the next APK. Until then, use Save a copy.', ok: false })}
-        />
-        <Row
-          title="Save to"
-          value={drive ? (connected ? 'Google Drive' : 'Not connected') : 'Next APK'}
-          icon="logo-google"
-          tint={TINTS.blue}
-          chevron={drive}
-          onPress={drive ? () => setStep({ at: 'drive' }) : undefined}
-        />
+        <SwitchRow title="Automatic backup" subtitle="A new backup file by itself" icon="sync" tint={TINTS.green} value={auto.on && !!auto.folder} onValueChange={switchAuto} />
+        <Row title="Save to" value={auto.place ?? 'Choose a folder'} icon="folder" tint={TINTS.yellow} chevron onPress={changeFolder} />
         <Choice title="Keep last" icon="layers" tint={TINTS.violet} options={KEEPS} value={auto.keep} name={(n) => `${n} backups`} onChange={(keep) => saveAuto({ keep })} />
         <Choice title="Back up" icon="time" tint={TINTS.orange} options={EVERY} value={auto.every} name={(e) => EVERY_NAMES[e]} onChange={(every) => saveAuto({ every })} />
         <Row title="Latest file" subtitle={latest ? latest.name : 'None yet'} icon="document-text" tint={TINTS.grey} />
         <Row title="Last backup" value={lastSaved() ? `${dayOf(lastSaved())}, ${timeOf(lastSaved())}` : 'Never'} icon="checkmark-circle" tint={TINTS.teal} />
       </Card>
-      <Footer>{`Each backup is a new file. Only the newest ${auto.keep} are kept; older ones are deleted by themselves.${auto.every === 'change' ? ' Changes made within a minute go into one file.' : ''}`}</Footer>
+      <Footer>{`You pick the folder once. Each backup is a new file there; only the newest ${auto.keep} stay.${auto.every === 'change' ? ' Changes made within a minute go into one file.' : ''}`}</Footer>
+
+      <Heading>Google account</Heading>
+      <Card icons>
+        <Row
+          title="Android's Google backup"
+          subtitle="Android copies the theme's settings to your Google account by itself. They come back when the app is installed again."
+          value="On"
+          icon="logo-google"
+          tint={TINTS.blue}
+        />
+        <Row title="Open Android's backup settings" icon="open-outline" tint={TINTS.blue} chevron onPress={androidBackup} />
+      </Card>
+      <Footer>{"It runs when Android's own backup is switched on, usually at night, on Wi-Fi and charging. It brings everything back at once, not part by part."}</Footer>
 
       <Heading>Back up</Heading>
       <Card icons>
-        <Row title={busy ? 'Backing up…' : 'Back up now'} subtitle={connected ? 'Into Google Drive' : 'Into a folder you choose'} value={`${PARTS.length} parts`} icon="cloud-upload" tint={TINTS.blue} onPress={backUpNow} />
-        <Row title="Save a copy…" subtitle="To any folder, or Google Drive" icon="download" tint={TINTS.blue} onPress={saveCopy} chevron />
-        {Dialer.canShareBackup() && <Row title="Share backup…" subtitle="WhatsApp, Gmail, Nearby Share…" icon="share-social" tint={TINTS.blue} onPress={share} chevron />}
+        <Row title={busy ? 'Backing up…' : 'Back up now'} subtitle={auto.place ? `Into ${auto.place}` : 'Into a folder you choose'} value={`${PARTS.length} parts`} icon="cloud-upload" tint={TINTS.blue} onPress={backUpNow} />
+        <Row title="Save a copy…" subtitle="To another folder" icon="download" tint={TINTS.blue} onPress={saveCopy} chevron />
+        {Dialer.canShareBackup() && <Row title="Share backup…" subtitle="Save to Drive, WhatsApp, Gmail…" icon="share-social" tint={TINTS.blue} onPress={share} chevron />}
       </Card>
 
       <Heading>Restore</Heading>
       <Card icons>
-        {drive && <Row title="Restore from Google Drive…" subtitle="Pick one of your backups" icon="logo-google" tint={TINTS.green} onPress={fromDrive} chevron />}
+        <Row title="Restore from your folder…" subtitle="Pick one of your backups" icon="folder-open" tint={TINTS.green} onPress={fromFolder} chevron />
         <Row title="Restore from file…" subtitle="From a backup file" icon="arrow-undo" tint={TINTS.green} onPress={open} chevron />
       </Card>
 

@@ -1,24 +1,63 @@
-// Automatic backup into Google Drive: when one is due, the file's name, and the calls to Drive (a stand-in for Google's
-// server) with "Keep last".
-import { LauncherKit } from '../modules/launcher-kit';
+// Automatic backup into a folder of the person's: when one is due, the file's name, and "Keep last" in the folder (a
+// stand-in for Android's folder).
 import { due, fileName, readAuto, type AutoBackup } from '../src/support/autoBackup';
-import { driveBuiltIn, keepNewest, listBackups, uploadBackup } from '../src/support/drive';
+import { keepNewest, listBackups, writeBackup } from '../src/support/backupFolder';
 
 jest.mock('../modules/launcher-kit', () => {
   const store = new Map<string, string>();
   return {
     LauncherKit: {
-      store,
       addListener: () => ({ remove: () => {} }),
       getSetting: (k: string) => store.get(k) ?? null,
       setSetting: (k: string, v: string) => void store.set(k, v),
-      driveTokenAsync: async () => 'key-1',
     },
   };
 });
 jest.mock('expo', () => ({ requireOptionalNativeModule: () => null }));
 
-const ON: AutoBackup = { on: true, drive: true, every: 'day', keep: 10, wifi: true };
+// A folder as Android gives it: files by address, made and deleted.
+const mockDisk = new Map<string, { name: string; text: string }>();
+jest.mock('expo-file-system', () => {
+  class File {
+    uri: string;
+    constructor(u: string) {
+      this.uri = u;
+    }
+    get name() {
+      return mockDisk.get(this.uri)!.name;
+    }
+    get size() {
+      return mockDisk.get(this.uri)!.text.length;
+    }
+    modificationTime = 0;
+    write(text: string) {
+      mockDisk.get(this.uri)!.text = text;
+    }
+    async text() {
+      return mockDisk.get(this.uri)!.text;
+    }
+    delete() {
+      mockDisk.delete(this.uri);
+    }
+  }
+  class Directory {
+    uri: string;
+    constructor(u: string) {
+      this.uri = u;
+    }
+    list() {
+      return [...mockDisk.keys()].filter((u) => u.startsWith(this.uri + '/')).map((u) => new File(u));
+    }
+    createFile(name: string) {
+      const uri = `${this.uri}/${name}`;
+      mockDisk.set(uri, { name, text: '' });
+      return new File(uri);
+    }
+  }
+  return { File, Directory, Paths: {} };
+});
+
+const ON: AutoBackup = { on: true, every: 'day', keep: 10, folder: 'content://tree/Documents', place: 'Documents' };
 const H = 60 * 60 * 1000;
 const at = (ms: number) => ({ at: new Date(ms).toISOString(), name: 'x', size: 1 });
 
@@ -35,47 +74,26 @@ test('when a backup is due', () => {
   expect(due({ ...ON, every: 'change' }, at(now - H), now, now - 61_000)).toBe(true);
   expect(due({ ...ON, every: 'hand' }, null, now, now - H)).toBe(false);
   expect(due({ ...ON, on: false }, null, now, null)).toBe(false);
-  expect(due({ ...ON, drive: false }, null, now, null)).toBe(false);
+  // No folder picked yet: nowhere to put it.
+  expect(due({ ...ON, folder: null }, null, now, null)).toBe(false);
 });
 
 test('its settings, also from a damaged text', () => {
-  expect(readAuto('{broken')).toEqual({ on: false, drive: false, every: 'day', keep: 10, wifi: true });
-  expect(readAuto(JSON.stringify({ on: true, drive: true, every: 'week', keep: 20, wifi: false }))).toEqual({ on: true, drive: true, every: 'week', keep: 20, wifi: false });
-  expect(readAuto(JSON.stringify({ every: 'hourly', keep: 7 }))).toMatchObject({ every: 'day', keep: 10 });
+  expect(readAuto('{broken')).toEqual({ on: false, every: 'day', keep: 10, folder: null, place: null });
+  expect(readAuto(JSON.stringify(ON))).toEqual(ON);
+  expect(readAuto(JSON.stringify({ every: 'hourly', keep: 7, folder: '' }))).toMatchObject({ every: 'day', keep: 10, folder: null });
 });
 
 test('the name sorts by time', () => {
   expect(fileName(new Date(2027, 0, 2, 16, 5))).toBe('Phone Themes backup 2027-01-02 1605.json');
 });
 
-test('Drive: a folder of its own, a new file, and only the newest kept', async () => {
-  expect(driveBuiltIn()).toBe(true);
-  const files: { id: string; name: string; createdTime: string; parents: string[] }[] = [];
-  const deleted: string[] = [];
-  let n = 0;
-  global.fetch = jest.fn(async (url: string, init?: RequestInit) => {
-    expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer key-1');
-    const ok = (o: unknown) => ({ ok: true, status: 200, json: async () => o, text: async () => JSON.stringify(o) });
-    if (init?.method === 'DELETE') {
-      deleted.push(url.split('/files/')[1]!);
-      return ok({});
-    }
-    if (url.includes('/upload/')) {
-      const meta = JSON.parse(String(init?.body).split('\r\n\r\n')[1]!.split('\r\n')[0]!);
-      const f = { id: `f${++n}`, name: meta.name, createdTime: new Date(2027, 0, n).toISOString(), parents: meta.parents };
-      files.push(f);
-      return ok(f);
-    }
-    if (init?.method === 'POST') return ok({ id: 'folder-1' });
-    const q = decodeURIComponent(url.split('q=')[1]!.split('&')[0]!);
-    if (q.includes('application/vnd.google-apps.folder')) return ok({ files: [] });
-    return ok({ files: [...files].reverse() });
-  }) as unknown as typeof fetch;
-
-  for (let i = 0; i < 4; i++) await uploadBackup(`Phone Themes backup ${i}.json`, '{}');
-  expect(files.every((f) => f.parents[0] === 'folder-1')).toBe(true);
-  expect((await listBackups()).map((f) => f.id)).toEqual(['f4', 'f3', 'f2', 'f1']);
-  expect(await keepNewest(2)).toBe(2);
-  expect(deleted).toEqual(['f2', 'f1']);
-  expect((LauncherKit as unknown as { store: Map<string, string> }).store.size).toBe(0);
+test('the folder: new files, newest first, only the newest kept, other files left alone', () => {
+  const folder = ON.folder!;
+  mockDisk.set(`${folder}/notes.txt`, { name: 'notes.txt', text: 'mine' });
+  for (let d = 1; d <= 4; d++) writeBackup(folder, fileName(new Date(2027, 0, d, 9, 30)), `{"day":${d}}`);
+  expect(listBackups(folder).map((f) => f.name)).toEqual([4, 3, 2, 1].map((d) => `Phone Themes backup 2027-01-0${d} 0930.json`));
+  expect(keepNewest(folder, 2)).toBe(2);
+  expect(listBackups(folder).map((f) => f.name)).toEqual(['Phone Themes backup 2027-01-04 0930.json', 'Phone Themes backup 2027-01-03 0930.json']);
+  expect(mockDisk.has(`${folder}/notes.txt`)).toBe(true);
 });

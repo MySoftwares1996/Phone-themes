@@ -1,0 +1,32 @@
+diff --git a/modules/dialer/android/src/main/java/com/mysoftwares/dialer/bridge/DialerBridge.kt b/modules/dialer/android/src/main/java/com/mysoftwares/dialer/bridge/DialerBridge.kt
+index 442c5f9..9b7faae 100644
+--- a/modules/dialer/android/src/main/java/com/mysoftwares/dialer/bridge/DialerBridge.kt
++++ b/modules/dialer/android/src/main/java/com/mysoftwares/dialer/bridge/DialerBridge.kt
+@@ -454,6 +454,15 @@ class DialerBridge(private val rc: Context, private val activity: () -> Activity
+         share(fileUri(f), "text/csv"); true
+     }
+ 
++    /** The theme's Backup and Restore: its file, to WhatsApp, Gmail, Nearby Share… The name is made safe for a file. */
++    fun shareBackup(name: String, text: String, promise: Promise) = io(promise) {
++        val safe = name.replace(Regex("[^A-Za-z0-9 ._-]"), "_").take(80).ifBlank { "Phone Themes backup.json" }
++        val dir = File(rc.cacheDir, "exports").apply { mkdirs() }
++        dir.listFiles()?.filter { it.name.startsWith("Phone Themes backup") }?.forEach { it.delete() }
++        val f = File(dir, safe).apply { writeText(text) }
++        share(fileUri(f), "application/json"); true
++    }
++
+     fun openSoundSettings(promise: Promise) = sync(promise) { start(Intent(Settings.ACTION_SOUND_SETTINGS)); true }
+     /** Opens one of a fixed set of system screens that affect call quality. */
+     fun openSystemScreen(kind: String, promise: Promise) = sync(promise) {
+diff --git a/modules/dialer/android/src/main/java/com/mysoftwares/dialer/bridge/DialerModule.kt b/modules/dialer/android/src/main/java/com/mysoftwares/dialer/bridge/DialerModule.kt
+index a44791c..75d3434 100644
+--- a/modules/dialer/android/src/main/java/com/mysoftwares/dialer/bridge/DialerModule.kt
++++ b/modules/dialer/android/src/main/java/com/mysoftwares/dialer/bridge/DialerModule.kt
+@@ -114,6 +114,7 @@ class DialerModule : Module() {
+         AsyncFunction("deleteCallLog") { idsJson: String, promise: ExpoPromise -> bridge.deleteCallLog(idsJson, promise.bridged()) }
+         AsyncFunction("shareText") { text: String, promise: ExpoPromise -> bridge.shareText(text, promise.bridged()) }
+         AsyncFunction("shareCsv") { csv: String, promise: ExpoPromise -> bridge.shareCsv(csv, promise.bridged()) }
++        AsyncFunction("shareBackup") { name: String, text: String, promise: ExpoPromise -> bridge.shareBackup(name, text, promise.bridged()) }
+         AsyncFunction("openSoundSettings") { promise: ExpoPromise -> bridge.openSoundSettings(promise.bridged()) }
+         AsyncFunction("openSystemScreen") { kind: String, promise: ExpoPromise -> bridge.openSystemScreen(kind, promise.bridged()) }
+         AsyncFunction("openAppSettings") { promise: ExpoPromise -> bridge.openAppSettings(promise.bridged()) }

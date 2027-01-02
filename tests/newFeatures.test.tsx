@@ -31,6 +31,15 @@ jest.mock('../src/support/files', () => ({
     return { folder: 'Documents' };
   },
   pickTextFile: async () => mockPicked,
+  pickFolder: async () => ({ uri: 'content://tree/Documents', name: 'Documents' }),
+}));
+// The backup folder picked once: what goes into it is kept here.
+jest.mock('../src/support/backupFolder', () => ({
+  NAME_START: 'Phone Themes backup',
+  writeBackup: (_folder: string, name: string, text: string) => void mockSaved.push({ name, text }),
+  listBackups: () => [],
+  keepNewest: () => 0,
+  readBackup: async () => '',
 }));
 jest.mock('expo-updates', () => ({ reloadAsync: () => mockReload() }));
 jest.mock('expo-intent-launcher', () => ({

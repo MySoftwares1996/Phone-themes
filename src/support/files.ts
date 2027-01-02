@@ -1,7 +1,7 @@
 import { Directory, File } from 'expo-file-system';
 
 /** A tree address ends in "primary%3ADocuments": the folder's own name is the last part of it. */
-function folderName(uri: string) {
+export function folderName(uri: string) {
   try {
     return decodeURIComponent(uri.replace(/\/+$/, '')).split(/[/:]/).filter(Boolean).pop() ?? 'your folder';
   } catch {
@@ -26,6 +26,17 @@ export async function saveTextFile(name: string, text: string, first = false): P
   }
   folder.createFile(name, 'application/json').write(text);
   return { folder: folderName(folder.uri) };
+}
+
+/** Android asks for a folder, to keep: its address, which the app may write into also later. Null when the person backed out. */
+export async function pickFolder(first = false): Promise<{ uri: string; name: string } | null> {
+  try {
+    const d = await Directory.pickDirectoryAsync(first ? DOCUMENTS : undefined);
+    return { uri: d.uri, name: folderName(d.uri) };
+  } catch (e) {
+    if (/cancel/i.test(String((e as Error)?.message ?? e))) return null;
+    throw e;
+  }
 }
 
 /** Android's own file picker; the chosen file's text, or null when nothing was chosen. */
