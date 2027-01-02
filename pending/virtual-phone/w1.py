@@ -115,7 +115,11 @@ def layout():
     return [(w['id'],w['type'],w.get('size'),w.get('step'),w.get('page',0)) for w in l]
 def edit():
     """Its menu, both ways of a new size, moved, taken away, and put back by Undo; Cancel puts all of it back."""
-    b=Sheet('w-edit',12); go_home(); time.sleep(2); l0=layout(); print(l0); editing(); l0=l0 or layout(); b.add(still(6),'edit mode'); ns=names(); e=[n for n in ns if n.name.startswith('Edit ') and n.name.endswith(' widget')]; print([n.name for n in e]); w=e[0]
+    b=Sheet('w-edit',12); go_home(); time.sleep(2); l0=layout(); print(l0); editing()
+    if not l0:
+        # A new phone saves its first widgets only once they are edited: Done once, so that Cancel has them to go back to.
+        press('Done'); time.sleep(2.5); l0=layout(); print('saved first',l0); editing()
+    b.add(still(6),'edit mode'); ns=names(); e=[n for n in ns if n.name.startswith('Edit ') and n.name.endswith(' widget')]; print([n.name for n in e]); w=e[0]
     R.tap(w.x,w.y); wait('Remove widget',25); time.sleep(.5); b.add(still(6),w.name); m=[(n.name,n.flags) for n in names() if n.can and n.name]; print(m); says(all(any(x==n for n,_ in m) for x in ('Move earlier','Move later','Remove widget')),'the menu of a widget',[n for n,_ in m])
     for name in ('Half','Full','Low','Short','Tall','Normal'):
         n=find(name); 

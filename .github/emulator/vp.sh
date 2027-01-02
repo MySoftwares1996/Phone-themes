@@ -53,7 +53,7 @@ $A shell "settings put global verifier_verify_adb_installs 0; settings put globa
 for f in pillbox/pillbox pillbox/alarmclock pillbox/gallery pillbox/gallery2 pillbox/quietbox pillbox/calculator films/films; do [ -f $f.apk ] && $A install --no-incremental -r -g $f.apk 2>&1 | tail -1; done
 case $part in vpfilm*) ;; *) $A shell pm disable-user --user 0 com.example.films > /dev/null 2>&1;; esac
 $A push eyes/eyes.dex /data/local/tmp/eyes.dex | tail -1; $A install --no-incremental -r -g test.apk 2>&1 | tail -1
-$A shell "wm size 1080x2374; wm density 480; cmd overlay enable com.android.internal.display.cutout.emulation.hole; settings put secure screensaver_enabled 0; cmd role add-role-holder android.app.role.HOME com.phonethemes.launcher; dumpsys deviceidle whitelist +com.phonethemes.launcher >/dev/null; locksettings set-disabled false; settings put secure stylus_handwriting_enabled 0; settings put secure stylus_handwriting_onboarding_shown 1"
+$A shell "wm size 1080x2374; wm density 480; cmd overlay enable com.android.internal.display.cutout.emulation.hole; settings put secure screensaver_enabled 0; cmd role add-role-holder android.app.role.HOME com.phonethemes.launcher; dumpsys deviceidle whitelist +com.phonethemes.launcher >/dev/null; locksettings set-disabled false; appops set com.phonethemes.launcher WRITE_SETTINGS allow; settings put secure stylus_handwriting_enabled 0; settings put secure stylus_handwriting_onboarding_shown 1"
 bash fit.sh 5554 test.apk > "$OUT/fit.txt" 2>&1; sleep 30
 $A shell "input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; input keyevent KEYCODE_HOME"; sleep 10
 timeout 600 python3 -u settle.py > "$OUT/settle.txt" 2>&1
