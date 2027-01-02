@@ -137,6 +137,9 @@ export const Native = {
   deleteCallLog: (ids: number[]) => yes(N.deleteCallLog(JSON.stringify(ids))),
   shareText: (t: string) => N.shareText(t) as Promise<boolean>,
   shareCsv: (csv: string) => N.shareCsv(csv) as Promise<boolean>,
+  /** The theme's backup file to another app (from the APK after that of 1 January). */
+  canShareBackup: () => typeof N?.shareBackup === 'function',
+  shareBackup: (name: string, text: string) => N.shareBackup(name, text) as Promise<boolean>,
   openSoundSettings: () => N.openSoundSettings() as Promise<boolean>,
   openSystemScreen: (kind: 'mobile' | 'bluetooth' | 'sound' | 'wireless') => N.openSystemScreen(kind) as Promise<boolean>,
   openAppSettings: () => N.openAppSettings() as Promise<boolean>,

@@ -50,6 +50,7 @@ import { reach, useReachGoes, useReachOpen } from './src/reach';
 import { front } from './src/dialer/native';
 import { front as messagesInFront } from './src/messages/native';
 import { steps } from './src/controlcenter/useStepBack';
+import { useAutoBackup } from './src/hooks/useAutoBackup';
 import { LauncherSettingsProvider, useLauncherSettings } from './src/settings/LauncherSettings';
 import { isWorkTime, useNow, useScenery } from './src/scenery';
 import { glowOf, PHOTO_GLOW } from './src/wallpaper/wallpapers';
@@ -78,6 +79,7 @@ function HomeScreen() {
   const shownApps = useMemo(() => apps.filter((a) => !settings.hidden.includes(a.packageName)), [apps, settings.hidden]);
   const hiddenApps = useMemo(() => (settings.hiddenFolder ? apps.filter((a) => settings.hidden.includes(a.packageName)) : []), [apps, settings.hidden, settings.hiddenFolder]);
   const updates = useOtaUpdates();
+  useAutoBackup();
   const [helpOpen, setHelpOpen] = useState(false);
   const openHelp = useCallback(() => setHelpOpen(true), []);
   /** A page of Settings asked for from outside: a new object each time. */

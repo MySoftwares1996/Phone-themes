@@ -130,7 +130,7 @@ test('HC-02: restoring a card that is on asks for the permission before restarti
       <ConfirmDialog />
     </>,
   );
-  await pressRow(r, 'Restore');
+  await pressRow(r, 'Restore from file…');
   expect(request).not.toHaveBeenCalled();
   await pressGo(r, /^Restore \d+ of \d+$/);
   expect(request).toHaveBeenCalledWith(PermissionsAndroid.PERMISSIONS.CALL_PHONE);
@@ -204,7 +204,7 @@ test('HC-07: a damaged part is left out, named, and left alone by a restore', as
 
   store.set('weightLog', '{broken');
   const r = await show(<SaveRestore />);
-  await press(r, 'Back up now');
+  await pressRow(r, 'Back up now');
   expect(words(r)).toContain('Left out, as it is damaged: weight log');
 });
 

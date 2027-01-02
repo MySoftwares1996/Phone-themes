@@ -194,19 +194,19 @@ test('Backup and Restore lets a person choose before it replaces anything, and a
       <ConfirmDialog />
     </>,
   );
-  await act(async () => r.root.findAll((n) => typeof n.props?.onPress === 'function' && n.props.accessibilityLabel === 'Back up now')[0].props.onPress());
-  expect(mockSaved[0].name).toMatch(/^Phone Themes backup \d{4}-\d{2}-\d{2}\.json$/);
+  await pressRow(r, 'Back up now');
+  expect(mockSaved[0].name).toMatch(/^Phone Themes backup \d{4}-\d{2}-\d{2} \d{4}\.json$/);
   expect(words(r)).toContain('Documents');
   expect(store.get('lastSaved')).toBeTruthy();
 
   store.set('note:n1', JSON.stringify('changed'));
   mockPicked = 'rubbish';
-  await pressRow(r, 'Restore');
+  await pressRow(r, 'Restore from file…');
   expect(words(r)).toContain('That file cannot be used');
   expect(store.get('note:n1')).toBe(JSON.stringify('changed'));
 
   mockPicked = mockSaved[0].text;
-  await pressRow(r, 'Restore');
+  await pressRow(r, 'Restore from file…');
   expect(words(r)).toContain('Choose what comes back');
   expect(store.get('note:n1')).toBe(JSON.stringify('changed'));
   await act(async () => r.root.findAll((n) => typeof n.props?.onPress === 'function' && /^Restore \d+ of \d+$/.test(String(n.props.accessibilityLabel ?? '')))[0].props.onPress());
