@@ -18,6 +18,24 @@ declare -A PARTS_OF=(
   [vpfilms]="s-land:t_land.py:hint,pause,forget"
   [vpdec]="v-dec:t_dec.py:swipe,light v6-copy:t_copy.py:lean,copy,both,clean"
   [vprandom]="u1-random:stress.py:11,15 u2-random:stress.py:22,15"
+  # One check each, so that all that are open run at once, each on its own phone (owner's wish, 2 Jan).
+  [vplock]="d8-lock:start.py:lockcheck"
+  [vpbank]="d10-bank:start.py:bank"
+  [vpwedit]="h21-edit:w1.py:edit"
+  [vpwphotos]="h23-photos:w1.py:photos,unhost"
+  [vpgroups]="i4-groups:lib.py:groups"
+  [vprecorder]="k-side:t_side.py:setup,start,record,centre_stop,clean"
+  [vpccmine]="m-mine:cc2.py:mine"
+  [vpccrec]="m-record:cc2.py:record"
+  [vpfilmpause]="s8-pause:t_land.py:pause"
+  [vprandoma]="u1-random:stress.py:11,15"
+  [vprandomb]="u2-random:stress.py:22,15"
+  [vplight]="v3-light:t_dec.py:light"
+  [vpover]="z1-over:t_phone.py:overlist"
+  [vpwall]="z2-wall:wall.py:mended"
+  [vpevery]="z3-every:every.py:r"
+  [vpsmall]="z5-small:small.py:"
+  [vplarge]="z6-large:dark.py:large"
 )
 part=$(printf '%s' "$ONLY" | tr ' ' '\n' | grep -m1 '^vp')
 list=${PARTS_OF[$part]:-}; [ -n "$list" ] || { say "FAIL  no such group: $part (there are: ${!PARTS_OF[*]})"; exit 1; }
@@ -33,7 +51,7 @@ A="adb -s $ANDROID_SERIAL"; cp "$P/${APK:-app.apk}" test.apk
 $A root > /dev/null; sleep 3
 $A shell "settings put global verifier_verify_adb_installs 0; settings put global package_verifier_enable 0; settings put global hide_error_dialogs 1; dumpsys battery set ac 1; dumpsys battery set status 3; for p in $(tr ' ' '\n' < heavy.txt | grep -vE 'permission|nexuslauncher|chrome' | tr '\n' ' '); do pm disable-user --user 0 \$p >/dev/null 2>&1; done"
 for f in pillbox/pillbox pillbox/alarmclock pillbox/gallery pillbox/gallery2 pillbox/quietbox pillbox/calculator films/films; do [ -f $f.apk ] && $A install --no-incremental -r -g $f.apk 2>&1 | tail -1; done
-[ "$part" = vpfilms ] || $A shell pm disable-user --user 0 com.example.films > /dev/null 2>&1
+case $part in vpfilm*) ;; *) $A shell pm disable-user --user 0 com.example.films > /dev/null 2>&1;; esac
 $A push eyes/eyes.dex /data/local/tmp/eyes.dex | tail -1; $A install --no-incremental -r -g test.apk 2>&1 | tail -1
 $A shell "wm size 1080x2374; wm density 480; cmd overlay enable com.android.internal.display.cutout.emulation.hole; settings put secure screensaver_enabled 0; cmd role add-role-holder android.app.role.HOME com.phonethemes.launcher; dumpsys deviceidle whitelist +com.phonethemes.launcher >/dev/null; locksettings set-disabled false"
 bash fit.sh 5554 test.apk > "$OUT/fit.txt" 2>&1; sleep 30
