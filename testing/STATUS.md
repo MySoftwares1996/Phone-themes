@@ -1,6 +1,6 @@
 # Tests: what is open, what has passed
 
-**2 Jan, 01:34 PM** (India time). 405 of 457 tests have passed, 52 are open, and 6 of 6 points beside the list.
+**2 Jan, 02:57 PM** (India time). 406 of 457 tests have passed, 51 are open, and 6 of 6 points beside the list.
 
 How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINUE.md](CONTINUE.md). Results are written down with `python3 testing/status.py set <number> pass "words"`, not by hand.
 
@@ -19,13 +19,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 
 🔁 tried, to be repeated · ⬜ never run · 🔵 running now · ❌ failed. All commands stand in `pending/virtual-phone/`.
 
-### 1. Calls (1)
-
-| | Test | Command | Last time |
-|---|---|---|---|
-| 🔁 A16 | Out of the pill again after the swipe | `t_phone.py flight` | Last time the call went into the pill, but after the swipe the second tap left the home screen in front. Mended since (the call page has a task of its own, in the APK of 1 Jan, 9:26 pm); not run with it yet. Also look: after "Close" there is what was there before the call. The Phone app has a new look since 2 Jan, 1:07 pm: the script was fitted to it and not run since |
-
-### 2. Control Center (10)
+### 1. Control Center (10)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -40,7 +34,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ⬜ M19 | A second tap ends the recording | `cc2.py record` | Never run |
 | ⬜ M20 | Add a button and use it | `cc2.py edit` | Never run |
 
-### 3. Recent apps and movements (5)
+### 2. Recent apps and movements (5)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -50,7 +44,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ⬜ Q23 | Notification Center: comes in one piece | `t_rec.py opening centres` | Never run on the newest version (passed on 30 Dec) |
 | ⬜ Q24 | Control Center: comes in one piece | `t_rec.py opening centres` | Never run on the newest version (passed on 30 Dec) |
 
-### 4. Home screen and search (9)
+### 3. Home screen and search (9)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -64,7 +58,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ⬜ G15 | A group of your own | `lib.py menu groups` | Never run |
 | 🔁 G19 | Two taps lock the phone | `lib.py twice` | Did not lock, not known why: the two taps may have come too far apart on the slow phone. Needs Android’s own lock on: `locksettings set-disabled false` |
 
-### 5. Widgets (4)
+### 4. Widgets (4)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -73,7 +67,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | 🔁 H23 | Photos widget: three photos chosen | `w1.py photos unhost` | "Adding your photos…" was still there when the test looked. It waits 110 s now. Needs the two galleries of `pillbox/` |
 | 🔁 H24 | Photos widget: swipe to the next photo | `w1.py photos unhost` | As above |
 
-### 6. App drawer and groups (4)
+### 5. App drawer and groups (4)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -82,7 +76,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ⬜ I3 | A group opens | `lib.py groups` | Never run |
 | ⬜ I4 | A group gets a new name | `lib.py groups` | Never run |
 
-### 7. Settings (5)
+### 6. Settings (5)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -92,7 +86,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | 🔁 F49 | Frosted glass | `every.py y` | The test found no number beside the slider. It looks for it in another way since |
 | 🔁 F50 | See-through | `every.py y` | As above |
 
-### 8. First start and Bank mode (3)
+### 7. First start and Bank mode (3)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -100,7 +94,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ⬜ D9 | Bank mode: switches the service off | `start.py bank` | Never run. Needs the phone for itself: it switches the service off and on |
 | ⬜ D10 | Bank mode off again: everything comes back | `start.py bank` | Never run |
 
-### 9. Recorder like OPPO’s (3)
+### 8. Recorder like OPPO’s (3)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -108,14 +102,14 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ⬜ K21 | The same: Pause and Resume | `t_side.py setup start record centre_stop clean` | As above |
 | ⬜ K22 | The same: stopped by the button in the Control Center | `t_side.py setup start record centre_stop clean` | As above |
 
-### 10. Films on their side (2)
+### 9. Films on their side (2)
 
 | | Test | Command | Last time |
 |---|---|---|---|
 | ⬜ S7 | An app whose film shrinks all the same is remembered | `t_land.py hint pause forget` | Never run. `films/` is the app with the film |
 | ⬜ S8 | A film that only stops | `t_land.py hint pause forget` | Never run |
 
-### 11. From 31 December (3)
+### 10. From 31 December (3)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -123,7 +117,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ⬜ V4 | Swipe right clears one notification of the small list | `t_dec.py swipe light` | Never run |
 | ⬜ V6 | Both copies of one app side by side | `t_copy.py lean copy both clean` | Never passed: the phone was too slow for two copies. Split View has to work first. `clean` takes the second account away again |
 
-### 12. Random use (3)
+### 11. Random use (3)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -131,7 +125,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ⬜ U2 | Random taps and swipes on phone 2 | `stress.py 22 15` | Never run on the newest version. 15 minutes; on the same phone if there is only one |
 | ⬜ U3 | No crash in all tests | `all of them` | Passed when every script above ended with "crashes 0". Last of all |
 
-### 13. Beside the list (6)
+### 12. Beside the list (6)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -145,7 +139,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 ## Passed: not to be run again
 
 <details>
-<summary>✅ The new APK of 1 January: 24 of 25</summary>
+<summary>✅ The new APK of 1 January: 25 of 25</summary>
 
 - ✅ A1 Phone app: Back leads home (1 Jan, 9:51 am)
 - ✅ A2 Phone app: no black around it on the way (1 Jan, 9:51 am)
@@ -162,6 +156,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 - ✅ A13 Call into the pill with Back (1 Jan, 8:53 pm)
 - ✅ A14 Out of the pill again (1 Jan, 8:54 pm)
 - ✅ A15 Call into the pill with a swipe (1 Jan, 8:55 pm)
+- ✅ A16 Out of the pill again after the swipe (2 Jan, 02:57 PM)
 - ✅ A17 Close after a call (1 Jan, 8:39 pm)
 - ✅ A18 Hold A for @ (1 Jan, 10:47 am)
 - ✅ A19 Hold N for ! (1 Jan, 10:47 am)
