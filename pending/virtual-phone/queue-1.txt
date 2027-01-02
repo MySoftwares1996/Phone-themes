@@ -1,4 +1,5 @@
 fit test1
+calm-1 settle.py
 next-mine cc2.py mine
 next-scan cc2.py scan
 next-record cc2.py record

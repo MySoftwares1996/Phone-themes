@@ -70,7 +70,6 @@ for g in d['groups']:
     if done: o += ['<details>', f"<summary>✅ {g['name']}: {len(done)} of {len(g['checks'])}</summary>", '', *[f"- ✅ {c['id']} {c['what']}{' (' + c['at'] + ')' if c.get('at') else ''}" for c in done], '', '</details>', '']
 open(f'{HERE}/STATUS.md', 'w').write('\n'.join(o))
 
-names = [f"- {c['id']}: {c['what']} ({c['how']})" for c in every if c['state'] != 'pass'] or ['- none']
 prompt = f"""You are taking over the open tests of my Android launcher app from another Claude session in a different account.
 
 Repository: MySoftwares1996/Phone-themes
@@ -104,9 +103,8 @@ must allow `dl.google.com` (Android's tools) and `docs.expo.dev`; everything els
 {prompt}
 ```
 
-Open tests: {len(names)}
-
-""" + '\n'.join(names) + '\n')
+The open tests themselves: [STATUS.md](STATUS.md).
+""")
 if a[:1] == ['push']:
     git = lambda *w: subprocess.run(['git', '-C', HERE, *w], capture_output=True, text=True)
     git('add', '--', '.')

@@ -19,8 +19,9 @@ The prompt for a new session: [CONTINUE.md](CONTINUE.md).
 ## Begin
 
 1. `git fetch origin claude/bold-mendel-844xd7 && git checkout claude/bold-mendel-844xd7 && npm ci`. All code is there, nothing is parked.
-2. The machine: 4 cores and 16 GB are enough; about 30 GB of free disk. Its network must allow `dl.google.com` (Android's tools) and
-   `docs.expo.dev`. There is no `/dev/kvm`, so the virtual phone is about 60 times slower than a real one.
+2. The machine: 4 cores and 16 GB of memory are enough, with about 40 GB of free disk (Android's tools 21, Gradle 6, the build 3, and 8
+   that must be free at the phone's first start; it then fills 2 or 3 of them). Its network must allow `dl.google.com` (Android's tools)
+   and `docs.expo.dev`. There is no `/dev/kvm`, so the virtual phone is about 60 times slower than a real one.
 3. Set it up, once (about an hour, most of it the first build; it goes on by itself):
 
    ```bash

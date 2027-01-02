@@ -162,6 +162,11 @@ problem report made while the timer runs has a line "Pill: <the clock's package>
 
 ## The virtual phone
 
+**Newest way (2 January): `first.sh` sets everything up, from nothing, and deletes nothing; `testing/PLAN.md` says how.** Afterwards
+`start2.sh <n> <port>` starts a phone again, `fit.sh <port> <apk>` puts a build on, `queue3.sh <1|2>` works a list of tests off.
+Do not use `up.sh`, `fork.sh` and `forkof.sh` (they delete files of a phone), nor `mk.sh` (`sync.sh` and `build.sh`, or `rejs.sh`,
+do the same). The points below are older; what they say about the phone itself still holds.
+
 Set `S` to a folder outside the project, copy `pending/virtual-phone/` into it and `export S`. The network must allow
 `dl.google.com` (Android SDK) and `docs.expo.dev`.
 

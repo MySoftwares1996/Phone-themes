@@ -1,6 +1,6 @@
 # Tests: what is open, what has passed
 
-**2 Jan, 11:32 AM** (India time). 404 of 457 tests have passed, 53 are open, and 6 of 6 points beside the list.
+**2 Jan, 11:46 AM** (India time). 405 of 457 tests have passed, 52 are open, and 6 of 6 points beside the list.
 
 How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINUE.md](CONTINUE.md). Results are written down with `python3 testing/status.py set <number> pass "words"`, not by hand.
 
@@ -92,13 +92,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | 🔁 F49 | Frosted glass | `every.py y` | The test found no number beside the slider. It looks for it in another way since |
 | 🔁 F50 | See-through | `every.py y` | As above |
 
-### 8. Wallpapers (1)
-
-| | Test | Command | Last time |
-|---|---|---|---|
-| 🔁 J1 | Every wallpaper can be chosen | `wall.py pictures` | 20 of 20 could be chosen; the test counted a switch below them as a picture. Changed since |
-
-### 9. First start and Bank mode (3)
+### 8. First start and Bank mode (3)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -106,7 +100,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ⬜ D9 | Bank mode: switches the service off | `start.py bank` | Never run. Needs the phone for itself: it switches the service off and on |
 | ⬜ D10 | Bank mode off again: everything comes back | `start.py bank` | Never run |
 
-### 10. Recorder like OPPO’s (3)
+### 9. Recorder like OPPO’s (3)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -114,14 +108,14 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ⬜ K21 | The same: Pause and Resume | `t_side.py setup start record centre_stop clean` | As above |
 | ⬜ K22 | The same: stopped by the button in the Control Center | `t_side.py setup start record centre_stop clean` | As above |
 
-### 11. Films on their side (2)
+### 10. Films on their side (2)
 
 | | Test | Command | Last time |
 |---|---|---|---|
 | ⬜ S7 | An app whose film shrinks all the same is remembered | `t_land.py hint pause forget` | Never run. `films/` is the app with the film |
 | ⬜ S8 | A film that only stops | `t_land.py hint pause forget` | Never run |
 
-### 12. From 31 December (3)
+### 11. From 31 December (3)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -129,7 +123,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ⬜ V4 | Swipe right clears one notification of the small list | `t_dec.py swipe light` | Never run |
 | ⬜ V6 | Both copies of one app side by side | `t_copy.py lean copy both clean` | Never passed: the phone was too slow for two copies. Split View has to work first. `clean` takes the second account away again |
 
-### 13. Random use (3)
+### 12. Random use (3)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -137,7 +131,7 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 | ⬜ U2 | Random taps and swipes on phone 2 | `stress.py 22 15` | Never run on the newest version. 15 minutes; on the same phone if there is only one |
 | ⬜ U3 | No crash in all tests | `all of them` | Passed when every script above ended with "crashes 0". Last of all |
 
-### 14. Beside the list (6)
+### 13. Beside the list (6)
 
 | | Test | Command | Last time |
 |---|---|---|---|
@@ -405,8 +399,9 @@ How each test is run: [PLAN.md](PLAN.md). The prompt for a new session: [CONTINU
 </details>
 
 <details>
-<summary>✅ Wallpapers and your own photos: 21 of 22</summary>
+<summary>✅ Wallpapers and your own photos: 22 of 22</summary>
 
+- ✅ J1 Every wallpaper can be chosen (2 Jan, 11:46 AM)
 - ✅ J2 Home and lock screen each their own (30 Dec, 9:11 pm)
 - ✅ J3 Own photo: asks which gallery (1 Jan, 8:38 pm)
 - ✅ J4 Move and zoom fills the whole screen (1 Jan, 8:39 pm)

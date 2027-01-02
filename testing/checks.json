@@ -1721,10 +1721,11 @@
      "id": "J1",
      "what": "Every wallpaper can be chosen",
      "how": "wall.py pictures",
-     "state": "fixed",
-     "note": "20 of 20 could be chosen; the test counted a switch below them as a picture. Changed since",
+     "state": "pass",
+     "note": "2 January, newest version: 20 of 20, one tap each, ring and picture right",
      "area": "Wallpapers",
-     "line": "every wallpaper can be chosen"
+     "line": "every wallpaper can be chosen",
+     "at": "2 Jan, 11:46 AM"
     },
     {
      "id": "J2",
@@ -3517,5 +3518,5 @@
    ]
   }
  ],
- "at": "2 Jan, 11:32 AM"
+ "at": "2 Jan, 11:46 AM"
 }
